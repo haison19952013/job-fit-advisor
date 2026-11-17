@@ -18,3 +18,4 @@
 ## Launcher (2026-11-17) - DONE
 - Root `main.py` starts the backend, waits for `/healthz`, then starts Streamlit; stops both on Ctrl+C or if either exits. Still two processes (plan 12.2).
 - Verified: both ports came up from one command and both were down after stopping it. Tests for the health wait and shutdown in `backend/tests/test_launcher.py`.
+- Launcher output is now prefixed `[backend]` / `[frontend]` (stderr merged in); output threads are joined on shutdown so the last lines are not lost.
