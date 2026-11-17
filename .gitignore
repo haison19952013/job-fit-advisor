@@ -26,7 +26,6 @@ htmlcov/
 # Secrets and local config
 .env
 .env.*
-!.env.example
 *.pem
 
 # Local data
