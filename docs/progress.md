@@ -38,3 +38,8 @@
 - Blocked: the live run found no `GOOGLE_API_KEY` / `OPENROUTER_API_KEY` in `.env` (names in `.env` still to confirm).
 - Result: Gemini passes schema-only and tool+schema. OpenRouter/DeepSeek blocked on a 401 (key); retry once the key is fixed. `GEMINI_API_KEY` is the Gemini key name.
 - Result: OpenRouter/DeepSeek passes both cases once reasoning is disabled (it leaks reasoning into the reply otherwise). Experiment 3 DONE for both providers. the template moved to `sample.env` (up to date); the old `.env.example` is obsolete and can be deleted.
+
+## Sprint 1, day 1 (2026-11-17): harness steps 1-3 - DONE (on branch `sprint-1/harness-core`)
+- `src/backend/harness/`: `ToolSpec`/`RateLimit`, `ToolRegistry` (refuses schemas without `extra="forbid"`, duplicate names, tools with no scope), step 1 `validate` (errors never echo submitted values), step 2 `AgentDirectory.authenticate` (per-agent token hashes with expiry; user API key bound to one `user_id`), step 3 `check_scopes` (missing scopes, plus approval-token gate with a pluggable `ApprovalVerifier`; default `DenyAllVerifier` until Sprint 4), `Harness.check()` ties them together and returns a `Decision`/`Denial`.
+- 26 tests in `tests/test_harness_steps.py` cover the plan's 4.4 cases for steps 1-3 (missing/extra/wrong-type/out-of-range/oversized args, no/bad/other-agent/expired token, another user's id (A13), analyst sending email, researcher reading CV, send without/with bad/with good approval token).
+- Next (day 2): step 4 token-bucket rate limiter, step 5 audit log (SQLite, logs allow and deny, redacts args), step 6 execute with timeout. Day 3: the ADK plugin that runs it all, plus the auth middleware.
