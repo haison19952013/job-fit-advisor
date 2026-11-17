@@ -6,7 +6,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Install: `uv sync`
 - Tests: `uv run pytest`
 - Lint/format: `uv run ruff check . && uv run ruff format .`
-- Backend (port 8000): `uv run python backend/main.py` (ADK `get_fast_api_app()` + custom routers)
+- Backend (port 8000): `uv run python -m backend.main` (ADK `get_fast_api_app()` + custom routers)
 - Frontend (port 8501): `uv run streamlit run frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
 - Add deps with `uv add <pkg>`; never edit the lockfile by hand. `google-adk` is **pinned exactly** (see `pyproject.toml`).
 
