@@ -29,3 +29,4 @@
 - Verified with a real launcher run (backend + Streamlit up, `/run` returns events) and the Streamlit pages importing with the repo root off `sys.path`.
 - Follow-up: project is now an editable install (hatchling, `src/` as a folder of packages), so imports are `backend...`/`frontend...`, independent of cwd. `dir.py` renamed `src/paths.py`; `config.py` moved to `src/config.py` so it installs with the rest. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
 - Revised: `src` itself is the installed package, so imports keep the `src.` prefix (`from src.backend...`, `src.eval...`), independent of cwd. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
+- Renamed backend entry `src/backend/main.py` to `src/backend/app.py` to match the frontend; `main.py` now only means the launcher (`scripts/main.py`).

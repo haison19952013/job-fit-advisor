@@ -9,7 +9,7 @@ import src.backend.adk_plugins.logging_plugin as lp
 
 def test_plugin_fires_and_denies(tmp_path, monkeypatch):
     monkeypatch.setattr(lp, "LOG_FILE", tmp_path / "calls.jsonl")
-    from src.backend.main import app
+    from src.backend.app import app
 
     with TestClient(app) as c:
         assert c.post("/apps/job_fit/users/u1/sessions/s1", json={}).status_code == 200
