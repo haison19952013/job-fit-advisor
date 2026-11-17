@@ -6,13 +6,38 @@ They stay separate processes that meet only over HTTP (plan section 12.2). Ctrl+
 if either one exits on its own, the other is stopped too.
 """
 
+import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
 BACKEND_URL = "http://127.0.0.1:8000"
 FRONTEND_PORT = 8501
+
+
+def _pump(name: str, proc: subprocess.Popen) -> None:
+    for line in proc.stdout:
+        print(f"[{name}] {line.rstrip()}", flush=True)
+
+
+def spawn(name: str, cmd: list[str]) -> subprocess.Popen:
+    """Start `cmd`, merging stderr into stdout and printing each line prefixed with `[name]`."""
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    pump = threading.Thread(target=_pump, args=(name, proc), daemon=True)
+    pump.start()
+    proc.pump = pump  # type: ignore[attr-defined]  # joined in stop() so no tail output is lost
+    return proc
 
 
 def wait_healthy(url: str, timeout: float = 60.0, proc: subprocess.Popen | None = None) -> bool:
@@ -40,18 +65,22 @@ def stop(procs: list[subprocess.Popen]) -> None:
             p.wait(timeout=10)
         except subprocess.TimeoutExpired:
             p.kill()
+        pump = getattr(p, "pump", None)
+        if pump is not None:
+            pump.join(timeout=5)
 
 
 def main() -> int:
     procs: list[subprocess.Popen] = []
     try:
-        backend = subprocess.Popen([sys.executable, "-m", "backend.main"])
+        backend = spawn("backend", [sys.executable, "-m", "backend.main"])
         procs.append(backend)
         if not wait_healthy(f"{BACKEND_URL}/healthz", proc=backend):
             print("Backend failed to start.", file=sys.stderr)
             return 1
 
-        frontend = subprocess.Popen(
+        frontend = spawn(
+            "frontend",
             [
                 sys.executable,
                 "-m",
@@ -62,7 +91,7 @@ def main() -> int:
                 str(FRONTEND_PORT),
                 "--server.headless",
                 "true",
-            ]
+            ],
         )
         procs.append(frontend)
         print(f"\nBackend:  {BACKEND_URL}/docs\nFrontend: http://localhost:{FRONTEND_PORT}\n")

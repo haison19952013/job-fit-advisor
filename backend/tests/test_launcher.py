@@ -46,3 +46,15 @@ def test_stop_terminates_children():
     p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     launcher.stop([p])
     assert p.poll() is not None
+
+
+def test_spawn_prefixes_stdout_and_stderr(capsys):
+    code = "import sys; print('out line'); print('err line', file=sys.stderr)"
+    p = launcher.spawn("svc", [sys.executable, "-c", code])
+    p.wait()
+    for t in threading.enumerate():
+        if t is not threading.current_thread() and t.daemon:
+            t.join(timeout=2)
+    out = capsys.readouterr().out
+    assert "[svc] out line" in out
+    assert "[svc] err line" in out
