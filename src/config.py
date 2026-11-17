@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     llm_provider: Provider = "gemini"
     gemini_model: str = "gemini-3.5-flash"
     openrouter_model: str = "openrouter/~deepseek/deepseek-flash-latest"  # LiteLLM form
+    # Reasoning models leak their reasoning into the reply, which breaks structured output
+    # (DeepSeek Flash: 0/3 valid JSON with reasoning on, 3/3 off). Keep off unless needed.
+    openrouter_reasoning: bool = False
 
     # Secrets (never commit; set in .env)
     # GEMINI_API_KEY is the name to use; GOOGLE_API_KEY is accepted too (the SDK's own name)
@@ -74,7 +77,10 @@ class Settings(BaseSettings):
             return self.gemini_model
         from google.adk.models.lite_llm import LiteLlm
 
-        return LiteLlm(model=self.openrouter_model)
+        extra = (
+            {} if self.openrouter_reasoning else {"extra_body": {"reasoning": {"enabled": False}}}
+        )
+        return LiteLlm(model=self.openrouter_model, **extra)
 
     def export_provider_env(self) -> None:
         """Copy provider keys into os.environ, which ADK and LiteLLM read directly.

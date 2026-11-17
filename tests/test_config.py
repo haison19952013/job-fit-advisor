@@ -67,6 +67,10 @@ def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
     assert s.build_llm("gemini") == s.gemini_model
     llm = s.build_llm("openrouter")
     assert isinstance(llm, LiteLlm) and llm.model == s.openrouter_model
+    # reasoning is disabled by default so replies stay clean JSON
+    assert llm._additional_args["extra_body"] == {"reasoning": {"enabled": False}}
+    on = _settings(tmp_path, "OPENROUTER_REASONING=true\n").build_llm("openrouter")
+    assert "extra_body" not in on._additional_args
 
 
 def test_unknown_keys_ignored_and_secrets_not_printed(tmp_path):
