@@ -14,3 +14,7 @@
 - Verified live with both real processes (backend :8000, Streamlit :8501): create, list, decide and `/run` all work through `client.py`. Tests: route tests plus a Streamlit `AppTest` of the Approvals page. 4 tests green.
 - Decision: keep Streamlit, no need for CopilotKit. Decisions are final (a second decision on the same approval returns 404).
 - Not yet: tokens, payload-hash binding, auth middleware (Sprint 1/4). Still TODO in Sprint 0: two-model check, pick second model and search API.
+
+## Launcher (2026-11-17) - DONE
+- Root `main.py` starts the backend, waits for `/healthz`, then starts Streamlit; stops both on Ctrl+C or if either exits. Still two processes (plan 12.2).
+- Verified: both ports came up from one command and both were down after stopping it. Tests for the health wait and shutdown in `backend/tests/test_launcher.py`.

@@ -6,6 +6,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Install: `uv sync`
 - Tests: `uv run pytest`
 - Lint/format: `uv run ruff check . && uv run ruff format .`
+- **Run everything:** `uv run python main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
 - Backend (port 8000): `uv run python -m backend.main` (ADK `get_fast_api_app()` + custom routers)
 - Frontend (port 8501): `uv run streamlit run frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
 - Frontend imports: Streamlit puts `frontend/` (not the repo root) on `sys.path`, so pages use `from client import ...`, never `from frontend...`. Pytest does not catch this; check with a real `streamlit run`.
