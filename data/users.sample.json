@@ -1,6 +1,21 @@
 {
   "demo-user": {
     "api_key_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "name": "Demo User"
+    "name": "Demo User",
+    "scopes": [
+      "cv:read",
+      "jd:read",
+      "db:read",
+      "fit:write",
+      "report:write",
+      "memory:read",
+      "email:draft",
+      "email:send",
+      "calendar:write",
+      "approval:request",
+      "web:read",
+      "web:search",
+      "db:write"
+    ]
   }
 }

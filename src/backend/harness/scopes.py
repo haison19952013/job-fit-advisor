@@ -27,12 +27,19 @@ def check_scopes(
     approval_token: str | None,
     verifier: ApprovalVerifier,
 ) -> Denial | None:
-    missing = spec.scopes - principal.scopes
+    missing = spec.scopes - principal.agent_scopes
     if missing:
         return Denial(
             Step.SCOPES,
             "missing_scope",
             f"agent {principal.agent_id!r} lacks scope(s) {sorted(missing)} for {spec.name}",
+        )
+    missing = spec.scopes - principal.user_scopes
+    if missing:
+        return Denial(
+            Step.SCOPES,
+            "user_missing_scope",
+            f"user {principal.user_id!r} lacks scope(s) {sorted(missing)} for {spec.name}",
         )
     if spec.requires_approval:
         if not approval_token:

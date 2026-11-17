@@ -5,7 +5,11 @@ leak working credentials. Create users with `scripts/add_user.py`, which prints 
 The file is re-read when it changes, so adding a user does not need a restart. A missing or
 unreadable file means no one is authorized (fail closed).
 
-    {"demo-user": {"api_key_sha256": "<64 hex chars>", "name": "Demo User"}}
+    {"demo-user": {"api_key_sha256": "<64 hex chars>", "name": "Demo User",
+                   "scopes": ["cv:read", "jd:read", "email:send"]}}
+
+`scopes` is what the user may have done on their behalf. A tool call needs its scope on both
+sides: the agent's (harness/policy.py) and the user's.
 """
 
 import hashlib
@@ -29,6 +33,7 @@ class UserRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     api_key_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     name: str | None = None
+    scopes: list[str] = Field(min_length=1)  # no scopes = no permissions, so it must be explicit
 
 
 class UserStore:
@@ -62,12 +67,22 @@ class UserStore:
         """The user_id this key belongs to, or None."""
         return self.hash_map().get(hash_key(api_key)) if api_key else None
 
+    def scopes_of(self, user_id: str) -> frozenset[str]:
+        rec = self.user(user_id)
+        return frozenset(rec.scopes) if rec else frozenset()
+
     def user(self, user_id: str) -> UserRecord | None:
         self._refresh()
         return self._users.get(user_id)
 
 
-def add_user(path: str | Path, user_id: str, name: str | None = None, rotate: bool = False) -> str:
+def add_user(
+    path: str | Path,
+    user_id: str,
+    scopes: list[str],
+    name: str | None = None,
+    rotate: bool = False,
+) -> str:
     """Create (or, with rotate=True, re-key) a user and return the new API key. Shown only once."""
     path = Path(path)
     raw = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -75,7 +90,11 @@ def add_user(path: str | Path, user_id: str, name: str | None = None, rotate: bo
         raise ValueError(f"user {user_id!r} already exists (use rotate to issue a new key)")
     key = secrets.token_urlsafe(32)
     previous_name = (raw.get(user_id) or {}).get("name")
-    raw[user_id] = {"api_key_sha256": hash_key(key), "name": name or previous_name}
+    raw[user_id] = {
+        "api_key_sha256": hash_key(key),
+        "name": name or previous_name,
+        "scopes": sorted(set(scopes)),
+    }
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:

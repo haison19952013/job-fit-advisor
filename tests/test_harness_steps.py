@@ -33,13 +33,16 @@ class FakeVerifier:
 
 
 class FakeUsers:
-    """api_key -> user_id, like UserStore.lookup."""
+    """Like UserStore: api_key -> user_id, and each user's scopes."""
 
-    def __init__(self, keys: dict[str, str]):
-        self.keys = keys
+    def __init__(self, keys: dict[str, str], scopes: dict[str, frozenset[str]]):
+        self.keys, self.scopes = keys, scopes
 
     def lookup(self, api_key):
         return self.keys.get(api_key) if api_key else None
+
+    def scopes_of(self, user_id):
+        return self.scopes.get(user_id, frozenset())
 
 
 AGENT_SCOPES = {
@@ -53,7 +56,14 @@ def make_harness(verifier=None) -> Harness:
     reg = ToolRegistry()
     reg.register(ToolSpec("parse_cv", ParseCv, frozenset({"cv:read"})))
     reg.register(ToolSpec("send_application_email", SendEmail, frozenset({"email:send"}), True))
-    users = FakeUsers({"alice-key": "alice", "bob-key": "bob"})
+    users = FakeUsers(
+        {"alice-key": "alice", "bob-key": "bob", "carol-key": "carol"},
+        {
+            "alice": frozenset({"cv:read", "email:send"}),
+            "bob": frozenset({"cv:read", "email:send"}),
+            "carol": frozenset({"cv:read"}),  # may not send email
+        },
+    )
     return Harness(reg, Authenticator(AGENT_SCOPES, users), AuditLog(":memory:"), verifier)
 
 
@@ -180,6 +190,52 @@ def test_step3_send_with_valid_approval_token_is_allowed():
 def test_step3_wrong_approval_token_is_denied():
     h = make_harness(FakeVerifier(ok=True))
     denied(h.check(_send(approval_token="other")), Step.SCOPES, "approval_invalid")
+
+
+# ---- step 3: the user's scopes (the agent acts on behalf of a user) ---------------------------
+
+
+def test_step3_user_without_the_scope_is_denied_even_if_the_agent_has_it():
+    # the application agent holds email:send, but carol does not
+    c = call(
+        "send_application_email",
+        {"draft_id": "d1"},
+        "application",
+        user_id="carol",
+        user_key="carol-key",
+        approval_token="good-approval",
+    )
+    d = make_harness(FakeVerifier(ok=True)).check(c)
+    denied(d, Step.SCOPES, "user_missing_scope")
+    assert "carol" in d.denial.message and "email:send" in d.denial.message
+
+
+def test_step3_agent_scope_is_checked_before_the_user_scope():
+    # carol lacks the scope AND the analyst lacks it: the agent side is reported first
+    c = call(
+        "send_application_email",
+        {"draft_id": "d1"},
+        "analyst",
+        user_id="carol",
+        user_key="carol-key",
+    )
+    denied(make_harness().check(c), Step.SCOPES, "missing_scope")
+
+
+def test_step3_user_with_the_scope_and_a_capable_agent_is_allowed():
+    c = _send(approval_token="good-approval")
+    assert make_harness(FakeVerifier(ok=True)).check(c).allowed
+
+
+def test_step3_principal_carries_both_scope_sets():
+    p = make_harness().check(call(user_id="carol", user_key="carol-key")).principal
+    assert p.agent_scopes == frozenset({"cv:read"}) and p.user_scopes == frozenset({"cv:read"})
+
+
+def test_step3_user_with_no_scopes_defined_can_do_nothing():
+    h = make_harness()
+    h.authenticator._users.keys["dan-key"] = "dan"  # authenticates, but has no scopes
+    denied(h.check(call(user_id="dan", user_key="dan-key")), Step.SCOPES, "user_missing_scope")
 
 
 # ---- denial format and registry ---------------------------------------------------------------

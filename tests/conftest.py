@@ -17,8 +17,16 @@ _tmp = Path(tempfile.mkdtemp(prefix="jfa-tests-"))
 (_tmp / "users.json").write_text(
     json.dumps(
         {
-            "alice": {"api_key_sha256": hash_key("alice-key"), "name": "Alice"},
-            "bob": {"api_key_sha256": hash_key("bob-key"), "name": "Bob"},
+            "alice": {
+                "api_key_sha256": hash_key("alice-key"),
+                "name": "Alice",
+                "scopes": ["jd:read", "email:send"],
+            },
+            "bob": {
+                "api_key_sha256": hash_key("bob-key"),
+                "name": "Bob",
+                "scopes": ["jd:read"],
+            },
         }
     )
 )

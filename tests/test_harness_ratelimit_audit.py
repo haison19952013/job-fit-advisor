@@ -26,6 +26,9 @@ class FakeUsers:
     def lookup(self, api_key):
         return self.keys.get(api_key) if api_key else None
 
+    def scopes_of(self, user_id):
+        return frozenset({"cv:read"})
+
 
 class Clock:
     def __init__(self):

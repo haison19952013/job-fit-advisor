@@ -22,6 +22,10 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     ),
 }
 
+# What an ordinary candidate may have done on their behalf: everything any agent uses. `memory:write`
+# is deliberately absent: only the memory service (code) writes memory, never an agent.
+CANDIDATE_SCOPES: frozenset[str] = frozenset().union(*AGENT_SCOPES.values())
+
 
 def build_harness(
     registry: ToolRegistry, settings: Settings, audit_path: str | None = None
