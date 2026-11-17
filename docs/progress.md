@@ -7,3 +7,10 @@
 ## Experiment 1: ADK backend + plugin (2026-11-17) - DONE
 - `get_fast_api_app()` serves the app; a plugin on the `App` fires and can deny tools via `/run`. Test green (no API key needed, scripted FakeLlm).
 - Details in `docs/adk_notes.md`. Still TODO in Sprint 0: Streamlit round-trip, two-model check, pick second model and search API.
+
+## Experiment 2: Streamlit round-trip (2026-11-17) - DONE, Streamlit is a go
+- Backend: custom `/approvals` routes (SQLite via `APP_DB`, default `app.db`) mounted on ADK's app in `backend/main.py`, plus `/healthz`.
+- Frontend: `frontend/client.py` (only backend contact), `app.py` with a `/run` button, `pages/2_Approvals.py` (create demo, approve, reject).
+- Verified live with both real processes (backend :8000, Streamlit :8501): create, list, decide and `/run` all work through `client.py`. Tests: route tests plus a Streamlit `AppTest` of the Approvals page. 4 tests green.
+- Decision: keep Streamlit, no need for CopilotKit. Decisions are final (a second decision on the same approval returns 404).
+- Not yet: tokens, payload-hash binding, auth middleware (Sprint 1/4). Still TODO in Sprint 0: two-model check, pick second model and search API.
