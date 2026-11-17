@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from src.backend.main import app
+from backend.main import app
 
 
 def test_approval_round_trip(tmp_path, monkeypatch):

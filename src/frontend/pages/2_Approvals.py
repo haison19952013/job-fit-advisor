@@ -1,5 +1,6 @@
 import streamlit as st
-from client import BackendClient
+
+from frontend.client import BackendClient
 
 st.title("Approvals")
 client = BackendClient()

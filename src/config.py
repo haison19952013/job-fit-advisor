@@ -14,7 +14,7 @@ import os
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.dir import ENV_FILE
+from paths import ENV_FILE
 
 
 class Settings(BaseSettings):

@@ -76,7 +76,7 @@ def stop(procs: list[subprocess.Popen]) -> None:
 def main() -> int:
     procs: list[subprocess.Popen] = []
     try:
-        backend = spawn("backend", [sys.executable, "-m", "src.backend.main"])
+        backend = spawn("backend", [sys.executable, "-m", "backend.main"])
         procs.append(backend)
         if not wait_healthy(f"{BACKEND_URL}/healthz", proc=backend):
             print("Backend failed to start.", file=sys.stderr)

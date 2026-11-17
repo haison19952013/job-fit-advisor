@@ -1,5 +1,6 @@
 import streamlit as st
-from client import BackendClient
+
+from frontend.client import BackendClient
 
 st.set_page_config(page_title="Job-Fit Advisor", layout="wide")
 st.title("Candidate Job-Fit Advisor")

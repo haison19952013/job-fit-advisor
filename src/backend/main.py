@@ -3,8 +3,8 @@
 import uvicorn
 from google.adk.cli.fast_api import get_fast_api_app
 
-from src.backend.api import approvals
-from src.dir import AGENTS_DIR
+from backend.api import approvals
+from paths import AGENTS_DIR
 
 app = get_fast_api_app(agents_dir=str(AGENTS_DIR), web=False, use_local_storage=False)
 app.include_router(approvals.router)
@@ -16,4 +16,4 @@ def healthz() -> dict:
 
 
 if __name__ == "__main__":
-    uvicorn.run("src.backend.main:app", host="127.0.0.1", port=8000)
+    uvicorn.run("backend.main:app", host="127.0.0.1", port=8000)

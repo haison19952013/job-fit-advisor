@@ -1,7 +1,7 @@
 from google.adk.agents import LlmAgent
 from google.adk.apps import App
 
-from src.backend.adk_plugins.logging_plugin import ToolLogPlugin
+from backend.adk_plugins.logging_plugin import ToolLogPlugin
 
 from .fake_llm import FakeLlm
 
