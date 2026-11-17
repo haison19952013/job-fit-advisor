@@ -1,6 +1,6 @@
 """Start the backend (:8000) and the Streamlit frontend (:8501) with one command.
 
-    uv run python main.py
+    uv run python scripts/main.py
 
 They stay separate processes that meet only over HTTP (plan section 12.2). Ctrl+C stops both;
 if either one exits on its own, the other is stopped too.
@@ -12,7 +12,9 @@ import sys
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]  # cwd for children so `-m src...` resolves
 BACKEND_URL = "http://127.0.0.1:8000"
 FRONTEND_PORT = 8501
 
@@ -33,6 +35,7 @@ def spawn(name: str, cmd: list[str]) -> subprocess.Popen:
         encoding="utf-8",
         errors="replace",
         env=env,
+        cwd=ROOT,
     )
     pump = threading.Thread(target=_pump, args=(name, proc), daemon=True)
     pump.start()
@@ -73,7 +76,7 @@ def stop(procs: list[subprocess.Popen]) -> None:
 def main() -> int:
     procs: list[subprocess.Popen] = []
     try:
-        backend = spawn("backend", [sys.executable, "-m", "backend.main"])
+        backend = spawn("backend", [sys.executable, "-m", "src.backend.main"])
         procs.append(backend)
         if not wait_healthy(f"{BACKEND_URL}/healthz", proc=backend):
             print("Backend failed to start.", file=sys.stderr)
@@ -86,7 +89,7 @@ def main() -> int:
                 "-m",
                 "streamlit",
                 "run",
-                "frontend/app.py",
+                str(ROOT / "src" / "frontend" / "app.py"),
                 "--server.port",
                 str(FRONTEND_PORT),
                 "--server.headless",

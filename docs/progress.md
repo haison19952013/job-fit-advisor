@@ -23,3 +23,7 @@
 ## Config and paths (2026-11-17) - DONE
 - `config.py` (pydantic-settings; defaults in code, `.env` overrides, real env beats both; secrets masked) and `dir.py` (path constants). `backend/main.py` uses `dir.AGENTS_DIR`. Tests in `backend/tests/test_config.py`.
 - Existing `APP_DB` / `BACKEND_URL` reads are still plain env lookups; migrate to `settings` when those modules are next touched.
+
+## Restructure (2026-11-17)
+- Moved backend, frontend, eval, ops into `src/` (package, imports `src.backend...`); `dir.py` -> `src/dir.py`; launcher -> `scripts/main.py` (`uv run python scripts/main.py`); tests -> root `tests/`. `config.py` stays at the root.
+- Verified with a real launcher run (backend + Streamlit up, `/run` returns events) and the Streamlit pages importing with the repo root off `sys.path`.
