@@ -557,7 +557,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "google-adk", specifier = ">=2.14.1" }]
+requires-dist = [{ name = "google-adk", specifier = "==2.14.1" }]
 
 [package.metadata.requires-dev]
 dev = [
