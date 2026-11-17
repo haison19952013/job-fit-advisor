@@ -27,6 +27,12 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Synthetic CVs and fictional companies only in eval and demo data. No real personal data.
 - Never cut: the 6-step harness, code-enforced approval, the attack-to-step table, the Grafana dashboard.
 
+## Config and paths
+- `config.py` (repo root) holds all settings as a typed `settings` object. Precedence: real env var > `.env` > default in `config.py`. Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting there with a default and list it in `.env.example`.
+- `dir.py` (repo root) holds project paths (`ROOT`, `AGENTS_DIR`, `DATA_DIR`, `ENV_FILE`, ...). Import from it; do not build paths ad hoc.
+- ADK and LiteLLM read provider keys from `os.environ`, so call `settings.export_provider_env()` before creating a model.
+- Frontend code must not import `config.py` or `dir.py` (separate process; `frontend/` is its own import root). It reads `BACKEND_URL` from the environment.
+
 ## Layout
 `backend/` (agents, adk_plugins, api, services, harness, tools, models, security, ops, tests), `frontend/`, `data/`, `eval/`, `security_tests/`, `ops/`, `docs/`. Details in plan.md section 13.
 
