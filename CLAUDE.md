@@ -30,7 +30,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 
 ## Git workflow
 - The default branch is `main` (the user may call it "master"). Never commit feature work directly to it.
-- **One branch per sub-task** (each sprint, spike or other discrete piece of work). Branch from an up-to-date `main`, named `sprint-N/<topic>` or `spike/<topic>` (e.g. `sprint-1/harness-core`, `spike/adk-plugin`).
+- **One branch per sub-task** (each sprint, experiment or other discrete piece of work). Branch from an up-to-date `main`, named `sprint-N/<topic>` or `experiment/<topic>` (e.g. `sprint-1/harness-core`, `experiment/adk-plugin`); Sprint 0 spikes are `experiment/` branches.
 - Commit small and often on the branch. Run `uv run pytest` and `uv run ruff check .` before merging.
 - When the sub-task is done, merge into `main` with **no fast-forward** so the branch stays visible in history: `git checkout main && git merge --no-ff <branch> -m "Merge <branch>: <summary>"`. Then push `main`.
 - Keep the merged branch (do not squash or rebase it). Delete it only if the user asks.
