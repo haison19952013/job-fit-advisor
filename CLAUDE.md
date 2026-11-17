@@ -28,6 +28,14 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 ## Layout
 `backend/` (agents, adk_plugins, api, services, harness, tools, models, security, ops, tests), `frontend/`, `data/`, `eval/`, `security_tests/`, `ops/`, `docs/`. Details in plan.md section 13.
 
+## Git workflow
+- The default branch is `main` (the user may call it "master"). Never commit feature work directly to it.
+- **One branch per sub-task** (each sprint, spike or other discrete piece of work). Branch from an up-to-date `main`, named `sprint-N/<topic>` or `spike/<topic>` (e.g. `sprint-1/harness-core`, `spike/adk-plugin`).
+- Commit small and often on the branch. Run `uv run pytest` and `uv run ruff check .` before merging.
+- When the sub-task is done, merge into `main` with **no fast-forward** so the branch stays visible in history: `git checkout main && git merge --no-ff <branch> -m "Merge <branch>: <summary>"`. Then push `main`.
+- Keep the merged branch (do not squash or rebase it). Delete it only if the user asks.
+- Commit messages end with the attribution line from the session's system reminder.
+
 ## Working conventions
 - Vertical slice first, harness before agents, instrument early.
 - Pin and verify ADK API signatures against the pinned version; record them in `docs/adk_notes.md`.
