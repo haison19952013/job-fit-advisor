@@ -65,8 +65,8 @@ def test_frontend_env_hands_the_frontend_its_user_and_key(monkeypatch):
 
     from src.config import settings
 
-    monkeypatch.delenv("USER_ID", raising=False)
-    monkeypatch.setattr(settings, "user_api_keys", {"demo-user": SecretStr("k1")})
+    monkeypatch.setattr(settings, "user_id", "demo-user")
+    monkeypatch.setattr(settings, "api_key", SecretStr("k1"))
     assert launcher.frontend_env() == {"USER_ID": "demo-user", "API_KEY": "k1"}
-    monkeypatch.setenv("USER_ID", "carol")
-    assert launcher.frontend_env() == {"USER_ID": "carol"}  # no key configured: no API_KEY
+    monkeypatch.setattr(settings, "api_key", None)
+    assert launcher.frontend_env() == {"USER_ID": "demo-user"}  # no key: warns, sends none

@@ -29,6 +29,7 @@ htmlcov/
 *.pem
 
 # Local data
+data/users.json
 *.db
 *.sqlite
 *.sqlite3

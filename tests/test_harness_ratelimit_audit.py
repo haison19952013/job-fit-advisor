@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict
 
 from src.backend.harness.audit import AuditLog, redact
-from src.backend.harness.auth import AgentCredential, AgentDirectory, hash_token
+from src.backend.harness.auth import Authenticator
 from src.backend.harness.core import Harness, ToolCall
 from src.backend.harness.errors import Step
 from src.backend.harness.ratelimit import RateLimiter
@@ -17,6 +17,14 @@ from src.backend.harness.spec import RateLimit, ToolSpec
 class Echo(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str
+
+
+class FakeUsers:
+    def __init__(self, keys):
+        self.keys = keys
+
+    def lookup(self, api_key):
+        return self.keys.get(api_key) if api_key else None
 
 
 class Clock:
@@ -30,11 +38,11 @@ class Clock:
 def make(limit=None, max_per_request=None, clock=None, audit=None):
     reg = ToolRegistry()
     reg.register(ToolSpec("echo", Echo, frozenset({"cv:read"}), rate_limit=limit))
-    agents = {"analyst": AgentCredential(hash_token("tok"), frozenset({"cv:read"}))}
-    users = {hash_token("alice-key"): "alice"}
+    scopes = {"analyst": frozenset({"cv:read"}), "other": frozenset({"cv:read"})}
+    users = FakeUsers({"alice-key": "alice"})
     limiter = RateLimiter(clock or Clock(), max_per_request)
     audit = audit or AuditLog(":memory:")
-    return Harness(reg, AgentDirectory(agents, users), audit, limiter=limiter), audit
+    return Harness(reg, Authenticator(scopes, users), audit, limiter=limiter), audit
 
 
 def call(**kw) -> ToolCall:
@@ -42,7 +50,6 @@ def call(**kw) -> ToolCall:
         "tool": "echo",
         "args": {"text": "hi"},
         "agent_id": "analyst",
-        "agent_token": "tok",
         "user_id": "alice",
         "user_key": "alice-key",
     }
@@ -69,10 +76,9 @@ def test_burst_is_throttled_then_refills():
 
 def test_buckets_are_separate_per_agent_and_tool():
     h, _ = make(RateLimit(calls=1, per_seconds=60))
-    h.directory._agents["other"] = AgentCredential(hash_token("t2"), frozenset({"cv:read"}))
     assert h.check(call()).allowed
     assert not h.check(call()).allowed
-    assert h.check(call(agent_id="other", agent_token="t2")).allowed  # different agent, own bucket
+    assert h.check(call(agent_id="other")).allowed  # different agent, own bucket
 
 
 def test_per_request_cap():
@@ -87,7 +93,7 @@ def test_per_request_cap():
 def test_denied_calls_do_not_use_up_the_budget():
     h, _ = make(RateLimit(calls=1, per_seconds=60))
     for _ in range(20):
-        assert not h.check(call(agent_token="wrong")).allowed  # fails at auth, before step 4
+        assert not h.check(call(user_key="wrong")).allowed  # fails at auth, before step 4
     assert h.check(call()).allowed  # the single real token is still there
 
 
@@ -98,7 +104,7 @@ def test_every_decision_writes_exactly_one_row_with_the_right_step():
     h, audit = make(RateLimit(calls=1, per_seconds=60))
     h.check(call())  # allow
     h.check(call(args={}))  # deny: validate
-    h.check(call(agent_token="x"))  # deny: auth
+    h.check(call(user_key="x"))  # deny: auth
     h.registry._tools["echo"] = ToolSpec("echo", Echo, frozenset({"web:read"}))
     h.check(call())  # deny: scopes
     rows = audit.rows()

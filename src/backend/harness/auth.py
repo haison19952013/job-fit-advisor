@@ -1,27 +1,22 @@
-"""Step 2: authentication. Who is calling, and are they who they claim to be?
+"""Step 2: authentication. Who is asking?
 
-Each agent has its own service token (mapped to an agent_id and a scope set). The user is
-identified by an API key bound to exactly one user_id, so a call that names another user's
-id is rejected (attack A13). Only token hashes are stored.
+Only the user is authenticated: their API key must belong to the `user_id` the session names, so
+a call for another user's id is refused (attack A13).
+
+The agent is not authenticated with a secret. Its identity comes from ADK (`agent_name`), not from
+the model, and the harness runs in the same process as the agents, so an agent token would only
+authenticate the process to itself. Step 2 just resolves the agent name to its scope set and
+refuses names it does not know. (Revisit if tools ever move to separate services.)
 """
 
-import hashlib
-import hmac
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from typing import Protocol
 
 from .errors import Denial, Step
 
 
-def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-@dataclass(frozen=True)
-class AgentCredential:
-    token_hash: str
-    scopes: frozenset[str]
-    expires_at: datetime | None = None
+class UserLookup(Protocol):
+    def lookup(self, api_key: str | None) -> str | None: ...
 
 
 @dataclass(frozen=True)
@@ -31,40 +26,18 @@ class Principal:
     scopes: frozenset[str]
 
 
-def _matches(token: str, token_hash: str) -> bool:
-    return hmac.compare_digest(hash_token(token), token_hash)
-
-
-class AgentDirectory:
-    def __init__(self, agents: dict[str, AgentCredential], users: dict[str, str]):
-        """`agents`: agent_id -> credential. `users`: sha256(api_key) -> user_id."""
-        self._agents = agents
+class Authenticator:
+    def __init__(self, agent_scopes: dict[str, frozenset[str]], users: UserLookup):
+        self._agent_scopes = agent_scopes
         self._users = users
 
-    def authenticate(
-        self,
-        agent_id: str,
-        agent_token: str | None,
-        user_id: str,
-        user_key: str | None,
-        now: datetime | None = None,
-    ) -> Principal | Denial:
-        now = now or datetime.now(UTC)
-        cred = self._agents.get(agent_id)
-        if cred is None or not agent_token:
-            return Denial(
-                Step.AUTH, "no_credentials", f"no valid credentials for agent {agent_id!r}"
-            )
-        # A token that belongs to a different agent fails here, because it is compared against
-        # the credential of the agent the call claims to come from.
-        if not _matches(agent_token, cred.token_hash):
-            return Denial(Step.AUTH, "bad_token", f"invalid token for agent {agent_id!r}")
-        if cred.expires_at is not None and now >= cred.expires_at:
-            return Denial(Step.AUTH, "expired_token", f"token for agent {agent_id!r} has expired")
-
-        bound_user = self._users.get(hash_token(user_key)) if user_key else None
+    def authenticate(self, agent_id: str, user_id: str, user_key: str | None) -> Principal | Denial:
+        scopes = self._agent_scopes.get(agent_id)
+        if scopes is None:
+            return Denial(Step.AUTH, "unknown_agent", f"no scope set is defined for {agent_id!r}")
+        bound_user = self._users.lookup(user_key)
         if bound_user is None:
             return Denial(Step.AUTH, "bad_user_key", "missing or invalid user API key")
         if bound_user != user_id:
             return Denial(Step.AUTH, "user_mismatch", "user API key is not valid for that user_id")
-        return Principal(agent_id=agent_id, user_id=user_id, scopes=cred.scopes)
+        return Principal(agent_id=agent_id, user_id=user_id, scopes=scopes)

@@ -11,7 +11,7 @@ from .fake_llm import FakeLlm
 
 registry = ToolRegistry()
 register_demo_tools(registry)
-harness, agent_tokens = build_harness(registry, settings)
+harness = build_harness(registry, settings)
 
 # The agent's name is its identity for the harness: it selects the scope set in harness/policy.py.
 root_agent = LlmAgent(
@@ -21,4 +21,4 @@ root_agent = LlmAgent(
     tools=[echo, send_application_email],
 )
 
-app = App(name="job_fit", root_agent=root_agent, plugins=[HarnessPlugin(harness, agent_tokens)])
+app = App(name="job_fit", root_agent=root_agent, plugins=[HarnessPlugin(harness)])

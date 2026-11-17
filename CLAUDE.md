@@ -6,7 +6,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Install: `uv sync` (also installs this project editable as the package `src`, so `src.backend...` imports work from any directory)
 - Tests: `uv run pytest` (tests live in `tests/`)
 - Lint/format: `uv run ruff check . && uv run ruff format .`
-- **Setup once:** add `USER_API_KEYS={"demo-user": "<your key>"}` to `.env` (see `sample.env`). The backend refuses every request without a valid `X-API-Key` (401), and a key used for another user's id (403).
+- **Setup once:** `uv run python scripts/add_user.py demo-user` creates a user in `data/users.json` (hashed key, gitignored) and prints the API key once; put `USER_ID` and `API_KEY` in `.env` (see `sample.env`). The backend refuses every request without a valid `X-API-Key` (401), and a key used for another user's id (403).
 - **Run everything:** `uv run python scripts/main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
 - Backend (port 8000): `uv run python src/backend/app.py` (ADK `get_fast_api_app()` + custom routers) (entry file `src/backend/app.py`; frontend entry is `src/frontend/app.py`)
 - Frontend (port 8501): `uv run streamlit run src/frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
@@ -19,7 +19,8 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - **Tool Harness** = 6 steps on every tool call (validate schema, auth, scopes, rate limit, audit log, execute), enforced by **one ADK plugin** registered on the `App`. Harness logic lives in plain Python under `backend/harness/` and must be testable without an LLM.
 - Backend and Streamlit frontend are separate processes that meet only over HTTP. The frontend talks to the backend only through `frontend/client.py`; it never imports backend code or reads the DB.
 - Handoffs use structured Pydantic models, not free text.
-- **Agent name = identity for the harness.** `LlmAgent(name="analyst")` selects the scope set in `src/backend/harness/policy.py` (the plan's 4.3 matrix). Rename an agent and its scopes change; unknown names get none. The plugin is `src/backend/adk_plugins/harness_plugin.py`, registered on the `App` in `agents/job_fit/agent.py`.
+- **Step 2 authenticates the user only** (API key bound to one `user_id`, store in `src/backend/harness/users.py`). Agents have no secret: their name comes from ADK, not the model, and the harness runs in the same process, so an agent token would only authenticate the process to itself. Revisit if tools move to separate services.
+- **Agent name = identity for the harness.** `LlmAgent(name="analyst")` selects the scope set in `src/backend/harness/policy.py` (the plan's 4.3 matrix). Rename an agent and its scopes change; unknown names are refused at step 2. The plugin is `src/backend/adk_plugins/harness_plugin.py`, registered on the `App` in `agents/job_fit/agent.py`.
 - ADK's agent loader imports `agents/job_fit` as its own top-level module, so module-level state (registry, harness, audit connection) there is a *separate copy* from `src.backend.agents...` imported elsewhere. Tests share the audit DB through a temp file (`tests/conftest.py`).
 
 ## Non-negotiable rules

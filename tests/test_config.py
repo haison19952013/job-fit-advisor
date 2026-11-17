@@ -49,10 +49,10 @@ def test_provider_switch_selects_model_and_key(tmp_path):
     assert s.llm_provider == "openrouter"
     assert s.active_model.startswith("openrouter/")
     assert s.key_env_name() == "OPENROUTER_API_KEY"
-    assert s.api_key().get_secret_value() == "or-key"
+    assert s.provider_key().get_secret_value() == "or-key"
     # the other provider stays reachable explicitly (used by the two-model comparison)
     assert s.model_name("gemini") == s.gemini_model
-    assert s.api_key("gemini") is None
+    assert s.provider_key("gemini") is None
 
 
 def test_invalid_provider_rejected(tmp_path):
@@ -81,7 +81,7 @@ def test_unknown_keys_ignored_and_secrets_not_printed(tmp_path):
 
 def test_gemini_key_accepts_google_api_key_alias(tmp_path):
     s = _settings(tmp_path, "GOOGLE_API_KEY=alias-key\n")
-    assert s.api_key("gemini").get_secret_value() == "alias-key"
+    assert s.provider_key("gemini").get_secret_value() == "alias-key"
     assert s.key_env_name("gemini") == "GEMINI_API_KEY"
 
 

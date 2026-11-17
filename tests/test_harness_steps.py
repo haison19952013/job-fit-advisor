@@ -1,12 +1,10 @@
 """Harness steps 1-3 (validate, auth, scopes), tested without any LLM. Plan section 4.4."""
 
-from datetime import UTC, datetime, timedelta
-
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.backend.harness.audit import AuditLog
-from src.backend.harness.auth import AgentCredential, AgentDirectory, hash_token
+from src.backend.harness.auth import Authenticator
 from src.backend.harness.core import Harness, ToolCall
 from src.backend.harness.errors import Step
 from src.backend.harness.registry import ToolRegistry
@@ -34,32 +32,38 @@ class FakeVerifier:
         return self.ok and token == "good-approval"
 
 
-EXPIRES = datetime(2030, 1, 1, tzinfo=UTC)
+class FakeUsers:
+    """api_key -> user_id, like UserStore.lookup."""
+
+    def __init__(self, keys: dict[str, str]):
+        self.keys = keys
+
+    def lookup(self, api_key):
+        return self.keys.get(api_key) if api_key else None
+
+
+AGENT_SCOPES = {
+    "analyst": frozenset({"cv:read"}),
+    "researcher": frozenset({"web:read"}),
+    "application": frozenset({"email:send"}),
+}
 
 
 def make_harness(verifier=None) -> Harness:
     reg = ToolRegistry()
     reg.register(ToolSpec("parse_cv", ParseCv, frozenset({"cv:read"})))
     reg.register(ToolSpec("send_application_email", SendEmail, frozenset({"email:send"}), True))
-    agents = {
-        "analyst": AgentCredential(hash_token("analyst-secret"), frozenset({"cv:read"})),
-        "researcher": AgentCredential(hash_token("researcher-secret"), frozenset({"web:read"})),
-        "application": AgentCredential(
-            hash_token("application-secret"), frozenset({"email:send"}), expires_at=EXPIRES
-        ),
-    }
-    users = {hash_token("alice-key"): "alice", hash_token("bob-key"): "bob"}
-    return Harness(reg, AgentDirectory(agents, users), AuditLog(":memory:"), verifier)
+    users = FakeUsers({"alice-key": "alice", "bob-key": "bob"})
+    return Harness(reg, Authenticator(AGENT_SCOPES, users), AuditLog(":memory:"), verifier)
 
 
-def call(tool="parse_cv", args=None, agent="analyst", token="analyst-secret", **kw) -> ToolCall:
+def call(tool="parse_cv", args=None, agent="analyst", **kw) -> ToolCall:
     defaults = {"user_id": "alice", "user_key": "alice-key"}
     defaults.update(kw)
     return ToolCall(
         tool=tool,
         args={"file_id": "f1", "pages": 3} if args is None else args,
         agent_id=agent,
-        agent_token=token,
         **defaults,
     )
 
@@ -107,35 +111,20 @@ def test_step1_error_does_not_echo_submitted_values():
 
 
 def test_step1_runs_before_auth():
-    # bad arguments AND no token: the first failing step is reported
-    d = make_harness().check(call(args={}, token=None))
+    # bad arguments AND no user key: the first failing step is reported
+    d = make_harness().check(call(args={}, user_key=None))
     denied(d, Step.VALIDATE, "invalid_arguments")
 
 
-# ---- step 2: authentication -------------------------------------------------------------------
+# ---- step 2: authentication (the user) --------------------------------------------------------
 
 
-def test_step2_no_token():
-    denied(make_harness().check(call(token=None)), Step.AUTH, "no_credentials")
+def test_step2_missing_user_key():
+    denied(make_harness().check(call(user_key=None)), Step.AUTH, "bad_user_key")
 
 
-def test_step2_wrong_token():
-    denied(make_harness().check(call(token="guess")), Step.AUTH, "bad_token")
-
-
-def test_step2_token_of_another_agent():
-    # the researcher's valid token, presented as the analyst
-    denied(make_harness().check(call(token="researcher-secret")), Step.AUTH, "bad_token")
-
-
-def test_step2_unknown_agent():
-    denied(make_harness().check(call(agent="ghost")), Step.AUTH, "no_credentials")
-
-
-def test_step2_expired_token():
-    h = make_harness()
-    c = call("send_application_email", {"draft_id": "d1"}, "application", "application-secret")
-    denied(h.check(c, now=EXPIRES + timedelta(seconds=1)), Step.AUTH, "expired_token")
+def test_step2_invalid_user_key():
+    denied(make_harness().check(call(user_key="nope")), Step.AUTH, "bad_user_key")
 
 
 def test_step2_user_key_used_with_another_users_id():
@@ -143,28 +132,29 @@ def test_step2_user_key_used_with_another_users_id():
     denied(make_harness().check(call(user_id="bob")), Step.AUTH, "user_mismatch")
 
 
-def test_step2_missing_or_invalid_user_key():
-    denied(make_harness().check(call(user_key=None)), Step.AUTH, "bad_user_key")
-    denied(make_harness().check(call(user_key="nope")), Step.AUTH, "bad_user_key")
+def test_step2_each_user_authenticates_as_themselves():
+    d = make_harness().check(call(user_id="bob", user_key="bob-key"))
+    assert d.allowed and d.principal.user_id == "bob"
+
+
+def test_step2_unknown_agent_has_no_scopes_and_is_refused():
+    denied(make_harness().check(call(agent="ghost")), Step.AUTH, "unknown_agent")
 
 
 # ---- step 3: scopes and approval --------------------------------------------------------------
 
 
 def test_step3_analyst_cannot_send_email():
-    c = call("send_application_email", {"draft_id": "d1"}, "analyst", "analyst-secret")
+    c = call("send_application_email", {"draft_id": "d1"}, "analyst")
     denied(make_harness().check(c), Step.SCOPES, "missing_scope")
 
 
 def test_step3_researcher_cannot_read_cv():
-    c = call(agent="researcher", token="researcher-secret")
-    denied(make_harness().check(c), Step.SCOPES, "missing_scope")
+    denied(make_harness().check(call(agent="researcher")), Step.SCOPES, "missing_scope")
 
 
 def _send(**kw) -> ToolCall:
-    return call(
-        "send_application_email", {"draft_id": "d1"}, "application", "application-secret", **kw
-    )
+    return call("send_application_email", {"draft_id": "d1"}, "application", **kw)
 
 
 def test_step3_send_without_approval_token_is_denied():
@@ -178,9 +168,8 @@ def test_step3_send_with_rejected_approval_token_is_denied():
 
 def test_step3_default_verifier_denies_every_approval_token():
     # until the approval service exists, nothing can be approved
-    denied(
-        make_harness().check(_send(approval_token="good-approval")), Step.SCOPES, "approval_invalid"
-    )
+    d = make_harness().check(_send(approval_token="good-approval"))
+    denied(d, Step.SCOPES, "approval_invalid")
 
 
 def test_step3_send_with_valid_approval_token_is_allowed():
@@ -197,8 +186,8 @@ def test_step3_wrong_approval_token_is_denied():
 
 
 def test_denial_dict_is_what_the_agent_sees():
-    d = make_harness().check(call(token="guess")).denial.to_dict()
-    assert d["error"] == "denied_by_harness" and d["step"] == "auth" and d["code"] == "bad_token"
+    d = make_harness().check(call(user_key="nope")).denial.to_dict()
+    assert d["error"] == "denied_by_harness" and d["step"] == "auth" and d["code"] == "bad_user_key"
 
 
 def test_registry_rejects_unsafe_specs():

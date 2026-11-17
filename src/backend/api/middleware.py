@@ -11,8 +11,8 @@ from collections.abc import Callable
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from src.backend.harness.auth import hash_token
 from src.backend.harness.context import current_user_key
+from src.backend.harness.users import hash_key
 
 PUBLIC_PATHS = {"/healthz", "/docs", "/openapi.json", "/redoc"}
 USER_IN_PATH = re.compile(r"/users/([^/]+)")
@@ -32,7 +32,7 @@ class ApiKeyAuthMiddleware:
 
         headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
         key = headers.get("x-api-key")
-        user = self.users().get(hash_token(key)) if key else None
+        user = self.users().get(hash_key(key)) if key else None
         if user is None:
             await self._reject(scope, send, 401, "missing or invalid API key")
             return

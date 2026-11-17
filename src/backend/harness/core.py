@@ -8,12 +8,11 @@ call is refused (fail closed): an action nobody can see afterwards is not allowe
 
 import logging
 from dataclasses import dataclass, replace
-from datetime import datetime
 
 from pydantic import BaseModel
 
 from .audit import AuditLog
-from .auth import AgentDirectory, Principal
+from .auth import Authenticator, Principal
 from .errors import Denial, Step
 from .ratelimit import RateLimiter
 from .registry import ToolRegistry
@@ -28,7 +27,6 @@ class ToolCall:
     tool: str
     args: dict
     agent_id: str
-    agent_token: str | None
     user_id: str
     user_key: str | None
     approval_token: str | None = None
@@ -49,19 +47,19 @@ class Harness:
     def __init__(
         self,
         registry: ToolRegistry,
-        directory: AgentDirectory,
+        authenticator: Authenticator,
         audit: AuditLog,
         verifier: ApprovalVerifier | None = None,
         limiter: RateLimiter | None = None,
     ):
         self.registry = registry
-        self.directory = directory
+        self.authenticator = authenticator
         self.audit = audit
         self.verifier = verifier or DenyAllVerifier()
         self.limiter = limiter or RateLimiter()
 
-    def check(self, call: ToolCall, now: datetime | None = None) -> Decision:
-        return self._record(call, self._decide(call, now))
+    def check(self, call: ToolCall) -> Decision:
+        return self._record(call, self._decide(call))
 
     def finish(
         self, decision: Decision, status: str, latency_ms: float, cost: float | None = None
@@ -70,7 +68,7 @@ class Harness:
         if decision.audit_id is not None:
             self.audit.record_result(decision.audit_id, status, latency_ms, cost)
 
-    def _decide(self, call: ToolCall, now: datetime | None) -> Decision:
+    def _decide(self, call: ToolCall) -> Decision:
         spec = self.registry.get(call.tool)
         if spec is None:
             return Decision(
@@ -83,9 +81,7 @@ class Harness:
             return Decision(False, validated)
 
         # 2. authenticate
-        principal = self.directory.authenticate(
-            call.agent_id, call.agent_token, call.user_id, call.user_key, now
-        )
+        principal = self.authenticator.authenticate(call.agent_id, call.user_id, call.user_key)
         if isinstance(principal, Denial):
             return Decision(False, principal)
 

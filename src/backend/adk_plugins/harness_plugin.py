@@ -17,10 +17,9 @@ from src.backend.harness.core import Decision, Harness, ToolCall
 
 
 class HarnessPlugin(BasePlugin):
-    def __init__(self, harness: Harness, agent_tokens: dict[str, str]):
+    def __init__(self, harness: Harness):
         super().__init__(name="harness_plugin")
         self.harness = harness
-        self._tokens = agent_tokens
         self._pending: dict[str, tuple[Decision, float]] = {}
 
     async def before_tool_callback(self, *, tool, tool_args, tool_context) -> dict | None:
@@ -29,7 +28,6 @@ class HarnessPlugin(BasePlugin):
             tool=tool.name,
             args=dict(tool_args),
             agent_id=agent,
-            agent_token=self._tokens.get(agent),
             user_id=tool_context.user_id,
             user_key=current_user_key.get(),
             approval_token=None,  # approval tokens arrive via the approval service (Sprint 4),

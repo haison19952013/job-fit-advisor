@@ -5,14 +5,14 @@ from google.adk.cli.fast_api import get_fast_api_app
 
 from src.backend.api import approvals
 from src.backend.api.middleware import ApiKeyAuthMiddleware
-from src.backend.harness.policy import user_hash_map
+from src.backend.harness.users import UserStore
 from src.config import settings
 from src.paths import AGENTS_DIR
 
 app = get_fast_api_app(agents_dir=str(AGENTS_DIR), web=False, use_local_storage=False)
 app.include_router(approvals.router)
 # Every route except /healthz and the docs needs a valid X-API-Key that matches the user named.
-app.add_middleware(ApiKeyAuthMiddleware, users=lambda: user_hash_map(settings))
+app.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).hash_map)
 
 
 @app.get("/healthz")
