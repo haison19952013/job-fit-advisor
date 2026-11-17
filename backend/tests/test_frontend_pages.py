@@ -1,15 +1,19 @@
 """Drive the Streamlit Approvals page against the real backend app (in-process, via the client)."""
 
+import sys
 from pathlib import Path
 
 import httpx
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
-import frontend.client as fc
 from backend.main import app
 
-PAGE = Path(__file__).parents[2] / "frontend" / "pages" / "2_Approvals.py"
+FRONTEND = Path(__file__).parents[2] / "frontend"
+PAGE = FRONTEND / "pages" / "2_Approvals.py"
+# Streamlit puts the script dir (frontend/) on sys.path, so pages import `client` directly.
+sys.path.insert(0, str(FRONTEND))
+import client as fc
 
 
 def test_approvals_page_round_trip(tmp_path, monkeypatch):

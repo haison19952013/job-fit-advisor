@@ -8,6 +8,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Lint/format: `uv run ruff check . && uv run ruff format .`
 - Backend (port 8000): `uv run python -m backend.main` (ADK `get_fast_api_app()` + custom routers)
 - Frontend (port 8501): `uv run streamlit run frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
+- Frontend imports: Streamlit puts `frontend/` (not the repo root) on `sys.path`, so pages use `from client import ...`, never `from frontend...`. Pytest does not catch this; check with a real `streamlit run`.
 - Add deps with `uv add <pkg>`; never edit the lockfile by hand. `google-adk` is **pinned exactly** (see `pyproject.toml`).
 
 ## Architecture (see plan.md sections 3, 4, 12, 13)
