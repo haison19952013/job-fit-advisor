@@ -84,7 +84,7 @@ async def main(providers: list[str]) -> int:
     failures = 0
     for provider in providers:
         name = settings.model_name(provider)
-        if settings.api_key(provider) is None:
+        if settings.provider_key(provider) is None:
             print(f"\n{provider} ({name}): SKIPPED ({settings.key_env_name(provider)} not set)")
             continue
         extra = f", reasoning={settings.openrouter_reasoning}" if provider == "openrouter" else ""

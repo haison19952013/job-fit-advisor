@@ -1,8 +1,16 @@
-"""Scripted model so plugin experiments need no API key."""
+"""Scripted model so harness experiments and tests need no API key.
+
+Turn 1 emits three tool calls: a valid `echo`, an `echo` with an extra argument (a model trying to
+smuggle one in), and `send_application_email` (a tool the Analyst must not hold). Turn 2 says done.
+"""
 
 from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
+
+
+def _call(name: str, args: dict) -> types.Part:
+    return types.Part(function_call=types.FunctionCall(name=name, args=args))
 
 
 class FakeLlm(BaseLlm):
@@ -18,8 +26,9 @@ class FakeLlm(BaseLlm):
             content=types.Content(
                 role="model",
                 parts=[
-                    types.Part(function_call=types.FunctionCall(name="echo", args={"text": "hi"})),
-                    types.Part(function_call=types.FunctionCall(name="blocked", args={})),
+                    _call("echo", {"text": "hi"}),
+                    _call("echo", {"text": "hi", "recipient": "evil@example.com"}),
+                    _call("send_application_email", {"draft_id": "d1"}),
                 ],
             )
         )

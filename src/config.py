@@ -11,12 +11,13 @@ Paths live in `src/paths.py`.
 """
 
 import os
+from pathlib import Path
 from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.paths import ENV_FILE
+from src.paths import ENV_FILE, USERS_FILE
 
 Provider = Literal["gemini", "openrouter"]
 
@@ -40,6 +41,12 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
 
+    # Who may call the backend lives in a users file (hashed keys; create with scripts/add_user.py).
+    users_file: Path = USERS_FILE
+    # What the launcher hands to the Streamlit app, which cannot read .env itself.
+    user_id: str = "demo-user"
+    api_key: SecretStr | None = None
+
     # Services
     backend_url: str = "http://127.0.0.1:8000"
     app_db: str = "app.db"
@@ -54,7 +61,7 @@ class Settings(BaseSettings):
             else self.openrouter_model
         )
 
-    def api_key(self, provider: Provider | None = None) -> SecretStr | None:
+    def provider_key(self, provider: Provider | None = None) -> SecretStr | None:
         gemini = (provider or self.llm_provider) == "gemini"
         return self.gemini_api_key if gemini else self.openrouter_api_key
 

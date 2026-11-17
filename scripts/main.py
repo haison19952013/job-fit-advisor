@@ -26,9 +26,9 @@ def _pump(name: str, proc: subprocess.Popen) -> None:
         print(f"[{name}] {line.rstrip()}", flush=True)
 
 
-def spawn(name: str, cmd: list[str]) -> subprocess.Popen:
+def spawn(name: str, cmd: list[str], extra_env: dict[str, str] | None = None) -> subprocess.Popen:
     """Start `cmd`, merging stderr into stdout and printing each line prefixed with `[name]`."""
-    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", **(extra_env or {})}
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -59,6 +59,20 @@ def wait_healthy(url: str, timeout: float = 60.0, proc: subprocess.Popen | None 
             pass
         time.sleep(0.5)
     return False
+
+
+def frontend_env() -> dict[str, str]:
+    """The frontend is a separate process that cannot read `.env`: hand it its user and API key."""
+    from src.config import settings  # imported here so tests of spawn() need no settings
+
+    if settings.api_key is None:
+        print(
+            "[launcher] no API_KEY in .env, so the frontend will get 401 from the backend. "
+            "Create a user with: uv run python scripts/add_user.py demo-user",
+            file=sys.stderr,
+        )
+        return {"USER_ID": settings.user_id}
+    return {"USER_ID": settings.user_id, "API_KEY": settings.api_key.get_secret_value()}
 
 
 def stop(procs: list[subprocess.Popen]) -> None:
@@ -97,6 +111,7 @@ def main() -> int:
                 "--server.headless",
                 "true",
             ],
+            extra_env=frontend_env(),
         )
         procs.append(frontend)
         print(f"\nBackend:  {BACKEND_URL}/docs\nFrontend: http://localhost:{FRONTEND_PORT}\n")

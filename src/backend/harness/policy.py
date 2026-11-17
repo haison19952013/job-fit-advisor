@@ -1,0 +1,35 @@
+"""The scope matrix (plan section 4.3) and how the harness is assembled from it.
+
+Least privilege: no agent holds all of private data (CV), untrusted content (JDs, web pages) and
+an outbound channel (web, email). No LLM agent holds `memory:write`.
+"""
+
+from src.config import Settings
+
+from .audit import AuditLog
+from .auth import Authenticator
+from .core import Harness
+from .registry import ToolRegistry
+from .users import UserStore
+
+AGENT_SCOPES: dict[str, frozenset[str]] = {
+    "analyst": frozenset(
+        {"cv:read", "jd:read", "db:read", "fit:write", "report:write", "memory:read"}
+    ),
+    "researcher": frozenset({"web:read", "web:search", "db:read", "db:write"}),
+    "application": frozenset(
+        {"email:draft", "email:send", "calendar:write", "memory:read", "approval:request"}
+    ),
+}
+
+# What an ordinary candidate may have done on their behalf: everything any agent uses. `memory:write`
+# is deliberately absent: only the memory service (code) writes memory, never an agent.
+CANDIDATE_SCOPES: frozenset[str] = frozenset().union(*AGENT_SCOPES.values())
+
+
+def build_harness(
+    registry: ToolRegistry, settings: Settings, audit_path: str | None = None
+) -> Harness:
+    """Create a harness: the scope matrix above, users from data/users.json, an audit log."""
+    authenticator = Authenticator(AGENT_SCOPES, UserStore(settings.users_file))
+    return Harness(registry, authenticator, AuditLog(audit_path or settings.app_db))
