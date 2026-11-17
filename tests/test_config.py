@@ -1,6 +1,21 @@
 import os
 
+import pytest
+
 from src.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def _clean_env(monkeypatch):
+    for name in (
+        "LLM_PROVIDER",
+        "GEMINI_MODEL",
+        "OPENROUTER_MODEL",
+        "GOOGLE_API_KEY",
+        "OPENROUTER_API_KEY",
+        "MAX_COST_PER_REQUEST_USD",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
 
 def _settings(tmp_path, env_text: str = "") -> Settings:
@@ -9,24 +24,48 @@ def _settings(tmp_path, env_text: str = "") -> Settings:
     return Settings(_env_file=f)
 
 
-def test_defaults_when_env_file_empty(tmp_path, monkeypatch):
-    monkeypatch.delenv("MODEL", raising=False)
+def test_defaults_when_env_file_empty(tmp_path):
     s = _settings(tmp_path)
-    assert s.model == Settings.model_fields["model"].default
+    assert s.llm_provider == "gemini"
+    assert s.active_model == Settings.model_fields["gemini_model"].default
     assert s.google_api_key is None
     assert s.max_cost_per_request_usd is None
 
 
-def test_env_file_overrides_default(tmp_path, monkeypatch):
-    monkeypatch.delenv("MODEL", raising=False)
-    s = _settings(tmp_path, "MODEL=my-model\nMAX_COST_PER_REQUEST_USD=0.05\n")
-    assert s.model == "my-model"
+def test_env_file_overrides_default(tmp_path):
+    s = _settings(tmp_path, "GEMINI_MODEL=my-model\nMAX_COST_PER_REQUEST_USD=0.05\n")
+    assert s.active_model == "my-model"
     assert s.max_cost_per_request_usd == 0.05
 
 
 def test_real_env_beats_env_file(tmp_path, monkeypatch):
-    monkeypatch.setenv("MODEL", "from-os-env")
-    assert _settings(tmp_path, "MODEL=from-file\n").model == "from-os-env"
+    monkeypatch.setenv("GEMINI_MODEL", "from-os-env")
+    assert _settings(tmp_path, "GEMINI_MODEL=from-file\n").active_model == "from-os-env"
+
+
+def test_provider_switch_selects_model_and_key(tmp_path):
+    s = _settings(tmp_path, "LLM_PROVIDER=openrouter\nOPENROUTER_API_KEY=or-key\n")
+    assert s.llm_provider == "openrouter"
+    assert s.active_model.startswith("openrouter/")
+    assert s.key_env_name() == "OPENROUTER_API_KEY"
+    assert s.api_key().get_secret_value() == "or-key"
+    # the other provider stays reachable explicitly (used by the two-model comparison)
+    assert s.model_name("gemini") == s.gemini_model
+    assert s.api_key("gemini") is None
+
+
+def test_invalid_provider_rejected(tmp_path):
+    with pytest.raises(ValueError):
+        _settings(tmp_path, "LLM_PROVIDER=openai\n")
+
+
+def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
+    from google.adk.models.lite_llm import LiteLlm
+
+    s = _settings(tmp_path)
+    assert s.build_llm("gemini") == s.gemini_model
+    llm = s.build_llm("openrouter")
+    assert isinstance(llm, LiteLlm) and llm.model == s.openrouter_model
 
 
 def test_unknown_keys_ignored_and_secrets_not_printed(tmp_path):
@@ -36,9 +75,8 @@ def test_unknown_keys_ignored_and_secrets_not_printed(tmp_path):
 
 
 def test_export_provider_env_does_not_overwrite(tmp_path, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "already-set")
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    _settings(tmp_path, "GOOGLE_API_KEY=g\nANTHROPIC_API_KEY=a\n").export_provider_env()
+    monkeypatch.setenv("OPENROUTER_API_KEY", "already-set")
+    _settings(tmp_path, "GOOGLE_API_KEY=g\nOPENROUTER_API_KEY=o\n").export_provider_env()
     assert os.environ["GOOGLE_API_KEY"] == "g"
-    assert os.environ["ANTHROPIC_API_KEY"] == "already-set"
+    assert os.environ["OPENROUTER_API_KEY"] == "already-set"
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
