@@ -21,3 +21,9 @@ Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
 - `adk web` was **not** tested separately. It uses the same app factory with `web=True`, so it is likely the same, but plan rule 12.1 still says to test through the API server or pytest.
 - Tests run without an API key by using `backend/agents/job_fit/fake_llm.py` (a scripted `BaseLlm` that emits tool calls). Reuse it for harness tests.
 - Deprecation warning: the session route uses `create_session` internally; harmless.
+
+## Models (verified in `experiment/gemini-structured`; script: `scripts/check_models.py`)
+- Provider switch: `LLM_PROVIDER=gemini|openrouter` in `.env`; `settings.build_llm()` returns the value for `LlmAgent(model=...)` (a name for Gemini, `LiteLlm(model=...)` for OpenRouter). Key names: `GEMINI_API_KEY` (alias `GOOGLE_API_KEY` accepted), `OPENROUTER_API_KEY`.
+- **Gemini (`gemini-3.5-flash`): OK.** `output_schema` alone works (~4 s). A tool call plus `output_schema` in the same `LlmAgent` also works (~6 s), even though ADK reports `output_schema_and_tools=False` for this model, so the Analyst can call parse tools and return a Pydantic result from one agent.
+- The Google SDK warns if both `GEMINI_API_KEY` and `GOOGLE_API_KEY` are in the environment, so `export_provider_env()` sets only `GEMINI_API_KEY`.
+- **OpenRouter (`openrouter/~deepseek/deepseek-flash-latest`): not verified.** LiteLLM reached OpenRouter but got `401 No cookie auth credentials found`, which usually means the key is invalid or malformed. The slug itself exists and lists tools and structured outputs as supported.

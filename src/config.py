@@ -13,7 +13,7 @@ Paths live in `src/paths.py`.
 import os
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.paths import ENV_FILE
@@ -30,7 +30,10 @@ class Settings(BaseSettings):
     openrouter_model: str = "openrouter/~deepseek/deepseek-flash-latest"  # LiteLLM form
 
     # Secrets (never commit; set in .env)
-    google_api_key: SecretStr | None = None
+    # GEMINI_API_KEY is the name to use; GOOGLE_API_KEY is accepted too (the SDK's own name)
+    gemini_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    )
     openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
 
@@ -50,11 +53,11 @@ class Settings(BaseSettings):
 
     def api_key(self, provider: Provider | None = None) -> SecretStr | None:
         gemini = (provider or self.llm_provider) == "gemini"
-        return self.google_api_key if gemini else self.openrouter_api_key
+        return self.gemini_api_key if gemini else self.openrouter_api_key
 
     def key_env_name(self, provider: Provider | None = None) -> str:
         return (
-            "GOOGLE_API_KEY"
+            "GEMINI_API_KEY"
             if (provider or self.llm_provider) == "gemini"
             else "OPENROUTER_API_KEY"
         )
@@ -76,12 +79,13 @@ class Settings(BaseSettings):
     def export_provider_env(self) -> None:
         """Copy provider keys into os.environ, which ADK and LiteLLM read directly.
 
+        The Google SDK reads GEMINI_API_KEY; exporting both names makes it warn, so only one.
         Does not overwrite variables that are already set.
         """
-        for name in ("google_api_key", "openrouter_api_key"):
-            value = getattr(self, name)
-            if value is not None:
-                os.environ.setdefault(name.upper(), value.get_secret_value())
+        if self.gemini_api_key is not None:
+            os.environ.setdefault("GEMINI_API_KEY", self.gemini_api_key.get_secret_value())
+        if self.openrouter_api_key is not None:
+            os.environ.setdefault("OPENROUTER_API_KEY", self.openrouter_api_key.get_secret_value())
 
 
 settings = Settings()

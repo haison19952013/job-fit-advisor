@@ -11,6 +11,7 @@ def _clean_env(monkeypatch):
         "LLM_PROVIDER",
         "GEMINI_MODEL",
         "OPENROUTER_MODEL",
+        "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
         "OPENROUTER_API_KEY",
         "MAX_COST_PER_REQUEST_USD",
@@ -28,7 +29,7 @@ def test_defaults_when_env_file_empty(tmp_path):
     s = _settings(tmp_path)
     assert s.llm_provider == "gemini"
     assert s.active_model == Settings.model_fields["gemini_model"].default
-    assert s.google_api_key is None
+    assert s.gemini_api_key is None
     assert s.max_cost_per_request_usd is None
 
 
@@ -69,14 +70,22 @@ def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
 
 
 def test_unknown_keys_ignored_and_secrets_not_printed(tmp_path):
-    s = _settings(tmp_path, "GOOGLE_API_KEY=sekret123\nSOMETHING_ELSE=1\n")
+    s = _settings(tmp_path, "GEMINI_API_KEY=sekret123\nSOMETHING_ELSE=1\n")
     assert "sekret123" not in repr(s) and "sekret123" not in str(s)
-    assert s.google_api_key.get_secret_value() == "sekret123"
+    assert s.gemini_api_key.get_secret_value() == "sekret123"
+
+
+def test_gemini_key_accepts_google_api_key_alias(tmp_path):
+    s = _settings(tmp_path, "GOOGLE_API_KEY=alias-key\n")
+    assert s.api_key("gemini").get_secret_value() == "alias-key"
+    assert s.key_env_name("gemini") == "GEMINI_API_KEY"
 
 
 def test_export_provider_env_does_not_overwrite(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "already-set")
-    _settings(tmp_path, "GOOGLE_API_KEY=g\nOPENROUTER_API_KEY=o\n").export_provider_env()
-    assert os.environ["GOOGLE_API_KEY"] == "g"
+    _settings(tmp_path, "GEMINI_API_KEY=g\nOPENROUTER_API_KEY=o\n").export_provider_env()
+    assert os.environ["GEMINI_API_KEY"] == "g"
+    assert "GOOGLE_API_KEY" not in os.environ
     assert os.environ["OPENROUTER_API_KEY"] == "already-set"
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
