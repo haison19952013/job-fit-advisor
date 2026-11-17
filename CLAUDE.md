@@ -49,6 +49,7 @@ This differs from plan.md section 13 by the added `src/`; its folder names other
 - Commit messages end with the attribution line from the session's system reminder.
 
 ## Working conventions
+- **Do not reinvent the wheel.** Before writing infrastructure, check whether ADK, the standard library or an already-installed library provides it, and prefer that. The inventory is in `docs/adk_notes.md` ("Reuse before building"); add to it when you check something new. Custom code is for what nothing provides: the Tool Harness policy, the audit log, approval tokens.
 - Vertical slice first, harness before agents, instrument early.
 - Pin and verify ADK API signatures against the pinned version; record them in `docs/adk_notes.md`.
 - Each sprint ends with something runnable, at least one test, and a short note in `docs/progress.md`. If behind, cut from the list in plan.md section 14 rather than borrowing days.

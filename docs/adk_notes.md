@@ -28,3 +28,17 @@ Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
 - The Google SDK warns if both `GEMINI_API_KEY` and `GOOGLE_API_KEY` are in the environment, so `export_provider_env()` sets only `GEMINI_API_KEY`.
 - **OpenRouter (`openrouter/~deepseek/deepseek-flash-latest`): OK once reasoning is off.** After fixing the key, `output_schema` alone failed because DeepSeek Flash is a reasoning model and puts its reasoning text in the reply (0/3 valid JSON by default, 0/3 with `reasoning_effort="low"`). Passing `extra_body={"reasoning": {"enabled": False}}` through `LiteLlm` gave 3/3 valid, and both live cases pass (schema only ~6.6 s, tool + schema ~3.4 s). `build_llm("openrouter")` does this by default; `OPENROUTER_REASONING=true` turns reasoning back on.
 - Takeaway for the comparison: the second model needed one provider-specific setting, but the harness and schemas did not change. Count schema rejections per model in the Sprint 7 table.
+
+## Reuse before building (what ADK 2.14.1 / installed libraries already provide)
+| Need | Use | Custom code? |
+|---|---|---|
+| Wrap and run a tool, schema from signature, mandatory-arg check | ADK `FunctionTool` | no |
+| LLM sees a tool error and retries with corrected args | ADK `ReflectAndRetryToolPlugin(max_retries=...)` (register on the `App`) | no; add when the agents exist |
+| Retry with backoff for transient infra errors | `tenacity` (`AsyncRetrying`) | thin wrapper only (`harness/execute.py`) |
+| Timeouts | stdlib `asyncio.timeout` | no |
+| Debug logs of agent/tool/model events | ADK `LoggingPlugin` / `DebugLoggingPlugin` | no (but it is not an audit store) |
+| OpenTelemetry tracing | ADK built-in export, `AutoTracingPlugin` | only extra span attributes (Sprint 5) |
+| Forged or tampered function calls in session history | ADK `ToolCallIntegrityPlugin` (HMAC-stamps calls) | no; evaluate for Sprint 7 hardening |
+| Auth per agent, scopes, per-user binding, rate limit, append-only redacted audit log, approval tokens bound to payload, idempotent writes, domain rules (SSRF, recipient == apply_email) | nothing in ADK | **yes**, this is the Tool Harness |
+
+Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each retry passes through the harness again (rate limit counts it, the audit log records it). That is the intended behavior.

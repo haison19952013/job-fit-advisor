@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import AgentCredential, AgentDirectory, hash_token
 from src.backend.harness.core import Harness, ToolCall
 from src.backend.harness.errors import Step
@@ -48,7 +49,7 @@ def make_harness(verifier=None) -> Harness:
         ),
     }
     users = {hash_token("alice-key"): "alice", hash_token("bob-key"): "bob"}
-    return Harness(reg, AgentDirectory(agents, users), verifier)
+    return Harness(reg, AgentDirectory(agents, users), AuditLog(":memory:"), verifier)
 
 
 def call(tool="parse_cv", args=None, agent="analyst", token="analyst-secret", **kw) -> ToolCall:
