@@ -14,7 +14,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]  # cwd for children, so relative paths like app.db land in the repo
+ROOT = (
+    Path(__file__).resolve().parents[1]
+)  # cwd for children, so relative paths like app.db land in the repo
 BACKEND_URL = "http://127.0.0.1:8000"
 FRONTEND_PORT = 8501
 

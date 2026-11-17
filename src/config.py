@@ -2,31 +2,42 @@
 
 Precedence, highest first: real environment variable > `.env` > default below.
 Secrets are `SecretStr`, so printing or logging a Settings object never shows them.
-Paths live in `dir.py`.
+Paths live in `src/paths.py`.
 
     from src.config import settings
-    settings.model                          # str
-    settings.google_api_key                 # SecretStr | None  (use .get_secret_value())
+    settings.llm_provider                   # "gemini" | "openrouter" (switch in .env)
+    settings.active_model                   # model name for the selected provider
+    settings.build_llm()                    # what to pass as LlmAgent(model=...)
 """
 
 import os
+from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.paths import ENV_FILE
+
+Provider = Literal["gemini", "openrouter"]
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
-    # Models (A = primary, B = second model for the comparison; both via the same harness)
-    model: str = "gemini-3.5-flash"
-    second_model: str = "anthropic/claude-haiku-5-5"  # LiteLLM naming
+    # One switch for the model provider; the harness never depends on it.
+    llm_provider: Provider = "gemini"
+    gemini_model: str = "gemini-3.5-flash"
+    openrouter_model: str = "openrouter/~deepseek/deepseek-flash-latest"  # LiteLLM form
+    # Reasoning models leak their reasoning into the reply, which breaks structured output
+    # (DeepSeek Flash: 0/3 valid JSON with reasoning on, 3/3 off). Keep off unless needed.
+    openrouter_reasoning: bool = False
 
-    # Provider and tool secrets (never commit; set in .env)
-    google_api_key: SecretStr | None = None
-    anthropic_api_key: SecretStr | None = None
+    # Secrets (never commit; set in .env)
+    # GEMINI_API_KEY is the name to use; GOOGLE_API_KEY is accepted too (the SDK's own name)
+    gemini_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    )
+    openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
 
     # Services
@@ -36,15 +47,51 @@ class Settings(BaseSettings):
     # Budget
     max_cost_per_request_usd: float | None = None  # None = no cap
 
+    def model_name(self, provider: Provider | None = None) -> str:
+        return (
+            self.gemini_model
+            if (provider or self.llm_provider) == "gemini"
+            else self.openrouter_model
+        )
+
+    def api_key(self, provider: Provider | None = None) -> SecretStr | None:
+        gemini = (provider or self.llm_provider) == "gemini"
+        return self.gemini_api_key if gemini else self.openrouter_api_key
+
+    def key_env_name(self, provider: Provider | None = None) -> str:
+        return (
+            "GEMINI_API_KEY"
+            if (provider or self.llm_provider) == "gemini"
+            else "OPENROUTER_API_KEY"
+        )
+
+    @property
+    def active_model(self) -> str:
+        return self.model_name()
+
+    def build_llm(self, provider: Provider | None = None):
+        """Value for `LlmAgent(model=...)`: a plain name for native Gemini, LiteLlm otherwise."""
+        provider = provider or self.llm_provider
+        self.export_provider_env()
+        if provider == "gemini":
+            return self.gemini_model
+        from google.adk.models.lite_llm import LiteLlm
+
+        extra = (
+            {} if self.openrouter_reasoning else {"extra_body": {"reasoning": {"enabled": False}}}
+        )
+        return LiteLlm(model=self.openrouter_model, **extra)
+
     def export_provider_env(self) -> None:
         """Copy provider keys into os.environ, which ADK and LiteLLM read directly.
 
+        The Google SDK reads GEMINI_API_KEY; exporting both names makes it warn, so only one.
         Does not overwrite variables that are already set.
         """
-        for name in ("google_api_key", "anthropic_api_key"):
-            value = getattr(self, name)
-            if value is not None:
-                os.environ.setdefault(name.upper(), value.get_secret_value())
+        if self.gemini_api_key is not None:
+            os.environ.setdefault("GEMINI_API_KEY", self.gemini_api_key.get_secret_value())
+        if self.openrouter_api_key is not None:
+            os.environ.setdefault("OPENROUTER_API_KEY", self.openrouter_api_key.get_secret_value())
 
 
 settings = Settings()
