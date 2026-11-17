@@ -19,3 +19,7 @@
 - Root `main.py` starts the backend, waits for `/healthz`, then starts Streamlit; stops both on Ctrl+C or if either exits. Still two processes (plan 12.2).
 - Verified: both ports came up from one command and both were down after stopping it. Tests for the health wait and shutdown in `backend/tests/test_launcher.py`.
 - Launcher output is now prefixed `[backend]` / `[frontend]` (stderr merged in); output threads are joined on shutdown so the last lines are not lost.
+
+## Config and paths (2026-11-17) - DONE
+- `config.py` (pydantic-settings; defaults in code, `.env` overrides, real env beats both; secrets masked) and `dir.py` (path constants). `backend/main.py` uses `dir.AGENTS_DIR`. Tests in `backend/tests/test_config.py`.
+- Existing `APP_DB` / `BACKEND_URL` reads are still plain env lookups; migrate to `settings` when those modules are next touched.
