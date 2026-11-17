@@ -31,3 +31,8 @@
 - Revised: `src` itself is the installed package, so imports keep the `src.` prefix (`from src.backend...`, `src.eval...`), independent of cwd. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
 - Renamed backend entry `src/backend/main.py` to `src/backend/app.py` to match the frontend; `main.py` now only means the launcher (`scripts/main.py`).
 - Backend is started by file path (`uv run python src/backend/app.py`), no `-m` needed since `src` is installed; the launcher does the same.
+
+## Experiment 3: models (2026-11-17) - IN PROGRESS
+- Decision: Gemini is the primary model; the second model is DeepSeek Flash via OpenRouter + LiteLLM (`openrouter/~deepseek/deepseek-flash-latest`; slug confirmed in OpenRouter's public model list, supports tools and structured outputs). Not Claude Haiku, no direct Anthropic key.
+- `scripts/check_models.py` runs a schema-only case and a tool+schema case per model, skips a model whose key is missing. ADK reports `output_schema_and_tools=False` for Gemini 3.5 Flash, so case 2 is the one to watch.
+- Blocked: the live run found no `GOOGLE_API_KEY` / `OPENROUTER_API_KEY` in `.env` (names in `.env` still to confirm).

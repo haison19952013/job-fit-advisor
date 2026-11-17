@@ -22,11 +22,12 @@ class Settings(BaseSettings):
 
     # Models (A = primary, B = second model for the comparison; both via the same harness)
     model: str = "gemini-3.5-flash"
-    second_model: str = "anthropic/claude-haiku-5-5"  # LiteLLM naming
+    second_model: str = "openrouter/~deepseek/deepseek-flash-latest"  # LiteLLM via OpenRouter
 
     # Provider and tool secrets (never commit; set in .env)
     google_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
 
     # Services
@@ -41,7 +42,7 @@ class Settings(BaseSettings):
 
         Does not overwrite variables that are already set.
         """
-        for name in ("google_api_key", "anthropic_api_key"):
+        for name in ("google_api_key", "anthropic_api_key", "openrouter_api_key"):
             value = getattr(self, name)
             if value is not None:
                 os.environ.setdefault(name.upper(), value.get_secret_value())
