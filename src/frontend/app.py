@@ -8,7 +8,7 @@ st.write("Use the pages in the sidebar. Experiment build: Approvals round-trip a
 
 if st.button("Run agent (/run)"):
     try:
-        events = BackendClient().run("demo-user", "go")
+        events = BackendClient().run("go")
         st.success(f"/run returned {len(events)} events")
         st.json(events)
     except Exception as e:  # noqa: BLE001 - show any backend failure to the user

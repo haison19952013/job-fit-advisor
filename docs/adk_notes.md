@@ -42,3 +42,10 @@ Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
 | Auth per agent, scopes, per-user binding, rate limit, append-only redacted audit log, approval tokens bound to payload, idempotent writes, domain rules (SSRF, recipient == apply_email) | nothing in ADK | **yes**, this is the Tool Harness |
 
 Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each retry passes through the harness again (rate limit counts it, the audit log records it). That is the intended behavior.
+
+## Harness plugin (verified in Sprint 1 day 3; test: `tests/test_e2e_harness.py`)
+- `HarnessPlugin(BasePlugin)`: `before_tool_callback` builds a `ToolCall` from `tool_context` (`agent_name`, `user_id`, `invocation_id` as the request id, `function_call_id`) and returns `denial.to_dict()` to block; allowed calls are remembered by `function_call_id` so `after_tool_callback` / `on_tool_error_callback` can fill in the audit row's result and latency. A denied call also reaches `after_tool_callback`, with no pending decision, so it is skipped there.
+- `on_tool_error_callback(self, *, tool, tool_args, tool_context, error)`.
+- The user's API key reaches the plugin through a contextvar set by the pure-ASGI middleware (`src/backend/api/middleware.py`); BaseHTTPMiddleware is avoided so the contextvar propagates. Outside HTTP (evals) use `harness.context.user_context(key)`.
+- The middleware checks `X-API-Key`, the `/users/{id}` path segment and the `user_id` in the `/run` / `/run_sse` JSON body (buffered and replayed). `/healthz` and the docs are public. Websocket routes are covered by the key check only.
+- Gotcha: ADK imports `agents/job_fit` as a top-level module, so its module state is a separate copy from `src.backend.agents...` (see CLAUDE.md).

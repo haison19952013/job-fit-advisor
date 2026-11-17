@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
 
+    # API keys for the people who may call the backend: {"user_id": "key"}. Set as JSON in .env,
+    # e.g. USER_API_KEYS={"demo-user": "change-me"}. Empty means every request is refused (401).
+    user_api_keys: dict[str, SecretStr] = Field(default_factory=dict)
+
     # Services
     backend_url: str = "http://127.0.0.1:8000"
     app_db: str = "app.db"

@@ -58,3 +58,15 @@ def test_spawn_prefixes_stdout_and_stderr(capsys):
     out = capsys.readouterr().out
     assert "[svc] out line" in out
     assert "[svc] err line" in out
+
+
+def test_frontend_env_hands_the_frontend_its_user_and_key(monkeypatch):
+    from pydantic import SecretStr
+
+    from src.config import settings
+
+    monkeypatch.delenv("USER_ID", raising=False)
+    monkeypatch.setattr(settings, "user_api_keys", {"demo-user": SecretStr("k1")})
+    assert launcher.frontend_env() == {"USER_ID": "demo-user", "API_KEY": "k1"}
+    monkeypatch.setenv("USER_ID", "carol")
+    assert launcher.frontend_env() == {"USER_ID": "carol"}  # no key configured: no API_KEY

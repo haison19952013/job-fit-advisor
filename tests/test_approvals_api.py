@@ -5,7 +5,7 @@ from src.backend.app import app
 
 def test_approval_round_trip(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
-    c = TestClient(app)
+    c = TestClient(app, headers={"X-API-Key": "alice-key"})
     aid = c.post(
         "/approvals", json={"action": "send_application_email", "payload": {"a": 1}}
     ).json()["id"]
@@ -20,7 +20,7 @@ def test_approval_round_trip(tmp_path, monkeypatch):
 
 def test_bad_decision_and_extra_fields_rejected(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
-    c = TestClient(app)
+    c = TestClient(app, headers={"X-API-Key": "alice-key"})
     aid = c.post("/approvals", json={"action": "x", "payload": {}}).json()["id"]
     assert c.post(f"/approvals/{aid}/decision", json={"decision": "maybe"}).status_code == 422
     assert c.post("/approvals", json={"action": "x", "payload": {}, "extra": 1}).status_code == 422

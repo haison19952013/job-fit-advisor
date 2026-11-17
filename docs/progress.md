@@ -50,3 +50,9 @@
 - Step 6 `execute.py`, kept thin after checking ADK: `tenacity` for backoff retry, `asyncio.timeout`, and an `IdempotencyStore`. Model-level retry is ADK's `ReflectAndRetryToolPlugin`, not rebuilt. Reuse inventory added to `docs/adk_notes.md`; "do not reinvent the wheel" rule added to CLAUDE.md.
 - 65 tests green (39 new for the harness).
 - Next (day 3): the ADK plugin calling `Harness.check()` in `before_tool_callback` and recording the result in `after_tool_callback`/`on_tool_error_callback`, register it on the `App` with two dummy tools, the API-key auth middleware, and one end-to-end denial test through `/run`.
+
+## Sprint 1, day 3 (2026-11-17): ADK plugin, auth middleware, end to end - DONE
+- `HarnessPlugin` registered on the `App`; `harness/policy.py` holds the scope matrix (plan 4.3) and builds the harness with random per-process agent tokens; `ApiKeyAuthMiddleware` (401 without a key, 403 for another user's path or `/run` body); demo tools `echo` and `send_application_email`; the demo agent is now named `analyst`.
+- Sprint 1 done-when met: through `/run` (tests and a live run) one call is allowed, one is denied at **validate** (smuggled extra argument) and one at **scopes** (analyst may not send email), each with exactly one audit row. 72 tests green.
+- Config: new `USER_API_KEYS` setting (JSON, in `.env`; see `sample.env`). The launcher passes the frontend its `USER_ID` / `API_KEY` because Streamlit does not read `.env`. **You must add `USER_API_KEYS` to your `.env`, otherwise every request is refused.**
+- Left for later: approval tokens (Sprint 4), real tools (Sprint 2+), unify `APP_DB` handling between the approvals routes (env) and the audit log (settings), scope approvals per user.
