@@ -4,7 +4,7 @@ Precedence, highest first: real environment variable > `.env` > default below.
 Secrets are `SecretStr`, so printing or logging a Settings object never shows them.
 Paths live in `dir.py`.
 
-    from config import settings
+    from src.config import settings
     settings.model                          # str
     settings.google_api_key                 # SecretStr | None  (use .get_secret_value())
 """
@@ -14,7 +14,7 @@ import os
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from paths import ENV_FILE
+from src.paths import ENV_FILE
 
 
 class Settings(BaseSettings):

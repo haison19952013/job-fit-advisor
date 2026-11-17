@@ -4,9 +4,9 @@ import httpx
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
-import frontend.client as fc
-from backend.main import app
-from paths import FRONTEND_DIR
+import src.frontend.client as fc
+from src.backend.main import app
+from src.paths import FRONTEND_DIR
 
 PAGE = FRONTEND_DIR / "pages" / "2_Approvals.py"
 

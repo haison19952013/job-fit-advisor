@@ -1,6 +1,6 @@
 import os
 
-from config import Settings
+from src.config import Settings
 
 
 def _settings(tmp_path, env_text: str = "") -> Settings:

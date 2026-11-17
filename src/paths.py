@@ -1,6 +1,6 @@
 """Single source of truth for project paths. Import from here instead of building paths ad hoc.
 
-from paths import ROOT, AGENTS_DIR, DATA_DIR
+from src.paths import ROOT, AGENTS_DIR, DATA_DIR
 """
 
 from pathlib import Path
