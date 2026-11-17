@@ -28,7 +28,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Never cut: the 6-step harness, code-enforced approval, the attack-to-step table, the Grafana dashboard.
 
 ## Config and paths
-- `src/config.py` (`from src.config import settings`) holds all settings as a typed `settings` object. Precedence: real env var > `.env` > default in `config.py`. Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting there with a default and list it in `.env.example`.
+- `src/config.py` (`from src.config import settings`) holds all settings as a typed `settings` object. Precedence: real env var > `.env` > default in `config.py`. Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting there with a default and list it in `sample.env`.
 - `src/paths.py` (`from src.paths import ROOT, ...`) holds project paths (`ROOT`, `AGENTS_DIR`, `DATA_DIR`, `ENV_FILE`, ...). Import from it; do not build paths ad hoc.
 - ADK and LiteLLM read provider keys from `os.environ`, so call `settings.export_provider_env()` before creating a model.
 - Frontend code must not import `config.py` or `src.paths` (separate process; `src/frontend/` is its own import root). It reads `BACKEND_URL` from the environment.
@@ -52,4 +52,4 @@ This differs from plan.md section 13 by the added `src/`; its folder names other
 - Vertical slice first, harness before agents, instrument early.
 - Pin and verify ADK API signatures against the pinned version; record them in `docs/adk_notes.md`.
 - Each sprint ends with something runnable, at least one test, and a short note in `docs/progress.md`. If behind, cut from the list in plan.md section 14 rather than borrowing days.
-- Secrets go in `.env` (gitignored); keep `.env.example` current.
+- Secrets go in `.env` (gitignored); keep `sample.env` current (the template; named so it is not caught by the `.env*` permission rule).

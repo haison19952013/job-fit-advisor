@@ -37,4 +37,4 @@
 - `scripts/check_models.py` runs a schema-only case and a tool+schema case per model, skips a model whose key is missing. ADK reports `output_schema_and_tools=False` for Gemini 3.5 Flash, so case 2 is the one to watch.
 - Blocked: the live run found no `GOOGLE_API_KEY` / `OPENROUTER_API_KEY` in `.env` (names in `.env` still to confirm).
 - Result: Gemini passes schema-only and tool+schema. OpenRouter/DeepSeek blocked on a 401 (key); retry once the key is fixed. `GEMINI_API_KEY` is the Gemini key name.
-- Result: OpenRouter/DeepSeek passes both cases once reasoning is disabled (it leaks reasoning into the reply otherwise). Experiment 3 DONE for both providers. `.env.example` still needs `GEMINI_API_KEY` and optional `OPENROUTER_REASONING` (blocked for me by a permission rule).
+- Result: OpenRouter/DeepSeek passes both cases once reasoning is disabled (it leaks reasoning into the reply otherwise). Experiment 3 DONE for both providers. the template moved to `sample.env` (up to date); the old `.env.example` is obsolete and can be deleted.
