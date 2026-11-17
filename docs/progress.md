@@ -30,3 +30,4 @@
 - Follow-up: project is now an editable install (hatchling, `src/` as a folder of packages), so imports are `backend...`/`frontend...`, independent of cwd. `dir.py` renamed `src/paths.py`; `config.py` moved to `src/config.py` so it installs with the rest. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
 - Revised: `src` itself is the installed package, so imports keep the `src.` prefix (`from src.backend...`, `src.eval...`), independent of cwd. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
 - Renamed backend entry `src/backend/main.py` to `src/backend/app.py` to match the frontend; `main.py` now only means the launcher (`scripts/main.py`).
+- Backend is started by file path (`uv run python src/backend/app.py`), no `-m` needed since `src` is installed; the launcher does the same.

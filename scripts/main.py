@@ -14,7 +14,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]  # cwd for children so `-m src...` resolves
+ROOT = Path(__file__).resolve().parents[1]  # cwd for children, so relative paths like app.db land in the repo
 BACKEND_URL = "http://127.0.0.1:8000"
 FRONTEND_PORT = 8501
 
@@ -76,7 +76,7 @@ def stop(procs: list[subprocess.Popen]) -> None:
 def main() -> int:
     procs: list[subprocess.Popen] = []
     try:
-        backend = spawn("backend", [sys.executable, "-m", "src.backend.app"])
+        backend = spawn("backend", [sys.executable, str(ROOT / "src" / "backend" / "app.py")])
         procs.append(backend)
         if not wait_healthy(f"{BACKEND_URL}/healthz", proc=backend):
             print("Backend failed to start.", file=sys.stderr)

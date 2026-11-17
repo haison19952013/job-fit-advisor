@@ -7,7 +7,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Tests: `uv run pytest` (tests live in `tests/`)
 - Lint/format: `uv run ruff check . && uv run ruff format .`
 - **Run everything:** `uv run python scripts/main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
-- Backend (port 8000): `uv run python -m src.backend.app` (ADK `get_fast_api_app()` + custom routers) (entry file `src/backend/app.py`; frontend entry is `src/frontend/app.py`)
+- Backend (port 8000): `uv run python src/backend/app.py` (ADK `get_fast_api_app()` + custom routers) (entry file `src/backend/app.py`; frontend entry is `src/frontend/app.py`)
 - Frontend (port 8501): `uv run streamlit run src/frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
 - Frontend imports: The project is installed editable as `src`, so `from src.frontend.client import ...` and `from src.backend...` work everywhere. If imports break, run `uv sync`. Still check UI changes with a real `streamlit run`, not only pytest.
 - Add deps with `uv add <pkg>`; never edit the lockfile by hand. `google-adk` is **pinned exactly** (see `pyproject.toml`).
