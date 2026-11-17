@@ -23,3 +23,11 @@
 ## Config and paths (2026-11-17) - DONE
 - `config.py` (pydantic-settings; defaults in code, `.env` overrides, real env beats both; secrets masked) and `dir.py` (path constants). `backend/main.py` uses `dir.AGENTS_DIR`. Tests in `backend/tests/test_config.py`.
 - Existing `APP_DB` / `BACKEND_URL` reads are still plain env lookups; migrate to `settings` when those modules are next touched.
+
+## Restructure (2026-11-17)
+- Moved backend, frontend, eval, ops into `src/` (package, imports `src.backend...`); `dir.py` -> `src/dir.py`; launcher -> `scripts/main.py` (`uv run python scripts/main.py`); tests -> root `tests/`. `config.py` stays at the root.
+- Verified with a real launcher run (backend + Streamlit up, `/run` returns events) and the Streamlit pages importing with the repo root off `sys.path`.
+- Follow-up: project is now an editable install (hatchling, `src/` as a folder of packages), so imports are `backend...`/`frontend...`, independent of cwd. `dir.py` renamed `src/paths.py`; `config.py` moved to `src/config.py` so it installs with the rest. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
+- Revised: `src` itself is the installed package, so imports keep the `src.` prefix (`from src.backend...`, `src.eval...`), independent of cwd. Verified from a different cwd, with the Streamlit pages, and with a real launcher run.
+- Renamed backend entry `src/backend/main.py` to `src/backend/app.py` to match the frontend; `main.py` now only means the launcher (`scripts/main.py`).
+- Backend is started by file path (`uv run python src/backend/app.py`), no `-m` needed since `src` is installed; the launcher does the same.

@@ -3,13 +3,13 @@
 Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate uploads a CV plus one or more JDs and gets a ranked, evidence-backed fit report. The course goal is **multi-agent design and harness engineering** (tools, evaluation, security, AgentOps, human approval, memory); job matching is the vehicle. Full spec: [docs/plan.md](docs/plan.md). Read it before making design decisions. Demo day: Sat 2026-12-12.
 
 ## Commands (uv, Python 3.12)
-- Install: `uv sync`
-- Tests: `uv run pytest`
+- Install: `uv sync` (also installs this project editable as the package `src`, so `src.backend...` imports work from any directory)
+- Tests: `uv run pytest` (tests live in `tests/`)
 - Lint/format: `uv run ruff check . && uv run ruff format .`
-- **Run everything:** `uv run python main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
-- Backend (port 8000): `uv run python -m backend.main` (ADK `get_fast_api_app()` + custom routers)
-- Frontend (port 8501): `uv run streamlit run frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
-- Frontend imports: Streamlit puts `frontend/` (not the repo root) on `sys.path`, so pages use `from client import ...`, never `from frontend...`. Pytest does not catch this; check with a real `streamlit run`.
+- **Run everything:** `uv run python scripts/main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
+- Backend (port 8000): `uv run python src/backend/app.py` (ADK `get_fast_api_app()` + custom routers) (entry file `src/backend/app.py`; frontend entry is `src/frontend/app.py`)
+- Frontend (port 8501): `uv run streamlit run src/frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
+- Frontend imports: The project is installed editable as `src`, so `from src.frontend.client import ...` and `from src.backend...` work everywhere. If imports break, run `uv sync`. Still check UI changes with a real `streamlit run`, not only pytest.
 - Add deps with `uv add <pkg>`; never edit the lockfile by hand. `google-adk` is **pinned exactly** (see `pyproject.toml`).
 
 ## Architecture (see plan.md sections 3, 4, 12, 13)
@@ -28,13 +28,17 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Never cut: the 6-step harness, code-enforced approval, the attack-to-step table, the Grafana dashboard.
 
 ## Config and paths
-- `config.py` (repo root) holds all settings as a typed `settings` object. Precedence: real env var > `.env` > default in `config.py`. Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting there with a default and list it in `.env.example`.
-- `dir.py` (repo root) holds project paths (`ROOT`, `AGENTS_DIR`, `DATA_DIR`, `ENV_FILE`, ...). Import from it; do not build paths ad hoc.
+- `src/config.py` (`from src.config import settings`) holds all settings as a typed `settings` object. Precedence: real env var > `.env` > default in `config.py`. Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting there with a default and list it in `.env.example`.
+- `src/paths.py` (`from src.paths import ROOT, ...`) holds project paths (`ROOT`, `AGENTS_DIR`, `DATA_DIR`, `ENV_FILE`, ...). Import from it; do not build paths ad hoc.
 - ADK and LiteLLM read provider keys from `os.environ`, so call `settings.export_provider_env()` before creating a model.
-- Frontend code must not import `config.py` or `dir.py` (separate process; `frontend/` is its own import root). It reads `BACKEND_URL` from the environment.
+- Frontend code must not import `config.py` or `src.paths` (separate process; `src/frontend/` is its own import root). It reads `BACKEND_URL` from the environment.
 
 ## Layout
-`backend/` (agents, adk_plugins, api, services, harness, tools, models, security, ops, tests), `frontend/`, `data/`, `eval/`, `security_tests/`, `ops/`, `docs/`. Details in plan.md section 13.
+`src/` is the installed package (editable, via hatchling), so **all imports use the `src.` prefix**: `src.backend.api.approvals`, `src.eval...`, `src.paths`, `src.config`.
+- `src/backend/` (agents, adk_plugins, api, services, harness, tools, models, security, ops), `src/frontend/`, `src/eval/`, `src/ops/`, `src/paths.py`, `src/config.py`
+- `tests/` (pytest, repo root), `scripts/` (launcher `main.py`)
+- `data/`, `security_tests/`, `docs/` stay at the root.
+This differs from plan.md section 13 by the added `src/`; its folder names otherwise still apply.
 
 ## Git workflow
 - The default branch is `main` (the user may call it "master"). Never commit feature work directly to it.

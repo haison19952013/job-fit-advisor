@@ -3,7 +3,7 @@ import subprocess
 import sys
 import threading
 
-import main as launcher
+from scripts import main as launcher
 
 
 def _serve(status: int):
