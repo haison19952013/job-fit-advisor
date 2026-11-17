@@ -51,6 +51,7 @@ This differs from plan.md section 13 by the added `src/`; its folder names other
 - Commit small and often on the branch. Run `uv run pytest` and `uv run ruff check .` before merging.
 - When the sub-task is done, merge into `main` with **no fast-forward** so the branch stays visible in history: `git checkout main && git merge --no-ff <branch> -m "Merge <branch>: <summary>"`. Then push `main`.
 - Keep the merged branch (do not squash or rebase it). Delete it only if the user asks.
+- **After every merge to `main`, remind the user about stale branches**: list them with `git branch --merged main` (and `git branch -r --merged origin/main`) and offer the delete commands (`git branch -d ...`, `git push origin --delete ...`). Never delete without being told.
 - Commit messages end with the attribution line from the session's system reminder.
 
 ## Working conventions
