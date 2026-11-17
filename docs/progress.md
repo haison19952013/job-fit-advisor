@@ -1,0 +1,5 @@
+# Progress log
+
+## Sprint 0 (2026-11-17)
+- Scaffolded repo: uv + Python 3.12, `google-adk==2.14.1`, pytest, ruff, git, CLAUDE.md, docs/plan.md.
+- TODO: spike 1 (ADK backend + plugin firing), spike 2 (Streamlit round-trip), spike 3 (two models), pick second model and search API.
