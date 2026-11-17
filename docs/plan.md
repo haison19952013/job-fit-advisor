@@ -107,12 +107,13 @@ If the instructors require all 7 roles as separate agents, the Memory and Approv
 ```python
 class CandidateProfile(BaseModel):
     candidate_id: UUID
-    skills: list[Skill]                 # name, level, years
+    skills: list[Skill]  # name, level, years
     years_experience: float
     education: list[Education]
     work_history: list[WorkItem]
-    preferences: Preferences            # location, work_mode, salary_range, weights, hard_filters
-    raw_text_hash: str                  # for evidence-span validation
+    preferences: Preferences  # location, work_mode, salary_range, weights, hard_filters
+    raw_text_hash: str  # for evidence-span validation
+
 
 class JobSpec(BaseModel):
     jd_id: UUID
@@ -123,34 +124,37 @@ class JobSpec(BaseModel):
     seniority: str | None
     location: str | None
     work_mode: Literal["onsite", "hybrid", "remote", "unknown"]
-    salary: SalaryRange | None          # only if stated in the JD
-    apply_email: EmailStr | None        # extracted, shown to the candidate before use
+    salary: SalaryRange | None  # only if stated in the JD
+    apply_email: EmailStr | None  # extracted, shown to the candidate before use
     deadline: date | None
-    flags: list[str]                    # "suspicious_content", "scam_risk", "vague_requirements"
+    flags: list[str]  # "suspicious_content", "scam_risk", "vague_requirements"
     raw_text_hash: str
+
 
 class CompanySnapshot(BaseModel):
     company: str
-    facts: list[Fact]                   # each Fact has value, source_url, retrieved_at
-    recent_news: list[NewsItem]         # only items within 30 days
-    unknowns: list[str]                 # explicit gaps, never filled by guessing
+    facts: list[Fact]  # each Fact has value, source_url, retrieved_at
+    recent_news: list[NewsItem]  # only items within 30 days
+    unknowns: list[str]  # explicit gaps, never filled by guessing
+
 
 class FitResult(BaseModel):
     candidate_id: UUID
     jd_id: UUID
     bucket: Literal["strong_fit", "stretch", "poor_fit", "excluded"]
-    scores: dict[str, conint(ge=0, le=100)]   # skills, experience, education, preferences, company
+    scores: dict[str, conint(ge=0, le=100)]  # skills, experience, education, preferences, company
     overall: conint(ge=0, le=100)
-    matched: list[Match]                # each has cv_span + jd_span (must exist verbatim)
-    gaps: list[Gap]                     # each has the JD requirement and why it is missing
+    matched: list[Match]  # each has cv_span + jd_span (must exist verbatim)
+    gaps: list[Gap]  # each has the JD requirement and why it is missing
     excluded_reason: str | None
     flags: list[str]
+
 
 class EmailDraft(BaseModel):
     draft_id: UUID
     jd_id: UUID
-    recipient: EmailStr                 # must equal JobSpec.apply_email
-    body_hash: str                      # approval token is bound to this hash
+    recipient: EmailStr  # must equal JobSpec.apply_email
+    body_hash: str  # approval token is bound to this hash
 ```
 
 ### Scoring approach
