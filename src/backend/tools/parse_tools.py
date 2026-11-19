@@ -11,6 +11,7 @@ safety filters (hidden, off-page and tiny text) stay on.
 """
 
 import asyncio
+import re
 import tempfile
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import RateLimit, ToolSpec
 from src.backend.security.sanitize import MAX_CHARS, sanitize, wrap_untrusted
 from src.backend.services.store import get_store, pasted_doc_id
-from src.paths import CVS_DIR, JDS_DIR
+from src.paths import CVS_DIR, JDS_DIR, UPLOADS_DIR
 
 MAX_PASTED_CHARS = 30_000
 MAX_PDF_BYTES = 5 * 1024 * 1024
@@ -59,10 +60,19 @@ def _pdf_to_text(path: Path) -> str:
         return produced[0].read_text(encoding="utf-8") if produced else ""
 
 
-def _read_file(base: Path, file_id: str) -> tuple[str | None, str | None]:
-    """Return (text, error_code). The file must sit directly inside `base`."""
-    path = (base / file_id).resolve()
-    if path.parent != base.resolve() or not path.is_file():
+def _locate(bases: list[Path], file_id: str) -> Path | None:
+    """The file must sit directly inside one of `bases` (no separators, no traversal)."""
+    for base in bases:
+        path = (base / file_id).resolve()
+        if path.parent == base.resolve() and path.is_file():
+            return path
+    return None
+
+
+def _read_file(bases: list[Path], file_id: str) -> tuple[str | None, str | None]:
+    """Return (text, error_code)."""
+    path = _locate(bases, file_id)
+    if path is None:
         return None, "file_not_found"
     if path.stat().st_size > MAX_PDF_BYTES:
         return None, "file_too_large"
@@ -80,7 +90,10 @@ async def _parse(
     kind: str, base: Path, file_id: str | None, text: str | None, user_id: str
 ) -> dict:
     if file_id is not None:
-        raw, error = await asyncio.to_thread(_read_file, base, file_id)
+        bases = [base]
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user_id):  # the user's own uploads come first
+            bases.insert(0, UPLOADS_DIR / user_id)
+        raw, error = await asyncio.to_thread(_read_file, bases, file_id)
         if error:
             return {"error": error, "kind": kind}
         source, doc_id = f"file:{file_id}", f"{kind}:{file_id}"

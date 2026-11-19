@@ -128,3 +128,25 @@ Branch `sprint-3/vertical-slice` (open until day 3).
 - Rendering (`src/backend/services/report.py`, plain code): ranked by overall, ties to fewer gaps then more evidence; a table, then per job the scores, quoted evidence (CV span and JD span) and gaps; warnings for flags; an explicit line that company facts and personal preferences were not assessed (unknown, not neutral). Quotes are escaped (`md_escape`) so a document cannot inject a link, image, HTML, heading or table break into the report.
 - Tests (`tests/test_report.py`): tie-breaking, escaping of hostile quotes, the 10-JD and duplicate and `pdf` limits denied at step 1, per-user isolation, and a faithfulness check that every quote in a generated report occurs in the stored documents.
 - 168 tests pass.
+
+### Deferred fix (found in the first real report, 2026-11-19): education evidence is hollow
+When a JD states no education requirement, the model still has to cite an education match (rule: a dimension above 0 needs evidence), so it pairs "MSc Machine Learning" with the JD's job-title line and scores a flat 70. The validator only proves the quote exists, not that it is relevant.
+- Proposed: `ScoreSet.education` becomes optional (null = "the posting states no requirement"). Code drops it from the weights and shares them across the dimensions that apply; no evidence is demanded for it; the report says "not stated in the posting" instead of a made-up 70. Same idea for any dimension a JD says nothing about.
+- Also seen: a JD quote can run across list items ("Python - Kubernetes - Airflow") because whitespace is collapsed across bullets. Real text, awkward to read; consider limiting a span to one line.
+- Needs: contract, evidence rule, weights, rubric and tests. Not done yet.
+
+## Sprint 3, day 3 (pipeline, routes, baselines)
+- `agents/pipeline.py`: `JobFitPipeline(BaseAgent)`, no LLM. Reads session state `cv_file` and `jd_files` (max 10, unique), runs intake + scoring per JD in isolated runners (3 at a time) through the same `HarnessPlugin`, isolates a failing JD (it is listed as failed, the others are reported), renders the report with the intake `JobSpec` titles, stores it and answers `report_id: <id>`. Root of the real `job_fit` app; the scripted demo moved to `agents/harness_demo` (its e2e tests moved with it).
+- `POST /files?kind=cv|jd` (multipart; `.pdf`/`.txt`, 5 MB cap, content checked, stored under `data/uploads/<user>/<random id>`, client file name discarded) and `GET /reports/{id}` (own reports only; another user's id is a 404). Parse tools look in the user's own uploads first, then the sample folders.
+- Evals: `src/eval/ranking.py` (24 labelled pairs, NDCG per CV vs the hand bands, bucket agreement, saved to `data/eval_runs/`) and `src/eval/e2e_live.py` (upload -> session -> `/run` -> report through the real backend, real user and DB, report saved to `data/eval_runs/`).
+
+| Model | Mean NDCG | Per CV (fresh grad, ML eng, backend) | Bucket agreement | Time (24 pairs, 4 parallel) | Harness calls (denied / errored) |
+|---|---|---|---|---|---|
+| gemini-3.5-flash | 0.997 | 1.000, 1.000, 0.992 | 19/24 | 158 s | 73 (0 / 1) |
+| gpt-6-luna | 0.988 | 0.973, 0.995, 0.997 | 20/24 | 102 s | 75 (0 / 3) |
+
+- Both models rank almost perfectly on this synthetic set; the errored calls are `save_fit_result` evidence rejections that the model then fixed (no pair failed). Bucket agreement is lower because the thresholds (strong >= 70, stretch >= 40) are not calibrated to the hand bands: e.g. an over-qualified ML engineer scores 70 on the junior analyst JD (band 1, bucket strong_fit). That is a threshold question, not a model one.
+- Live end to end through the backend, one CV + 3 JDs: gpt-6-luna 30 s, gemini-3.5-flash 33 s; both produced a stored report (saved copies in `data/eval_runs/`).
+- Seen in the real reports: (1) hollow education evidence (deferred fix above); (2) a gap entry can be a sentence from the JD's description ("The perception team trains vision models.") because the validator only checks the text occurs in the JD, and one requirement was copied with its bullet ("- ROS"); (3) the report shows an uploaded CV by its random file id.
+- Not done: step 6 (timeout, retry, idempotency) is still not wired into the tools; nothing yet exercises it except unit tests. Planned with the Workflow experiment (node retry/timeout) and the Sprint 4 email tool (idempotency).
+- 179 tests pass (+ `tests/test_pipeline_e2e.py`, `tests/test_ranking_eval.py`).

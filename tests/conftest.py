@@ -20,7 +20,15 @@ _tmp = Path(tempfile.mkdtemp(prefix="jfa-tests-"))
             "alice": {
                 "api_key_sha256": hash_key("alice-key"),
                 "name": "Alice",
-                "scopes": ["jd:read", "email:send"],
+                "scopes": [
+                    "jd:read",
+                    "cv:read",
+                    "db:read",
+                    "fit:write",
+                    "report:write",
+                    "memory:read",
+                    "email:send",
+                ],
             },
             "bob": {
                 "api_key_sha256": hash_key("bob-key"),
