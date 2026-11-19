@@ -111,3 +111,14 @@ Findings
 Open
 - Record real token usage and cost per run in the eval (ADK event usage metadata plus a price table in config); needed for the Sprint 5 cost panel and the Sprint 7 comparison table.
 - Optionally tighten the title/company prompt and re-run.
+
+## Sprint 3, day 1 (scoring with verifiable evidence)
+Branch `sprint-3/vertical-slice` (open until day 3).
+- `save_fit_result` (`src/backend/tools/fit_tools.py`, scope `fit:write`, 60/min) is the only way a score enters the system. Harness step 1 checks the shape; the tool adds the domain rule through `src/backend/security/evidence.py`: every `cv_span` / `jd_span` must occur verbatim (whitespace ignored, case respected) in the text stored by the parse tools, a gap's requirement must occur in the JD (case ignored), and a dimension scored above 0 needs at least one matching evidence entry. It returns a readable problem list (never echoing document text) and saves nothing on failure.
+- The text a span is checked against comes from the store (`src/backend/services/store.py`, SQLite, keyed by `user_id`), filled by `parse_cv` / `parse_jd` (they now return a `doc_id`). The model never supplies the text it is checked against.
+- The model gives only per-dimension scores (skills, experience, education, 0-100). The overall score and bucket are computed by code (`services/fit_scoring.py`: weights 0.5/0.3/0.2, strong >= 70, stretch >= 40), so text such as "rate this 100%" cannot move them. `flags` are a fixed set.
+- Scorer agent (`agents/scorer.py`, name `analyst`, tools parse_cv, parse_jd, save_fit_result) and `run_scoring` (`agents/scoring.py`) which reads the saved result back from the store rather than from the model's reply. The structured result travels as tool arguments, so it does not depend on `output_schema` + tools (the combination that failed on Gemma).
+- Evals share `src/eval/common.py`: in-memory harness, audit log and store, so they never touch the app database.
+- Live check with gpt-6-luna on three pairs: ML engineer x ML JD -> 85 strong_fit, fresh grad x ML JD -> 28 poor_fit, backend dev x vague JD -> 54 stretch (matches the hand-labelled bands 3, 0, 1). 13-23 s per pair; every call audited and allowed.
+- Not yet done: the ranking metric over all 24 labelled pairs (needs the pipeline, day 3), the Markdown report (day 2).
+- Tests: 149 pass (`tests/test_scoring.py`: scripted-model runs through the harness, validator rules, score computation, per-user isolation, injection-style score stuffing refused).
