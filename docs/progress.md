@@ -159,4 +159,4 @@ Result: **adopted.** The hand-written `JobFitPipeline(BaseAgent)` (semaphore, ga
 - Cost: intake and scoring for one JD now run in sequence (ADK asks that `run_node` is awaited directly, not wrapped in `gather`). Live end to end, 1 CV + 3 JDs: gpt-6-luna 48 s, gemini-3.5-flash 51 s (was about 30 s). Acceptable here; revisit by splitting intake and scoring into parallel graph branches if latency matters.
 - Not changed: the evals (`extraction.py`, `ranking.py`) still use the standalone runners (agent name `analyst`, in-memory harness); they could run through the Workflow later.
 - Step 6: retry and timeout now exist for pipeline steps (node level). Tool-level timeout, retry and idempotency (`harness/execute.py`) are still not wired; the Sprint 4 email tool is where idempotency is needed.
-- 190 tests pass.
+- 186 tests pass.
