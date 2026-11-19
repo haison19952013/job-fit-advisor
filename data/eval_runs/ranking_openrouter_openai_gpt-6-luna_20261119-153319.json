@@ -1,0 +1,151 @@
+{
+  "per_cv": {
+    "cv_01_fresh_grad": {
+      "ndcg": 0.9726,
+      "bucket_agreement": "6/8",
+      "predicted_order": [
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 3,
+          "overall": 82
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "overall": 37
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "overall": 23
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 0,
+          "overall": 20
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 19
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "overall": 18
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 0
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "overall": 0
+        }
+      ]
+    },
+    "cv_02_ml_engineer": {
+      "ndcg": 1.0,
+      "bucket_agreement": "8/8",
+      "predicted_order": [
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 3,
+          "overall": 91
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 3,
+          "overall": 76
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 2,
+          "overall": 74
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "overall": 58
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 50
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "overall": 34
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "overall": 32
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 2
+        }
+      ]
+    },
+    "cv_03_backend_dev": {
+      "ndcg": 0.9852,
+      "bucket_agreement": "5/8",
+      "predicted_order": [
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 3,
+          "overall": 98
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 3,
+          "overall": 96
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 1,
+          "overall": 56
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "overall": 38
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "overall": 30
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 19
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "overall": 18
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 4
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "mean_ndcg": 0.9859,
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "pairs": 24,
+  "seconds": 97,
+  "audited_calls": 74,
+  "denied_calls": 0,
+  "errored_calls": 2
+}

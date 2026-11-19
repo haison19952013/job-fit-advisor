@@ -4,9 +4,10 @@ Unknown is explicit: text fields default to "unknown" and numbers to None, so a 
 never invented. `suspicious_content` is set from the parse tool's flag, not from the model.
 """
 
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 UNKNOWN = "unknown"
 
@@ -70,9 +71,9 @@ Score = Annotated[int, Field(ge=0, le=100)]
 class ScoreSet(_Contract):
     """Per-dimension scores the model gives. The overall score and bucket are computed by code."""
 
-    skills: Score
-    experience: Score
-    education: Score
+    skills: Score | None  # null = the posting names no required skills or technologies
+    experience: Score  # always scored, so at least one dimension applies
+    education: Score | None  # null = the posting states no education requirement
 
 
 class Match(_Contract):
@@ -86,6 +87,19 @@ class Match(_Contract):
 class Gap(_Contract):
     requirement: str = Field(min_length=2, max_length=200)  # as written in the JD
     reason: str = Field(min_length=3, max_length=300)
+
+    @field_validator("requirement")
+    @classmethod
+    def _short_name(cls, v: str) -> str:
+        """A requirement is a short name from the JD's requirement list, not a sentence from its
+        description. Bullet markers and closing punctuation are not part of it."""
+        v = re.sub(r"^[\s\-–—•*·]+", "", v).rstrip(" .;:")
+        if not v or len(v.split()) > 8:
+            raise ValueError(
+                "must be a short requirement name (at most 8 words) copied from the JD's "
+                "requirement list, not a sentence from its description"
+            )
+        return v
 
 
 class FitAssessment(_Contract):
