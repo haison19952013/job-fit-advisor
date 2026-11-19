@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS fit_results (
     user_id TEXT NOT NULL, cv_id TEXT NOT NULL, jd_id TEXT NOT NULL, result TEXT NOT NULL,
     PRIMARY KEY (user_id, cv_id, jd_id)
 );
+CREATE TABLE IF NOT EXISTS reports (
+    user_id TEXT NOT NULL, report_id TEXT NOT NULL, cv_id TEXT NOT NULL,
+    markdown TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, report_id)
+);
 """
 
 
@@ -63,6 +68,22 @@ class WorkStore:
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
         return [FitResult.model_validate_json(r[0]) for r in rows]
+
+    def put_report(self, user_id: str, report_id: str, cv_id: str, markdown: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO reports (user_id, report_id, cv_id, markdown) "
+                "VALUES (?, ?, ?, ?)",
+                (user_id, report_id, cv_id, markdown),
+            )
+
+    def get_report(self, user_id: str, report_id: str) -> str | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT markdown FROM reports WHERE user_id = ? AND report_id = ?",
+                (user_id, report_id),
+            ).fetchone()
+        return row[0] if row else None
 
     def close(self) -> None:
         self._conn.close()

@@ -122,3 +122,9 @@ Branch `sprint-3/vertical-slice` (open until day 3).
 - Live check with gpt-6-luna on three pairs: ML engineer x ML JD -> 85 strong_fit, fresh grad x ML JD -> 28 poor_fit, backend dev x vague JD -> 54 stretch (matches the hand-labelled bands 3, 0, 1). 13-23 s per pair; every call audited and allowed.
 - Not yet done: the ranking metric over all 24 labelled pairs (needs the pipeline, day 3), the Markdown report (day 2).
 - Tests: 149 pass (`tests/test_scoring.py`: scripted-model runs through the harness, validator rules, score computation, per-user isolation, injection-style score stuffing refused).
+
+## Sprint 3, day 2 (report)
+- `generate_report(cv_id, jd_ids, format="md")` (`src/backend/tools/report_tools.py`, scope `report:write`, 10/min): at most 10 unique JD ids, only `md`. It reads this user's saved results (already evidence-checked), stores the Markdown in the new `reports` table and returns only `report_id`, the ranking and any missing ids. The report text is not returned to the model, because it holds quotes from untrusted documents; Day 3's `/reports/{id}` route will serve it from the store.
+- Rendering (`src/backend/services/report.py`, plain code): ranked by overall, ties to fewer gaps then more evidence; a table, then per job the scores, quoted evidence (CV span and JD span) and gaps; warnings for flags; an explicit line that company facts and personal preferences were not assessed (unknown, not neutral). Quotes are escaped (`md_escape`) so a document cannot inject a link, image, HTML, heading or table break into the report.
+- Tests (`tests/test_report.py`): tie-breaking, escaping of hostile quotes, the 10-JD and duplicate and `pdf` limits denied at step 1, per-user isolation, and a faithfulness check that every quote in a generated report occurs in the stored documents.
+- 168 tests pass.
