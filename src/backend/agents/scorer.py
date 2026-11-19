@@ -28,18 +28,26 @@ Rules:
   vague_requirements (the JD names almost no requirements), suspicious_content.
 - Use only facts stated in the CV. Never assume a skill, employer or degree that is not written.
   A skill missing from the CV is a gap, never a match.
-- Scores are integers 0-100 for each dimension:
-  skills      90-100 every must-have present and most nice-to-haves; 70-89 all must-haves, few
+- Scores are integers 0-100 for each dimension. A dimension the JD says nothing about is null, never
+  a guess, and the system then weighs only the others. experience is always scored.
+  skills      Null when the JD names no required skills or technologies (a vague posting).
+              Otherwise 90-100 every must-have present and most nice-to-haves; 70-89 all must-haves, few
               extras; 40-69 about half of the must-haves; 10-39 a few; 0-9 none.
-  experience  Compare the candidate's total years and seniority with the JD's minimum: at or above
-              it 80-100; slightly below 50-79; far below 0-49. If the JD states no minimum, judge
-              relevance of past roles to the job. A vague JD with no requirements: score 40-60.
-  education   JD asks for nothing specific: 70. Degree matches or exceeds: 85-100. Related but
-              lower: 40-70. Unrelated: 0-39.
-- matched: for each dimension that scores above 0, at least one entry with a cv_span copied EXACTLY
+  experience  Judge RELEVANT experience: years and seniority in the technologies and kind of work
+              the JD asks for. Seniority in an unrelated field counts little (a senior ML engineer
+              applying to a Java payments role has little relevant experience). Compare with the
+              JD's minimum: at or above it 80-100; slightly below 50-79; far below or unrelated
+              0-49. If the JD states no minimum, judge how related the past roles are. A vague JD
+              with no requirements: 40-60.
+  education   Set it to null when the JD states no education requirement; do not invent evidence
+              for it. Otherwise: degree matches or exceeds 85-100; related but lower 40-70;
+              unrelated 0-39.
+- matched: for each dimension scored above 0 (not null), at least one entry with a cv_span copied EXACTLY
   from the CV text and a jd_span copied EXACTLY from the JD text (same characters and wording,
   short phrases of 3 to 12 words; do not paraphrase, merge lines or add words).
-- gaps: each JD requirement the CV does not meet; requirement as written in the JD, reason short.
+- gaps: each requirement from the JD's requirement lists (what you need, required, nice to have)
+  that the CV does not meet. requirement is a SHORT name copied from that list (at most 8 words,
+  no bullet marker, no full sentence), never a sentence from the company or role description.
 - If save_fit_result returns problems, fix exactly those spans or scores and call it again.
 - After it returns saved, reply with one short sentence. Do not repeat the documents.
 """

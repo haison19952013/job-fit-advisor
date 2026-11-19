@@ -34,6 +34,7 @@ def validate_evidence(assessment: FitAssessment, cv_text: str, jd_text: str) -> 
             problems.append({"gap": i, "field": "requirement", "why": "not found in the JD"})
     covered = {m.dimension for m in assessment.matched}
     for dim in _DIMENSIONS:
-        if getattr(assessment.scores, dim) > 0 and dim not in covered:
+        score = getattr(assessment.scores, dim)
+        if score is not None and score > 0 and dim not in covered:
             problems.append({"dimension": dim, "why": "scored above 0 with no evidence match"})
     return problems

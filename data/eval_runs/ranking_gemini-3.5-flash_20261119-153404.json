@@ -1,0 +1,151 @@
+{
+  "per_cv": {
+    "cv_01_fresh_grad": {
+      "ndcg": 1.0,
+      "bucket_agreement": "7/8",
+      "predicted_order": [
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 3,
+          "overall": 88
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 50
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "overall": 39
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "overall": 18
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 0,
+          "overall": 18
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "overall": 4
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 0
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "overall": 0
+        }
+      ]
+    },
+    "cv_02_ml_engineer": {
+      "ndcg": 1.0,
+      "bucket_agreement": "8/8",
+      "predicted_order": [
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 3,
+          "overall": 93
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 3,
+          "overall": 84
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 2,
+          "overall": 74
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "overall": 56
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 50
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "overall": 36
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "overall": 22
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 0
+        }
+      ]
+    },
+    "cv_03_backend_dev": {
+      "ndcg": 0.9852,
+      "bucket_agreement": "4/8",
+      "predicted_order": [
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 3,
+          "overall": 98
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 3,
+          "overall": 93
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 1,
+          "overall": 48
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "overall": 41
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "overall": 35
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "overall": 23
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 19
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 4
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "mean_ndcg": 0.9951,
+  "model": "gemini-3.5-flash",
+  "provider": "gemini",
+  "pairs": 24,
+  "seconds": 141,
+  "audited_calls": 72,
+  "denied_calls": 0,
+  "errored_calls": 0
+}

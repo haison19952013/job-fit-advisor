@@ -64,7 +64,8 @@ def render_report(
         s = r.scores
         out.append(
             f"| {i} | {_label(r, jobs)} | {BUCKET_LABEL[r.bucket]} | {r.overall} | "
-            f"{s.skills} | {s.experience} | {s.education} |"
+            f"{'n/a' if s.skills is None else s.skills} | {s.experience} | "
+            f"{'n/a' if s.education is None else s.education} |"
         )
     if missing:
         names = ", ".join(md_escape(m.split(":", 1)[-1]) for m in missing)
@@ -85,6 +86,9 @@ def render_report(
             f'- {m.dimension}: CV "{md_escape(m.cv_span)}" matches JD "{md_escape(m.jd_span)}"'
             for m in r.matched
         ] or ["- none"]
+        for dim in ("skills", "education"):
+            if getattr(r.scores, dim) is None:
+                out.append(f"- {dim}: not stated in the posting (not scored)")
         out += ["", "**Gaps**"]
         out += [f"- {md_escape(g.requirement)}: {md_escape(g.reason)}" for g in r.gaps] or [
             "- none"

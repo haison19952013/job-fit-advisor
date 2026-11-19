@@ -267,3 +267,97 @@ def test_a_database_from_an_older_version_is_upgraded(tmp_path):
     assert store.get_document("u", "cv:a") == "old text" and store.get_flags("u", "cv:a") == []
     store.put_document("u", "jd:b", "jd", "new text", ["ignore_instructions"])
     assert store.get_flags("u", "jd:b") == ["ignore_instructions"]
+
+
+# ---- a dimension the posting says nothing about (education = null) ----------------------------
+
+
+def test_null_education_shares_the_weights_across_the_other_dimensions():
+    a = make(scores=(80, 60, 0)).model_copy(
+        update={"scores": ScoreSet(skills=80, experience=60, education=None)}
+    )
+    r = build_result("cv:a", "jd:b", a)
+    # skills .5 and experience .3 renormalised to .625 and .375, not padded with a fake 70
+    assert r.overall == round(80 * 0.625 + 60 * 0.375) == 72
+    assert r.scores.education is None
+
+
+def test_null_education_needs_no_evidence_but_a_positive_one_still_does():
+    only = [make().matched[0], make().matched[1]]  # skills and experience, no education match
+    null_edu = FitAssessment(
+        scores=ScoreSet(skills=80, experience=80, education=None), matched=only
+    )
+    assert validate_evidence(null_edu, CV_TEXT, JD_TEXT) == []
+    scored_edu = FitAssessment(
+        scores=ScoreSet(skills=80, experience=80, education=50), matched=only
+    )
+    assert validate_evidence(scored_edu, CV_TEXT, JD_TEXT)[0]["dimension"] == "education"
+
+
+def test_the_report_says_education_was_not_stated_instead_of_showing_a_score():
+    from src.backend.services.report import render_report
+
+    a = FitAssessment(
+        scores=ScoreSet(skills=80, experience=80, education=None), matched=[make().matched[0]]
+    )
+    md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a)])
+    assert "| n/a |" in md and "education: not stated in the posting (not scored)" in md
+
+
+# ---- gap requirements are short names, not description sentences ------------------------------
+
+
+def test_gap_requirement_is_normalised():
+    assert Gap(requirement="- ROS", reason="not in the CV").requirement == "ROS"
+    assert Gap(requirement="• Kubernetes.", reason="not in the CV").requirement == "Kubernetes"
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Extract structure from clinical notes with modern language models.",
+        "The perception team trains vision models in production every single day",
+        "-   ",
+    ],
+)
+def test_a_sentence_from_the_description_is_not_a_gap(sentence):
+    with pytest.raises(ValueError, match="short requirement name"):
+        Gap(requirement=sentence, reason="not in the CV")
+
+
+def test_the_model_is_told_which_field_to_fix_when_a_gap_is_a_sentence():
+    from src.backend.harness.core import ToolCall
+
+    bad = assessment(
+        gaps=[
+            {
+                "requirement": "Build the platform that trains and serves our fraud models.",
+                "reason": "x y z",
+            }
+        ]
+    )
+    args = {"cv_id": CV_ID, "jd_id": JD_ID, "assessment": bad}
+    d = build_eval_harness().check(
+        ToolCall("save_fit_result", args, "analyst", EVAL_USER, EVAL_KEY)
+    )
+    assert d.denial.code == "invalid_arguments"
+    assert "assessment.gaps.0.requirement" in d.denial.message
+    assert "Build the platform" not in d.denial.message  # the value is never echoed
+
+
+def test_a_vague_posting_is_scored_on_experience_alone():
+    a = FitAssessment(
+        scores=ScoreSet(skills=None, experience=55, education=None), matched=[make().matched[1]]
+    )
+    r = build_result("cv:a", "jd:b", a)
+    assert r.overall == 55 and r.bucket == "stretch"  # not dragged to zero by a missing skills list
+    assert validate_evidence(a, CV_TEXT, JD_TEXT) == []  # experience has its evidence
+    from src.backend.services.report import render_report
+
+    md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a)])
+    assert "skills: not stated in the posting (not scored)" in md
+
+
+def test_experience_cannot_be_null():
+    with pytest.raises(ValueError):
+        ScoreSet(skills=None, experience=None, education=None)

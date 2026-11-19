@@ -5,7 +5,7 @@
 - **Schedule:** about 5 days ahead of the plan (Sprint 3 was planned for Nov 24-26). The slack is for the deferred fixes below before Sprint 4.
 - **Models:** default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash` (see the comparison tables below). Gemma 26B is unreliable with tools + `output_schema`.
 - **Next:** Sprint 4 (approval store and single-use tokens, Streamlit Candidate and Approvals pages, Application Agent, mail catcher). The deviations from `docs/plan.md` are listed at the top of that file.
-- **Deferred fixes (found by real runs):** (1) education evidence is hollow when a JD states no education requirement (proposal in "Deferred fix" below); (2) a gap can be a sentence from the JD's description, or carry a copied bullet; (3) bucket thresholds (strong >= 70, stretch >= 40) are not calibrated to the hand bands (bucket agreement 19-20 of 24); (4) step 6 is not wired into tools (timeout, retry, idempotency; needed for the email tool); (5) evals still use their own runners instead of the Workflow; (6) intake and scoring for one JD run in sequence (48-51 s for 3 JDs).
+- **Remaining fixes:** (1) step 6 is not wired into tools (timeout, retry, idempotency; needed for the email tool); (2) evals still use their own runners instead of the Workflow; (3) intake and scoring for one JD run in sequence (48-51 s for 3 JDs); (4) the hand bands for the backend dev against the data and NLP JDs look generous (see "Scoring quality fixes"); (5) a gap can still be a short phrase from the JD's description, because only length and prompt guard it.
 - **Open decisions:** which search API for Sprint 6 (Tavily, Brave or Serper); whether the instructors require the 7 named agent roles as separate agents (the plan wraps Memory and Approval in thin agents if so).
 - **Useful commands:** `uv run pytest`; `uv run python src/eval/extraction.py`; `uv run python src/eval/ranking.py`; `uv run python src/eval/e2e_live.py` (a model is chosen with `LLM_PROVIDER` and `OPENROUTER_MODEL`, which a command-line variable overrides without editing `.env`).
 
@@ -169,3 +169,21 @@ Result: **adopted.** The hand-written `JobFitPipeline(BaseAgent)` (semaphore, ga
 - Not changed: the evals (`extraction.py`, `ranking.py`) still use the standalone runners (agent name `analyst`, in-memory harness); they could run through the Workflow later.
 - Step 6: retry and timeout now exist for pipeline steps (node level). Tool-level timeout, retry and idempotency (`harness/execute.py`) are still not wired; the Sprint 4 email tool is where idempotency is needed.
 - 186 tests pass.
+
+## Scoring quality fixes (2026-11-19, branch `fix/scoring-quality`)
+Fixes for what the first real reports showed. Evals run on gpt-6-luna only from here (Gemini rows are from the earlier runs).
+- **A dimension the posting says nothing about is null.** `ScoreSet.skills` and `.education` are nullable (null = the posting names no required skills / states no education requirement); `experience` is always scored. Code drops null dimensions and shares the weights across the others (`fit_scoring.build_result`); a null dimension needs no evidence; the report shows `n/a` and "not stated in the posting (not scored)". This replaces the flat 70 for education and the inconsistent skills score for a vague JD (luna gave a fresh grad 19 on the vague posting and Gemini gave 50; now both are about 50, scored on experience alone).
+- **Experience means relevant experience.** The rubric now says seniority in an unrelated field counts little. Before, a senior ML engineer got high experience credit for backend jobs (overall 52-57, band 0).
+- **Gap requirements are short names.** `Gap.requirement` is stripped of bullet markers and closing punctuation and limited to 8 words; a description sentence is rejected at harness step 1 with the field named and the value not echoed. The prompt says to take gaps from the requirement lists only.
+- **Thresholds not retuned.** On the saved baselines the best possible cutoffs gain only 2 of 48 buckets (39 to 41), which is overfitting; band 0 scores reach 57 and band 1 scores start at 29, so no cutoffs separate them.
+
+| gpt-6-luna, 24 pairs | Mean NDCG | Bucket agreement |
+|---|---|---|
+| Sprint 3 baseline | 0.988 | 20/24 |
+| + relevant experience, null education, gap rule | 0.986 | 19/24 |
+| + null skills (final) | **0.997** | **20/24** |
+
+(Gemini: 0.997 / 19 before, 0.995 / 19 after the middle step; not re-run for the final step.)
+- Per CV after the final step: fresh grad NDCG 1.000, buckets 8/8; ML engineer 1.000, 7/8; backend dev 0.992, 5/8. Saved runs in `data/eval_runs/`.
+- Left over, and probably a labelling question rather than a scoring one: the backend dev against the junior data analyst (29) and the NLP scientist (27) is band 1 ("stretch") in my hand labels but scores as poor; the ML engineer against the Lumen backend JD scores 49 (band 0). The two models agreed with each other on these, so relabelling to fit the model would be circular; the bands need a human second look.
+- 196 tests pass.

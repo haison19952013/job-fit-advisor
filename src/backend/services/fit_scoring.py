@@ -12,7 +12,11 @@ STRONG_AT, STRETCH_AT = 70, 40
 
 
 def build_result(cv_id: str, jd_id: str, a: FitAssessment) -> FitResult:
-    overall = round(sum(getattr(a.scores, dim) * w for dim, w in WEIGHTS.items()))
+    # a dimension the posting says nothing about (None) is left out and the weights are shared
+    # across the others, so an empty dimension neither helps nor hurts the candidate
+    used = {d: w for d, w in WEIGHTS.items() if getattr(a.scores, d) is not None}
+    total = sum(used.values())
+    overall = round(sum(getattr(a.scores, d) * w for d, w in used.items()) / total)
     bucket = (
         "strong_fit" if overall >= STRONG_AT else "stretch" if overall >= STRETCH_AT else "poor_fit"
     )
