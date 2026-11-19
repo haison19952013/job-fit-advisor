@@ -55,3 +55,8 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 - Has built-in `sanitize`, `filter_hidden_text`, `content_safety_off`: use these for Day 2 sanitizing instead of writing our own PDF cleaner.
 - Two-column PDFs read in the right order, but heading boundaries can merge ("AWS Nice to have"): the intake model must tolerate that.
 - `fpdf2` (dev dependency) only generates the synthetic PDFs in `scripts/make_data.py`.
+
+## Sync vs async tools (verified in ADK 2.14.1)
+- `FunctionTool` runs a plain `def` tool inline on the event loop (`google/adk/utils/_sync_runner.py`), so a slow sync tool blocks the whole server.
+- Opt-in fix: `RunConfig(tool_thread_pool_config=ToolThreadPoolConfig())`. `get_fast_api_app()` builds its own `RunConfig` for `/run` and nothing exposes this option, so we cannot enable it without our own run route.
+- So blocking work (PDF -> text via Java) uses `async def` + `asyncio.to_thread`. Revisit if ADK exposes the option on the server.
