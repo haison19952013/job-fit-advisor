@@ -6,6 +6,7 @@ against. Everything is keyed by user_id, so one user cannot read another's docum
 """
 
 import hashlib
+import json
 import sqlite3
 import threading
 
@@ -14,7 +15,7 @@ from src.backend.models.contracts import FitResult
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
     user_id TEXT NOT NULL, doc_id TEXT NOT NULL, kind TEXT NOT NULL,
-    text TEXT NOT NULL, sha256 TEXT NOT NULL,
+    text TEXT NOT NULL, sha256 TEXT NOT NULL, flags TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (user_id, doc_id)
 );
 CREATE TABLE IF NOT EXISTS fit_results (
@@ -38,13 +39,23 @@ class WorkStore:
         self._conn = sqlite3.connect(path, check_same_thread=False)
         self._lock = threading.Lock()
         self._conn.executescript(_SCHEMA)
+        self._migrate()
 
-    def put_document(self, user_id: str, doc_id: str, kind: str, text: str) -> None:
+    def _migrate(self) -> None:
+        """Bring a database created by an older version up to date (CREATE IF NOT EXISTS does not)."""
+        columns = {row[1] for row in self._conn.execute("PRAGMA table_info(documents)")}
+        if "flags" not in columns:
+            self._conn.execute("ALTER TABLE documents ADD COLUMN flags TEXT NOT NULL DEFAULT '[]'")
+            self._conn.commit()
+
+    def put_document(
+        self, user_id: str, doc_id: str, kind: str, text: str, flags: list[str] | None = None
+    ) -> None:
         digest = hashlib.sha256(text.encode()).hexdigest()
         with self._lock, self._conn:
             self._conn.execute(
-                "INSERT OR REPLACE INTO documents VALUES (?, ?, ?, ?, ?)",
-                (user_id, doc_id, kind, text, digest),
+                "INSERT OR REPLACE INTO documents VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, doc_id, kind, text, digest, json.dumps(flags or [])),
             )
 
     def get_document(self, user_id: str, doc_id: str) -> str | None:
@@ -53,6 +64,14 @@ class WorkStore:
                 "SELECT text FROM documents WHERE user_id = ? AND doc_id = ?", (user_id, doc_id)
             ).fetchone()
         return row[0] if row else None
+
+    def get_flags(self, user_id: str, doc_id: str) -> list[str]:
+        """The parse tool's suspicion flags for a stored document (empty if none or unknown)."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT flags FROM documents WHERE user_id = ? AND doc_id = ?", (user_id, doc_id)
+            ).fetchone()
+        return json.loads(row[0]) if row else []
 
     def put_fit_result(self, user_id: str, result: FitResult) -> None:
         with self._lock, self._conn:

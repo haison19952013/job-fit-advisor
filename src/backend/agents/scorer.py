@@ -45,9 +45,9 @@ Rules:
 """
 
 
-def build_scorer(model) -> LlmAgent:
+def build_scorer(model, name: str = "analyst") -> LlmAgent:
     return LlmAgent(
-        name="analyst",
+        name=name,
         model=model,
         description="Scores one CV against one JD with verifiable evidence.",
         instruction=RUBRIC,

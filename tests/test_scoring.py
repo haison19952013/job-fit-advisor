@@ -248,3 +248,22 @@ def test_problems_never_echo_document_text():
 def test_overall_and_bucket_thresholds(scores, overall, bucket):
     r = build_result("cv:a", "jd:b", make(scores=scores))
     assert (r.overall, r.bucket) == (overall, bucket)
+
+
+def test_a_database_from_an_older_version_is_upgraded(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "old.db")
+    old = sqlite3.connect(path)  # the documents table as it was before the flags column existed
+    old.execute(
+        "CREATE TABLE documents (user_id TEXT NOT NULL, doc_id TEXT NOT NULL, kind TEXT NOT NULL, "
+        "text TEXT NOT NULL, sha256 TEXT NOT NULL, PRIMARY KEY (user_id, doc_id))"
+    )
+    old.execute("INSERT INTO documents VALUES ('u', 'cv:a', 'cv', 'old text', 'x')")
+    old.commit()
+    old.close()
+
+    store = WorkStore(path)
+    assert store.get_document("u", "cv:a") == "old text" and store.get_flags("u", "cv:a") == []
+    store.put_document("u", "jd:b", "jd", "new text", ["ignore_instructions"])
+    assert store.get_flags("u", "jd:b") == ["ignore_instructions"]

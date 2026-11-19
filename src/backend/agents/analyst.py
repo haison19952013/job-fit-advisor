@@ -56,10 +56,10 @@ Document kind: a job description. Fill JobSpec.
 )
 
 
-def build_analyst(kind: Kind, model) -> LlmAgent:
+def build_analyst(kind: Kind, model, name: str = "analyst") -> LlmAgent:
     cv = kind == "cv"
     return LlmAgent(
-        name="analyst",
+        name=name,
         model=model,
         description=f"Extracts a structured {'candidate profile' if cv else 'job spec'}.",
         instruction=CV_INSTRUCTION if cv else JD_INSTRUCTION,

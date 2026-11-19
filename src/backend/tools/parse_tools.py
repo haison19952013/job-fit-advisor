@@ -103,7 +103,7 @@ async def _parse(
     if not clean.text:
         return {"error": "empty_document", "kind": kind, "source": source}
     # The cleaned text is kept so later tools can check quotes against it (evidence spans).
-    get_store().put_document(user_id, doc_id, kind, clean.text)
+    get_store().put_document(user_id, doc_id, kind, clean.text, clean.flags)
     return {
         "kind": kind,
         "doc_id": doc_id,
