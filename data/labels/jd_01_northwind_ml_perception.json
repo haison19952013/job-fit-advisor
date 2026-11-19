@@ -1,0 +1,24 @@
+{
+  "company": "Northwind Robotics",
+  "title": "ML Engineer, Perception",
+  "location": "Hamburg, Germany",
+  "work_mode": "hybrid",
+  "salary": {
+    "min": 85000,
+    "max": 105000,
+    "currency": "EUR"
+  },
+  "min_years": 3,
+  "must_have": [
+    "Python",
+    "PyTorch",
+    "Docker",
+    "AWS",
+    "MLflow"
+  ],
+  "nice_to_have": [
+    "Kubernetes",
+    "ROS"
+  ],
+  "apply_email": "careers@northwind-robotics.example"
+}

@@ -1,0 +1,24 @@
+{
+  "company": "Quillbrook Payments",
+  "title": "ML Platform Engineer",
+  "location": "Dublin, Ireland",
+  "work_mode": "hybrid",
+  "salary": {
+    "min": 110000,
+    "max": 130000,
+    "currency": "EUR"
+  },
+  "min_years": 4,
+  "must_have": [
+    "Python",
+    "Kubernetes",
+    "Airflow",
+    "MLflow",
+    "AWS",
+    "Go"
+  ],
+  "nice_to_have": [
+    "Terraform"
+  ],
+  "apply_email": "talent@quillbrook-pay.example"
+}

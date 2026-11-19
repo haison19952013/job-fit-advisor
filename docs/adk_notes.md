@@ -49,3 +49,20 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 - Step 2 authenticates only the user (agent tokens were removed: the agent name comes from ADK and the harness is in-process). The user's API key reaches the plugin through a contextvar set by the pure-ASGI middleware (`src/backend/api/middleware.py`); BaseHTTPMiddleware is avoided so the contextvar propagates. Outside HTTP (evals) use `harness.context.user_context(key)`.
 - The middleware checks `X-API-Key`, the `/users/{id}` path segment and the `user_id` in the `/run` / `/run_sse` JSON body (buffered and replayed). `/healthz` and the docs are public. Websocket routes are covered by the key check only.
 - Gotcha: ADK imports `agents/job_fit` as a top-level module, so its module state is a separate copy from `src.backend.agents...` (see CLAUDE.md).
+
+## PDF parsing: opendataloader-pdf (Sprint 2)
+- `opendataloader-pdf==2.5.23` (needs Java; 17 present). `opendataloader_pdf.convert(input_path=[...], output_dir=..., format="text")` writes `<name>.txt`.
+- Has built-in `sanitize`, `filter_hidden_text`, `content_safety_off`: use these for Day 2 sanitizing instead of writing our own PDF cleaner.
+- Two-column PDFs read in the right order, but heading boundaries can merge ("AWS Nice to have"): the intake model must tolerate that.
+- `fpdf2` (dev dependency) only generates the synthetic PDFs in `scripts/make_data.py`.
+
+## Sync vs async tools (verified in ADK 2.14.1)
+- `FunctionTool` runs a plain `def` tool inline on the event loop (`google/adk/utils/_sync_runner.py`), so a slow sync tool blocks the whole server.
+- Opt-in fix: `RunConfig(tool_thread_pool_config=ToolThreadPoolConfig())`. `get_fast_api_app()` builds its own `RunConfig` for `/run` and nothing exposes this option, so we cannot enable it without our own run route.
+- So blocking work (PDF -> text via Java) uses `async def` + `asyncio.to_thread`. Revisit if ADK exposes the option on the server.
+
+## Tools + output_schema (Sprint 2 day 3, ADK 2.14.1)
+- An `LlmAgent` with both `tools` and `output_schema` gets ADK's internal `SetModelResponseTool` (`set_model_response`) to deliver the final answer. The harness would refuse it as `unknown_tool`, so `HarnessPlugin` exempts it by type (`isinstance(tool, SetModelResponseTool)`): no side effect, ADK validates it against the schema.
+- Gemini `gemini-3.5-flash`: works, F1 1.00 on all 14 documents.
+- OpenRouter `google/gemma-4-26b-a4b-it` (via LiteLLM): unreliable with tools + `output_schema` (4 runs: one empty reply, two malformed `set_model_response` calls, one hang). Not fixed. If a second model is needed for the comparison, fall back to: tools only, JSON schema in the prompt, validate with Pydantic, one corrective retry.
+- `run_intake` raises `IntakeError` unless the parse tool actually returned a document, because `{}` validates as an empty profile and would otherwise pass as a successful extraction.

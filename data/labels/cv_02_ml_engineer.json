@@ -1,0 +1,49 @@
+{
+  "name": "Marcus Oyelaran",
+  "email": "marcus.oyelaran@example.com",
+  "location": "Berlin, Germany",
+  "summary": "ML engineer with 5 years shipping NLP and ranking models to production.",
+  "years_experience": 5,
+  "skills": [
+    "Python",
+    "PyTorch",
+    "TensorFlow",
+    "SQL",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "MLflow",
+    "Airflow",
+    "FastAPI",
+    "NLP"
+  ],
+  "education": [
+    {
+      "degree": "MSc Machine Learning",
+      "school": "Rheinfeld Institute",
+      "year": 2021
+    }
+  ],
+  "experience": [
+    {
+      "title": "Senior ML Engineer",
+      "company": "Kestrel Search",
+      "start": "2023-02",
+      "end": "present",
+      "bullets": [
+        "Served a PyTorch ranking model behind FastAPI on Kubernetes (p95 40 ms).",
+        "Tracked experiments with MLflow and scheduled retraining in Airflow on AWS."
+      ]
+    },
+    {
+      "title": "ML Engineer",
+      "company": "Orchard Labs",
+      "start": "2021-03",
+      "end": "2023-01",
+      "bullets": [
+        "Built a TensorFlow text classifier for support tickets; cut triage time by 30%.",
+        "Containerised training jobs with Docker."
+      ]
+    }
+  ]
+}

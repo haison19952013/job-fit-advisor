@@ -66,3 +66,23 @@
 - **Reuse before building:** check ADK, the standard library and installed libraries first (inventory in `docs/adk_notes.md`); custom code only for the harness policy, the audit log and approval tokens.
 - **Auth as built (for reference, frozen):** the middleware checks `X-API-Key` against hashed keys in `data/users.json` (401 no/bad key, 403 for another user's path or `/run` body). Harness step 2 re-checks the key against the session's `user_id` and resolves the agent name (from ADK, not the model) to its scope set; no agent secrets because the harness is in-process. Step 3 needs each tool's scopes on both the agent and the user side (`missing_scope` / `user_missing_scope`). Known limits: plain HTTP on localhost, no lockout on wrong keys, approvals routes not yet per-user (Sprint 4), websocket routes get only the key check, one fixed frontend key.
 - Where harness effort goes next: Sprint 2 intake with model-side guards (untrusted-text delimiters, Unicode/metadata sanitizing, `suspicious_content` flag), Sprint 4 real approval tokens, Sprint 6-7 eval runner and the attack-to-step table.
+
+## Sprint 2, day 1 (data)
+- `scripts/make_data.py` generates 3 CVs (txt+pdf), 8 JDs for 3 fictional companies (5 txt, 3 pdf, 2 of them two-column), ground-truth JSON and 24 hand-banded pairs in `data/labels/`. Ground truth is the dict each document is rendered from, so labels cannot drift.
+- Variation covered: strong/stretch/poor/vague, remote/hybrid/onsite/unknown, salary stated/missing.
+- PDF reading uses opendataloader-pdf (user's choice); see adk_notes.md.
+
+## Sprint 2, day 2 (parse tools)
+- `parse_cv` / `parse_jd` (`src/backend/tools/parse_tools.py`): no LLM. Input is `file_id` (bare file name, looked up inside `data/cvs` or `data/jds`, PDF magic bytes checked) or pasted `text`. Output is sanitized text between `<<<UNTRUSTED_*_START id=...>>>` markers with a random id, plus `suspicious` and `flags`. Scopes `cv:read` / `jd:read`, rate limits 20/min and 40/min. Registered in the registry; wiring to the Analyst is day 3.
+- `src/backend/security/sanitize.py`: NFKC, removes zero-width/bidi/tag characters, flags instruction-like phrases, forged delimiters, caps length. Flags do not block; they travel to `JobSpec.suspicious_content`.
+- Contracts in `src/backend/models/contracts.py` (`CandidateProfile`, `JobSpec`, unknown by default); ground-truth labels validate against them.
+- opendataloader `sanitize` is NOT used (it masks emails/URLs). markdown vs text output is identical on our PDFs; markdown kept.
+- 118 tests pass.
+
+## Sprint 2, day 3 (Analyst intake and extraction F1)
+- `src/backend/agents/analyst.py` (`build_analyst(kind, model)`: name `analyst`, one parse tool, `output_schema`) and `intake.py` (`run_intake`: runs it through `HarnessPlugin` + `ReflectAndRetryToolPlugin`, sets `suspicious_content` from the tool's flag, raises `IntakeError` if no document was read or the output is invalid).
+- `src/eval/extraction.py`: `uv run python src/eval/extraction.py [--kind cv|jd] [--only NAME]`. Micro-averaged F1 per field and overall; an invented value counts as a false positive. In-memory harness and audit log, so the eval never touches the app database.
+- Result, Gemini `gemini-3.5-flash`, 14 documents (6 CV txt+pdf, 8 JDs): F1 1.00 overall, 14 audited parse calls, 0 denied. The synthetic data is clean, so this is a floor for the plumbing, not a robustness claim; the attack JDs in Sprint 7 are the hard test.
+- One label fix: `jd_02` `min_years` is null (the JD states none), not 0. PDFs now have a fixed creation date so regeneration is reproducible.
+- Not done: Gemma via OpenRouter is unreliable with tools + `output_schema` (see adk_notes.md). The deployed `job_fit` app still uses the scripted demo agent; the pipeline wires the Analyst in Sprint 3.
+- 130 tests pass.

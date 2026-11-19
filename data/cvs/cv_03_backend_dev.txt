@@ -1,0 +1,20 @@
+Priya Raman
+priya.raman@example.com | Dublin, Ireland
+
+SUMMARY
+Backend developer with 7 years building JVM services for payments and logistics.
+
+SKILLS
+Java, Spring Boot, PostgreSQL, Kafka, Docker, Kubernetes, AWS, REST APIs, Redis, Python
+
+EXPERIENCE
+Senior Backend Engineer, Tidewell Logistics (2022-01 - present)
+- Designed Kafka-based event pipelines handling 2M messages a day.
+- Led migration of Spring Boot services to Kubernetes on AWS.
+
+Backend Developer, Cobalt Pay (2019-07 - 2021-12)
+- Maintained PostgreSQL-backed REST APIs and Redis caching for checkout.
+- Wrote Python tooling for reconciliation reports.
+
+EDUCATION
+BEng Software Engineering, Harbour College (2019)

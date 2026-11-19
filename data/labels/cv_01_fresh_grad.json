@@ -1,0 +1,34 @@
+{
+  "name": "Linh Tran",
+  "email": "linh.tran@example.com",
+  "location": "Da Nang, Vietnam",
+  "summary": "Recent computer science graduate with a data analysis internship.",
+  "years_experience": 0.5,
+  "skills": [
+    "Python",
+    "SQL",
+    "Pandas",
+    "scikit-learn",
+    "Git",
+    "Flask"
+  ],
+  "education": [
+    {
+      "degree": "BSc Computer Science",
+      "school": "Lakeside University",
+      "year": 2026
+    }
+  ],
+  "experience": [
+    {
+      "title": "Data Analyst Intern",
+      "company": "Brightwater Retail",
+      "start": "2025-06",
+      "end": "2025-12",
+      "bullets": [
+        "Built weekly sales dashboards from SQL queries and Pandas notebooks.",
+        "Trained a scikit-learn churn model that reached 0.71 AUC on held-out data."
+      ]
+    }
+  ]
+}
