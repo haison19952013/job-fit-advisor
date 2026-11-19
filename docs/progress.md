@@ -86,3 +86,28 @@
 - One label fix: `jd_02` `min_years` is null (the JD states none), not 0. PDFs now have a fixed creation date so regeneration is reproducible.
 - Not done: Gemma via OpenRouter is unreliable with tools + `output_schema` (see adk_notes.md). The deployed `job_fit` app still uses the scripted demo agent; the pipeline wires the Analyst in Sprint 3.
 - 130 tests pass.
+
+## Extraction model comparison (Sprint 2, run 2026-11-19)
+Command: `LLM_PROVIDER=openrouter OPENROUTER_MODEL=<slug> uv run python src/eval/extraction.py` (Gemini: `LLM_PROVIDER=gemini`). Data: 3 CVs (txt + pdf) and 8 JDs, 14 documents, synthetic and clean. Each run: 14 audited parse calls, 0 denied. Prompt and scorer as merged in Sprint 2 (no title/company wording yet).
+
+| Model | $/M in | $/M out | CV F1 | JD F1 | Overall | Below 1.00 | Time per doc |
+|---|---|---|---|---|---|---|---|
+| gemini-3.5-flash | 1.50 | 9.00 | 1.00 | 1.00 | 1.00 | none | 5-9 s |
+| gpt-6-luna | 0.10 | 0.50 | 1.00 | 0.99 | 0.99 | jd_05 (0.91) | 4-6 s |
+| gpt-6-luna-pro | 0.10 | 0.50 | 1.00 | 0.99 | 0.99 | jd_05 (0.91) | 8-12 s |
+| qwen3.8-27b | 0.035 | 1.50 | 1.00 | 0.98 | 0.99 | cv_01.pdf (0.96), jd_01.pdf (0.96), jd_07.pdf (0.92) | 2-7 s (one 45 s) |
+| gpt-oss-120b | 0.03 | 0.15 | 1.00 | 0.96 | 0.98 | cv_03.txt (0.97), jd_04 (0.93), jd_05 (0.91), jd_06 (0.33) | 3-12 s |
+| qwen3.7-flash | 0.03 | 0.13 | 1.00 | 0.97 | 0.98 | jd_04 (0.93), jd_05 (0.82) | 5-19 s |
+| gemma-4-26b-a4b-it | 0.04 | 0.15 | - | - | not scored | tools + `output_schema` failed (empty or malformed `set_model_response`, one hang) | - |
+
+Findings
+- All scored models are within 0.02 F1 of each other. One miss is 1-2 items out of 15-25 on one document, so the ordering is not significant on this data. It shows the plumbing works, not robustness; the attack JDs (Sprint 7) are the real test.
+- Every CV is perfect for every model. All misses are on JDs; `jd_05_lumen_nlp_scientist.pdf` (two-column PDF, "SQL Nice to have" glued) is missed by four of the six scored models.
+- gpt-oss-120b's misses are formatting, not invention: title returned as "Software Engineer - Lumen Health Analytics" (the JD header is "Title - Company") and company shortened to "Lumen Health"; one CV `years_experience` returned null. `jd_06` scored 0.33 only because the vague JD has about 5 scorable items. The prompt does not yet say "title without company, company as written".
+- Cost (estimate, not measured; the eval does not record tokens yet): about 35k input and 6k output tokens per full run gives roughly $0.11 for gemini-3.5-flash, $0.010 qwen3.8-27b, $0.0065 gpt-6-luna, and $0.002 for gpt-oss-120b, gemma and qwen3.7-flash. Gemini is the only model with no misses and costs about 15x gpt-6-luna for one extra correct item.
+- Price will matter from Sprint 3 (long outputs: rubric, evidence, report). Output price dominates then; qwen3.8-27b output is 3x luna and 10x gpt-oss. Reasoning tokens bill as output; `OPENROUTER_REASONING=false` is the default.
+- Gemma through OpenRouter with tools + `output_schema` is unreliable (see adk_notes.md); fallback design is recorded there.
+
+Open
+- Record real token usage and cost per run in the eval (ADK event usage metadata plus a price table in config); needed for the Sprint 5 cost panel and the Sprint 7 comparison table.
+- Optionally tighten the title/company prompt and re-run.
