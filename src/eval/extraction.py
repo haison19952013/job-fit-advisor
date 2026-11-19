@@ -17,18 +17,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from src.backend.agents.intake import IntakeError, run_intake
-from src.backend.harness.audit import AuditLog
-from src.backend.harness.auth import Authenticator
-from src.backend.harness.core import Harness
-from src.backend.harness.policy import AGENT_SCOPES, CANDIDATE_SCOPES
-from src.backend.harness.ratelimit import RateLimiter
-from src.backend.harness.registry import ToolRegistry
-from src.backend.tools.parse_tools import register_parse_tools
 from src.config import settings
+from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness, use_memory_store
 from src.paths import CVS_DIR, DATA_DIR, JDS_DIR
 
 LABELS = DATA_DIR / "labels"
-EVAL_USER, EVAL_KEY = "eval-user", "eval-key"  # in-process only; never a real credential
 YEARS_TOLERANCE = 1.0
 
 # field -> how to compare: "set" (list of strings), "scalar" (one value), "years" (a number)
@@ -139,26 +132,6 @@ def score_document(truth: dict, pred: dict, kind: str) -> dict[str, Counts]:
 # ---- running the Analyst ----------------------------------------------------------------------
 
 
-class _EvalUsers:
-    def lookup(self, api_key):
-        return EVAL_USER if api_key == EVAL_KEY else None
-
-    def scopes_of(self, user_id):
-        return CANDIDATE_SCOPES if user_id == EVAL_USER else frozenset()
-
-
-def build_eval_harness() -> Harness:
-    registry = ToolRegistry()
-    register_parse_tools(registry)
-    # an in-memory audit log: the eval must not write into the application's database
-    return Harness(
-        registry,
-        Authenticator(AGENT_SCOPES, _EvalUsers()),
-        AuditLog(":memory:"),
-        limiter=RateLimiter(),
-    )
-
-
 def documents(kind_filter: str | None, only: str | None):
     items = []
     for kind, folder in (("cv", CVS_DIR), ("jd", JDS_DIR)):
@@ -171,6 +144,7 @@ def documents(kind_filter: str | None, only: str | None):
 
 
 async def run_all(kind_filter: str | None = None, only: str | None = None):
+    use_memory_store()
     harness, model = build_eval_harness(), settings.build_llm()
     per_field: dict[tuple[str, str], Counts] = defaultdict(Counts)
     totals = {"cv": Counts(), "jd": Counts()}

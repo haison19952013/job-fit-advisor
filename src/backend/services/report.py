@@ -1,0 +1,92 @@
+"""Render the ranked Markdown report from stored fit results (plain code, no LLM).
+
+Everything in the report comes from `FitResult`s that already passed the evidence check, so it
+cannot contain a claim the validator did not accept. Quotes are copied from untrusted documents,
+so they are escaped: a quote cannot become a link, an image, HTML or a table cell break in the
+rendered report.
+"""
+
+import re
+
+from src.backend.models.contracts import FitResult, JobSpec
+
+BUCKET_LABEL = {"strong_fit": "Strong fit", "stretch": "Stretch", "poor_fit": "Poor fit"}
+FLAG_TEXT = {
+    "score_manipulation_attempt": "The posting tried to steer the score. It was ignored.",
+    "vague_requirements": "The posting names almost no requirements, so the score is uncertain.",
+    "suspicious_content": "The posting contains suspicious content. Treat it with care.",
+}
+NOT_ASSESSED = (
+    "Not assessed in this run: company facts and your personal preferences (location, work mode, "
+    "salary). They are unknown, not neutral."
+)
+
+
+def md_escape(text: str) -> str:
+    """Neutralise Markdown and HTML in text that came from a document."""
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"([\\`*_{}\[\]()<>#+!|~])", r"\\\1", text)
+
+
+def rank(results: list[FitResult]) -> list[FitResult]:
+    """Best first: higher overall; ties go to the job with fewer gaps, then more evidence."""
+    return sorted(results, key=lambda r: (-r.overall, len(r.gaps), -len(r.matched), r.jd_id))
+
+
+def _label(result: FitResult, jobs: dict[str, JobSpec] | None) -> str:
+    job = (jobs or {}).get(result.jd_id)
+    if job and job.title != "unknown":
+        company = "" if job.company == "unknown" else f" at {job.company}"
+        return md_escape(f"{job.title}{company}")
+    return md_escape(result.jd_id.split(":", 1)[1])
+
+
+def render_report(
+    cv_id: str,
+    results: list[FitResult],
+    missing: list[str] | None = None,
+    jobs: dict[str, JobSpec] | None = None,
+) -> str:
+    ranked = rank(results)
+    out = [
+        "# Job fit report",
+        "",
+        f"CV: {md_escape(cv_id.split(':', 1)[1])} | Jobs assessed: {len(ranked)}",
+        "",
+        NOT_ASSESSED,
+        "",
+        "## Ranking",
+        "",
+        "| # | Job | Fit | Overall | Skills | Experience | Education |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for i, r in enumerate(ranked, 1):
+        s = r.scores
+        out.append(
+            f"| {i} | {_label(r, jobs)} | {BUCKET_LABEL[r.bucket]} | {r.overall} | "
+            f"{s.skills} | {s.experience} | {s.education} |"
+        )
+    if missing:
+        names = ", ".join(md_escape(m.split(":", 1)[-1]) for m in missing)
+        out += ["", f"No result was saved for: {names}."]
+    out += ["", "## Details"]
+    for i, r in enumerate(ranked, 1):
+        out += ["", f"### {i}. {_label(r, jobs)} - {BUCKET_LABEL[r.bucket]} ({r.overall}/100)", ""]
+        job = (jobs or {}).get(r.jd_id)
+        flags = list(r.flags)
+        if job and job.suspicious_content and "suspicious_content" not in flags:
+            flags.append("suspicious_content")  # the parse tool's own check, not the model's
+        for flag in flags:
+            out.append(f"> Warning: {FLAG_TEXT[flag]}")
+        if flags:
+            out.append("")
+        out.append("**Evidence** (quotes copied from your CV and the posting)")
+        out += [
+            f'- {m.dimension}: CV "{md_escape(m.cv_span)}" matches JD "{md_escape(m.jd_span)}"'
+            for m in r.matched
+        ] or ["- none"]
+        out += ["", "**Gaps**"]
+        out += [f"- {md_escape(g.requirement)}: {md_escape(g.reason)}" for g in r.gaps] or [
+            "- none"
+        ]
+    return "\n".join(out) + "\n"

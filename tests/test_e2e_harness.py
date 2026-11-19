@@ -7,7 +7,7 @@ an echo with a smuggled extra argument, and send_application_email (a scope it d
 import pytest
 from fastapi.testclient import TestClient
 
-from src.backend.agents.job_fit.agent import harness
+from src.backend.agents.harness_demo.agent import harness
 from src.backend.app import app
 
 ALICE = {"X-API-Key": "alice-key"}
@@ -21,13 +21,13 @@ def client():
 
 def run_turn(client, user="alice", key="alice-key", session="s1", body_user=None):
     client.post(
-        f"/apps/job_fit/users/{user}/sessions/{session}", json={}, headers={"X-API-Key": key}
+        f"/apps/harness_demo/users/{user}/sessions/{session}", json={}, headers={"X-API-Key": key}
     )
     return client.post(
         "/run",
         headers={"X-API-Key": key},
         json={
-            "app_name": "job_fit",
+            "app_name": "harness_demo",
             "user_id": body_user or user,
             "session_id": session,
             "new_message": {"role": "user", "parts": [{"text": "go"}]},
@@ -89,12 +89,12 @@ def test_public_paths_need_no_key(client):
 
 
 def test_key_cannot_be_used_for_another_users_path(client):
-    r = client.post("/apps/job_fit/users/bob/sessions/x", json={}, headers=ALICE)
+    r = client.post("/apps/harness_demo/users/bob/sessions/x", json={}, headers=ALICE)
     assert r.status_code == 403
 
 
 def test_key_cannot_be_used_for_another_users_body(client):
-    client.post("/apps/job_fit/users/alice/sessions/e2e-3", json={}, headers=ALICE)
+    client.post("/apps/harness_demo/users/alice/sessions/e2e-3", json={}, headers=ALICE)
     r = run_turn(client, session="e2e-3", body_user="bob")
     assert r.status_code == 403
 

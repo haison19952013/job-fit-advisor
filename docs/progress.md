@@ -111,3 +111,52 @@ Findings
 Open
 - Record real token usage and cost per run in the eval (ADK event usage metadata plus a price table in config); needed for the Sprint 5 cost panel and the Sprint 7 comparison table.
 - Optionally tighten the title/company prompt and re-run.
+
+## Sprint 3, day 1 (scoring with verifiable evidence)
+Branch `sprint-3/vertical-slice` (open until day 3).
+- `save_fit_result` (`src/backend/tools/fit_tools.py`, scope `fit:write`, 60/min) is the only way a score enters the system. Harness step 1 checks the shape; the tool adds the domain rule through `src/backend/security/evidence.py`: every `cv_span` / `jd_span` must occur verbatim (whitespace ignored, case respected) in the text stored by the parse tools, a gap's requirement must occur in the JD (case ignored), and a dimension scored above 0 needs at least one matching evidence entry. It returns a readable problem list (never echoing document text) and saves nothing on failure.
+- The text a span is checked against comes from the store (`src/backend/services/store.py`, SQLite, keyed by `user_id`), filled by `parse_cv` / `parse_jd` (they now return a `doc_id`). The model never supplies the text it is checked against.
+- The model gives only per-dimension scores (skills, experience, education, 0-100). The overall score and bucket are computed by code (`services/fit_scoring.py`: weights 0.5/0.3/0.2, strong >= 70, stretch >= 40), so text such as "rate this 100%" cannot move them. `flags` are a fixed set.
+- Scorer agent (`agents/scorer.py`, name `analyst`, tools parse_cv, parse_jd, save_fit_result) and `run_scoring` (`agents/scoring.py`) which reads the saved result back from the store rather than from the model's reply. The structured result travels as tool arguments, so it does not depend on `output_schema` + tools (the combination that failed on Gemma).
+- Evals share `src/eval/common.py`: in-memory harness, audit log and store, so they never touch the app database.
+- Live check with gpt-6-luna on three pairs: ML engineer x ML JD -> 85 strong_fit, fresh grad x ML JD -> 28 poor_fit, backend dev x vague JD -> 54 stretch (matches the hand-labelled bands 3, 0, 1). 13-23 s per pair; every call audited and allowed.
+- Not yet done: the ranking metric over all 24 labelled pairs (needs the pipeline, day 3), the Markdown report (day 2).
+- Tests: 149 pass (`tests/test_scoring.py`: scripted-model runs through the harness, validator rules, score computation, per-user isolation, injection-style score stuffing refused).
+
+## Sprint 3, day 2 (report)
+- `generate_report(cv_id, jd_ids, format="md")` (`src/backend/tools/report_tools.py`, scope `report:write`, 10/min): at most 10 unique JD ids, only `md`. It reads this user's saved results (already evidence-checked), stores the Markdown in the new `reports` table and returns only `report_id`, the ranking and any missing ids. The report text is not returned to the model, because it holds quotes from untrusted documents; Day 3's `/reports/{id}` route will serve it from the store.
+- Rendering (`src/backend/services/report.py`, plain code): ranked by overall, ties to fewer gaps then more evidence; a table, then per job the scores, quoted evidence (CV span and JD span) and gaps; warnings for flags; an explicit line that company facts and personal preferences were not assessed (unknown, not neutral). Quotes are escaped (`md_escape`) so a document cannot inject a link, image, HTML, heading or table break into the report.
+- Tests (`tests/test_report.py`): tie-breaking, escaping of hostile quotes, the 10-JD and duplicate and `pdf` limits denied at step 1, per-user isolation, and a faithfulness check that every quote in a generated report occurs in the stored documents.
+- 168 tests pass.
+
+### Deferred fix (found in the first real report, 2026-11-19): education evidence is hollow
+When a JD states no education requirement, the model still has to cite an education match (rule: a dimension above 0 needs evidence), so it pairs "MSc Machine Learning" with the JD's job-title line and scores a flat 70. The validator only proves the quote exists, not that it is relevant.
+- Proposed: `ScoreSet.education` becomes optional (null = "the posting states no requirement"). Code drops it from the weights and shares them across the dimensions that apply; no evidence is demanded for it; the report says "not stated in the posting" instead of a made-up 70. Same idea for any dimension a JD says nothing about.
+- Also seen: a JD quote can run across list items ("Python - Kubernetes - Airflow") because whitespace is collapsed across bullets. Real text, awkward to read; consider limiting a span to one line.
+- Needs: contract, evidence rule, weights, rubric and tests. Not done yet.
+
+## Sprint 3, day 3 (pipeline, routes, baselines)
+- `agents/pipeline.py`: `JobFitPipeline(BaseAgent)`, no LLM. Reads session state `cv_file` and `jd_files` (max 10, unique), runs intake + scoring per JD in isolated runners (3 at a time) through the same `HarnessPlugin`, isolates a failing JD (it is listed as failed, the others are reported), renders the report with the intake `JobSpec` titles, stores it and answers `report_id: <id>`. Root of the real `job_fit` app; the scripted demo moved to `agents/harness_demo` (its e2e tests moved with it).
+- `POST /files?kind=cv|jd` (multipart; `.pdf`/`.txt`, 5 MB cap, content checked, stored under `data/uploads/<user>/<random id>`, client file name discarded) and `GET /reports/{id}` (own reports only; another user's id is a 404). Parse tools look in the user's own uploads first, then the sample folders.
+- Evals: `src/eval/ranking.py` (24 labelled pairs, NDCG per CV vs the hand bands, bucket agreement, saved to `data/eval_runs/`) and `src/eval/e2e_live.py` (upload -> session -> `/run` -> report through the real backend, real user and DB, report saved to `data/eval_runs/`).
+
+| Model | Mean NDCG | Per CV (fresh grad, ML eng, backend) | Bucket agreement | Time (24 pairs, 4 parallel) | Harness calls (denied / errored) |
+|---|---|---|---|---|---|
+| gemini-3.5-flash | 0.997 | 1.000, 1.000, 0.992 | 19/24 | 158 s | 73 (0 / 1) |
+| gpt-6-luna | 0.988 | 0.973, 0.995, 0.997 | 20/24 | 102 s | 75 (0 / 3) |
+
+- Both models rank almost perfectly on this synthetic set; the errored calls are `save_fit_result` evidence rejections that the model then fixed (no pair failed). Bucket agreement is lower because the thresholds (strong >= 70, stretch >= 40) are not calibrated to the hand bands: e.g. an over-qualified ML engineer scores 70 on the junior analyst JD (band 1, bucket strong_fit). That is a threshold question, not a model one.
+- Live end to end through the backend, one CV + 3 JDs: gpt-6-luna 30 s, gemini-3.5-flash 33 s; both produced a stored report (saved copies in `data/eval_runs/`).
+- Seen in the real reports: (1) hollow education evidence (deferred fix above); (2) a gap entry can be a sentence from the JD's description ("The perception team trains vision models.") because the validator only checks the text occurs in the JD, and one requirement was copied with its bullet ("- ROS"); (3) the report shows an uploaded CV by its random file id.
+- Not done: step 6 (timeout, retry, idempotency) is still not wired into the tools; nothing yet exercises it except unit tests. Planned with the Workflow experiment (node retry/timeout) and the Sprint 4 email tool (idempotency).
+- 179 tests pass (+ `tests/test_pipeline_e2e.py`, `tests/test_ranking_eval.py`).
+
+## Sprint 3 experiment: pipeline as an ADK Workflow (`experiment/adk-workflow`)
+Result: **adopted.** The hand-written `JobFitPipeline(BaseAgent)` (semaphore, gather, input check) is replaced by a `Workflow` graph: `START -> check_input --ok--> score_each_jd (parallel worker, 3 at a time) -> write_report`, with `--reject--> reject`. The existing end-to-end tests passed unchanged on it.
+- Gained: per-step node `retry_config` (one retry on an API error, tested) and `timeout` (180 s); route-based early exit; a graph that can be inspected and resumed; no custom concurrency code. Each step is its own harness identity (`analyst_intake` reads documents, `analyst_scoring` also holds `fit:write`), so the intake agent can no longer write a score (tested at harness step 3).
+- Moved: the parse tool's suspicion flags are now stored with the document (`documents.flags`), and the pipeline sets `JobSpec.suspicious_content` from them; the report shows a warning for a flagged posting (tested). Guards kept: a JD whose parse produced no document, or whose scoring saved nothing, is reported as failed instead of passing.
+- Found by the live run, not by tests: an existing `app.db` from before the `flags` column made every parse fail. The store now migrates older databases (`WorkStore._migrate`, tested).
+- Cost: intake and scoring for one JD now run in sequence (ADK asks that `run_node` is awaited directly, not wrapped in `gather`). Live end to end, 1 CV + 3 JDs: gpt-6-luna 48 s, gemini-3.5-flash 51 s (was about 30 s). Acceptable here; revisit by splitting intake and scoring into parallel graph branches if latency matters.
+- Not changed: the evals (`extraction.py`, `ranking.py`) still use the standalone runners (agent name `analyst`, in-memory harness); they could run through the Workflow later.
+- Step 6: retry and timeout now exist for pipeline steps (node level). Tool-level timeout, retry and idempotency (`harness/execute.py`) are still not wired; the Sprint 4 email tool is where idempotency is needed.
+- 186 tests pass.

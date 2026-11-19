@@ -44,3 +44,4 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 tool_calls.jsonl
+data/uploads/

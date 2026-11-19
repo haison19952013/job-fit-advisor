@@ -13,6 +13,9 @@ FRONTEND_DIR = SRC_DIR / "frontend"
 DATA_DIR = ROOT / "data"
 CVS_DIR = DATA_DIR / "cvs"  # CV files the parse tool may read (by file name only)
 JDS_DIR = DATA_DIR / "jds"
+UPLOADS_DIR = (
+    DATA_DIR / "uploads"
+)  # per-user uploaded files: uploads/<user_id>/<file_id>; gitignored
 USERS_FILE = DATA_DIR / "users.json"  # who may call the backend (hashed API keys); gitignored
 EVAL_DIR = SRC_DIR / "eval"
 SECURITY_TESTS_DIR = ROOT / "security_tests"

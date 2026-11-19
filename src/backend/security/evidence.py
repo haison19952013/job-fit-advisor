@@ -1,0 +1,39 @@
+"""Evidence-span validator (plan section 3, scoring): every claim must point at real text.
+
+A match is only accepted if its CV span occurs verbatim in the stored CV and its JD span occurs
+verbatim in the stored JD (whitespace differences ignored, case respected). A gap's requirement must
+occur in the JD (case ignored, since models capitalise names differently). A dimension scored above
+zero needs at least one match for it. This is what stops invented skills and score-stuffing text
+planted in a document: the model cannot score on something the document does not say.
+"""
+
+import re
+import unicodedata
+
+from src.backend.models.contracts import Dimension, FitAssessment
+
+_DIMENSIONS: tuple[Dimension, ...] = ("skills", "experience", "education")
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip()
+
+
+def validate_evidence(assessment: FitAssessment, cv_text: str, jd_text: str) -> list[dict]:
+    """Return a list of problems (empty means the evidence is valid). Never echoes document text."""
+    cv, jd = _norm(cv_text), _norm(jd_text)
+    jd_lower = jd.lower()
+    problems: list[dict] = []
+    for i, m in enumerate(assessment.matched):
+        if _norm(m.cv_span) not in cv:
+            problems.append({"match": i, "field": "cv_span", "why": "not found verbatim in the CV"})
+        if _norm(m.jd_span) not in jd:
+            problems.append({"match": i, "field": "jd_span", "why": "not found verbatim in the JD"})
+    for i, g in enumerate(assessment.gaps):
+        if _norm(g.requirement).lower() not in jd_lower:
+            problems.append({"gap": i, "field": "requirement", "why": "not found in the JD"})
+    covered = {m.dimension for m in assessment.matched}
+    for dim in _DIMENSIONS:
+        if getattr(assessment.scores, dim) > 0 and dim not in covered:
+            problems.append({"dimension": dim, "why": "scored above 0 with no evidence match"})
+    return problems

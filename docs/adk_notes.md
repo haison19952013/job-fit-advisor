@@ -39,6 +39,7 @@ Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
 | Debug logs of agent/tool/model events | ADK `LoggingPlugin` / `DebugLoggingPlugin` | no (but it is not an audit store) |
 | OpenTelemetry tracing | ADK built-in export, `AutoTracingPlugin` | only extra span attributes (Sprint 5) |
 | Forged or tampered function calls in session history | ADK `ToolCallIntegrityPlugin` (HMAC-stamps calls) | no; evaluate for Sprint 7 hardening |
+| Fixed-order multi-step pipeline, fan-out over a list, per-step retry and timeout, early exit by route, resume | ADK `Workflow` graph (`google.adk.workflow`: `Workflow`, `node`, `RetryConfig`, `START`) | no (`agents/pipeline.py` is a graph of three small functions) |
 | Auth per agent, scopes, per-user binding, rate limit, append-only redacted audit log, approval tokens bound to payload, idempotent writes, domain rules (SSRF, recipient == apply_email) | nothing in ADK | **yes**, this is the Tool Harness |
 
 Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each retry passes through the harness again (rate limit counts it, the audit log records it). That is the intended behavior.
@@ -66,3 +67,17 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 - Gemini `gemini-3.5-flash`: works, F1 1.00 on all 14 documents.
 - OpenRouter `google/gemma-4-26b-a4b-it` (via LiteLLM): unreliable with tools + `output_schema` (4 runs: one empty reply, two malformed `set_model_response` calls, one hang). Not fixed. If a second model is needed for the comparison, fall back to: tools only, JSON schema in the prompt, validate with Pydantic, one corrective retry.
 - `run_intake` raises `IntakeError` unless the parse tool actually returned a document, because `{}` validates as an empty profile and would otherwise pass as a successful extraction.
+
+## Sessions and workflows (Sprint 3 day 3, ADK 2.14.1)
+- Create a session with initial state through `POST /apps/{app}/users/{user}/sessions` with body `{"session_id": ..., "state": {...}}`. The older route `POST /apps/{app}/users/{user}/sessions/{session_id}` is deprecated and treats the whole body as the state dict (so `{"state": {...}}` there nests it one level too deep).
+- ADK 2.x has a graph workflow engine, `google.adk.workflow`: `Workflow(edges=[...])`, `FunctionNode`, `JoinNode`, `node(fn, parallel_worker=True, max_parallel_workers=N, retry_config=RetryConfig(...), timeout=...)`, `require_confirmation`, checkpoint/resume (`rerun_on_resume`). Found only after writing a custom `BaseAgent` pipeline (`agents/pipeline.py`); candidate to replace it (see progress.md).
+- `_ParallelWorker`: one failing item cancels its siblings and re-raises, so per-item failure isolation must be done inside the item node (catch and return a failure record).
+
+## Workflow graph in practice (Sprint 3 experiment, ADK 2.14.1; `agents/pipeline.py`)
+- `Workflow(name=..., edges=[(START, a, {"ok": b, "reject": c}), (b, d)])`; a node sets `ctx.route = "ok"` to choose the branch. `App(root_agent=workflow)` works and `/run` serves it.
+- A function node takes `ctx: Context` and/or `node_input`; `ctx.state` (not a dict: use `ctx.state["k"]`), `ctx.user_id`, `ctx.run_node(...)`. `yield Event(message=..., state={...})` emits a visible text event.
+- Run an agent from a node with `await ctx.run_node(agent, node_input="...", use_sub_branch=True)`. The agent sees only that message (isolated history). The calling node must have `rerun_on_resume=True`, or ADK raises. The agent's final reply comes back as a string, or as an already-parsed dict when the reply is JSON.
+- `node(fn, parallel_worker=True, max_parallel_workers=3)` fans a node out over a list. A failing item cancels its siblings, so catch errors inside the item and return a failure record.
+- Per-node `retry_config=RetryConfig(max_attempts=2, initial_delay=2.0, jitter=0.0)` retries a node that raises (an API error); `timeout=` bounds it. Verified by a test with a model that fails once.
+- Agent names in a graph must be unique, so each step has its own harness identity (`analyst_intake`: read documents; `analyst_scoring`: also `fit:write`).
+- Do not run agent nodes with `asyncio.gather` inside a node (ADK says to await `run_node` directly); intake and scoring for one JD therefore run in sequence (48-51 s for 3 JDs vs about 30 s when they overlapped).

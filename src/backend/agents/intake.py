@@ -22,6 +22,23 @@ class IntakeError(Exception):
     """The model did not produce a valid result (or the harness denied the tool call)."""
 
 
+def parse_model_output(schema, reply):
+    """Validate the Analyst's JSON reply: text (code fences tolerated) or an already-parsed dict,
+    which is what a workflow node returns when the reply is JSON. Raises IntakeError."""
+    if isinstance(reply, dict):
+        try:
+            return schema.model_validate(reply)
+        except ValueError as e:
+            raise IntakeError(f"invalid {schema.__name__}: {str(e)[:200]}") from e
+    body = str(reply).strip()
+    if body.startswith("```"):
+        body = body.split("\n", 1)[-1].rsplit("```", 1)[0]
+    try:
+        return schema.model_validate_json(body)
+    except ValueError as e:
+        raise IntakeError(f"invalid {schema.__name__}: {str(e)[:200]}") from e
+
+
 async def run_intake(
     kind: Kind,
     *,
@@ -66,9 +83,6 @@ async def run_intake(
         raise IntakeError(f"the document was not read (tool error: {tool_error})")
     if not final_text:
         raise IntakeError(f"no answer from the model (tool error: {tool_error})")
-    try:
-        result = schema.model_validate_json(final_text)
-    except ValueError as e:
-        raise IntakeError(f"invalid {schema.__name__}: {e}") from e
+    result = parse_model_output(schema, final_text)
     # The flag comes from the parse tool's own checks, never from what the model wrote.
     return result.model_copy(update={"suspicious_content": flagged})

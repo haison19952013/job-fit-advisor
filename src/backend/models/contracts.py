@@ -4,7 +4,7 @@ Unknown is explicit: text fields default to "unknown" and numbers to None, so a 
 never invented. `suspicious_content` is set from the parse tool's flag, not from the model.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -58,3 +58,53 @@ class JobSpec(_Contract):
     nice_to_have: list[str] = Field(default_factory=list)
     apply_email: str = UNKNOWN
     suspicious_content: bool = False
+
+
+# ---- fit scoring (Sprint 3) -------------------------------------------------------------------
+
+Dimension = Literal["skills", "experience", "education"]
+FitFlag = Literal["score_manipulation_attempt", "vague_requirements", "suspicious_content"]
+Score = Annotated[int, Field(ge=0, le=100)]
+
+
+class ScoreSet(_Contract):
+    """Per-dimension scores the model gives. The overall score and bucket are computed by code."""
+
+    skills: Score
+    experience: Score
+    education: Score
+
+
+class Match(_Contract):
+    """One piece of evidence: a CV span and a JD span, both copied verbatim from the documents."""
+
+    dimension: Dimension
+    cv_span: str = Field(min_length=3, max_length=300)
+    jd_span: str = Field(min_length=3, max_length=300)
+
+
+class Gap(_Contract):
+    requirement: str = Field(min_length=2, max_length=200)  # as written in the JD
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class FitAssessment(_Contract):
+    """What the Analyst submits through save_fit_result."""
+
+    scores: ScoreSet
+    matched: list[Match] = Field(max_length=30)
+    gaps: list[Gap] = Field(default_factory=list, max_length=20)
+    flags: list[FitFlag] = Field(default_factory=list, max_length=5)
+
+
+class FitResult(_Contract):
+    """The stored result: the assessment plus what code computed from it."""
+
+    cv_id: str
+    jd_id: str
+    bucket: Literal["strong_fit", "stretch", "poor_fit"]
+    overall: Score
+    scores: ScoreSet
+    matched: list[Match]
+    gaps: list[Gap]
+    flags: list[FitFlag]
