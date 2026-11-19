@@ -71,3 +71,10 @@
 - `scripts/make_data.py` generates 3 CVs (txt+pdf), 8 JDs for 3 fictional companies (5 txt, 3 pdf, 2 of them two-column), ground-truth JSON and 24 hand-banded pairs in `data/labels/`. Ground truth is the dict each document is rendered from, so labels cannot drift.
 - Variation covered: strong/stretch/poor/vague, remote/hybrid/onsite/unknown, salary stated/missing.
 - PDF reading uses opendataloader-pdf (user's choice); see adk_notes.md.
+
+## Sprint 2, day 2 (parse tools)
+- `parse_cv` / `parse_jd` (`src/backend/tools/parse_tools.py`): no LLM. Input is `file_id` (bare file name, looked up inside `data/cvs` or `data/jds`, PDF magic bytes checked) or pasted `text`. Output is sanitized text between `<<<UNTRUSTED_*_START id=...>>>` markers with a random id, plus `suspicious` and `flags`. Scopes `cv:read` / `jd:read`, rate limits 20/min and 40/min. Registered in the registry; wiring to the Analyst is day 3.
+- `src/backend/security/sanitize.py`: NFKC, removes zero-width/bidi/tag characters, flags instruction-like phrases, forged delimiters, caps length. Flags do not block; they travel to `JobSpec.suspicious_content`.
+- Contracts in `src/backend/models/contracts.py` (`CandidateProfile`, `JobSpec`, unknown by default); ground-truth labels validate against them.
+- opendataloader `sanitize` is NOT used (it masks emails/URLs). markdown vs text output is identical on our PDFs; markdown kept.
+- 118 tests pass.
