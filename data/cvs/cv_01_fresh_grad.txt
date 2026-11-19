@@ -1,0 +1,16 @@
+Linh Tran
+linh.tran@example.com | Da Nang, Vietnam
+
+SUMMARY
+Recent computer science graduate with a data analysis internship.
+
+SKILLS
+Python, SQL, Pandas, scikit-learn, Git, Flask
+
+EXPERIENCE
+Data Analyst Intern, Brightwater Retail (2025-06 - 2025-12)
+- Built weekly sales dashboards from SQL queries and Pandas notebooks.
+- Trained a scikit-learn churn model that reached 0.71 AUC on held-out data.
+
+EDUCATION
+BSc Computer Science, Lakeside University (2026)

@@ -1,0 +1,23 @@
+{
+  "company": "Quillbrook Payments",
+  "title": "Senior Backend Engineer, Payments",
+  "location": "Dublin, Ireland",
+  "work_mode": "onsite",
+  "salary": {
+    "min": 120000,
+    "max": 140000,
+    "currency": "EUR"
+  },
+  "min_years": 6,
+  "must_have": [
+    "Java",
+    "Kafka",
+    "PostgreSQL",
+    "Kubernetes",
+    "AWS"
+  ],
+  "nice_to_have": [
+    "Redis"
+  ],
+  "apply_email": "talent@quillbrook-pay.example"
+}

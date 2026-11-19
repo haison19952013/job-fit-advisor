@@ -66,3 +66,8 @@
 - **Reuse before building:** check ADK, the standard library and installed libraries first (inventory in `docs/adk_notes.md`); custom code only for the harness policy, the audit log and approval tokens.
 - **Auth as built (for reference, frozen):** the middleware checks `X-API-Key` against hashed keys in `data/users.json` (401 no/bad key, 403 for another user's path or `/run` body). Harness step 2 re-checks the key against the session's `user_id` and resolves the agent name (from ADK, not the model) to its scope set; no agent secrets because the harness is in-process. Step 3 needs each tool's scopes on both the agent and the user side (`missing_scope` / `user_missing_scope`). Known limits: plain HTTP on localhost, no lockout on wrong keys, approvals routes not yet per-user (Sprint 4), websocket routes get only the key check, one fixed frontend key.
 - Where harness effort goes next: Sprint 2 intake with model-side guards (untrusted-text delimiters, Unicode/metadata sanitizing, `suspicious_content` flag), Sprint 4 real approval tokens, Sprint 6-7 eval runner and the attack-to-step table.
+
+## Sprint 2, day 1 (data)
+- `scripts/make_data.py` generates 3 CVs (txt+pdf), 8 JDs for 3 fictional companies (5 txt, 3 pdf, 2 of them two-column), ground-truth JSON and 24 hand-banded pairs in `data/labels/`. Ground truth is the dict each document is rendered from, so labels cannot drift.
+- Variation covered: strong/stretch/poor/vague, remote/hybrid/onsite/unknown, salary stated/missing.
+- PDF reading uses opendataloader-pdf (user's choice); see adk_notes.md.

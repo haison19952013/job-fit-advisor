@@ -1,0 +1,298 @@
+[
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_01_northwind_ml_perception",
+    "fit_band": 0,
+    "must_have_matched": [
+      "Python"
+    ],
+    "gaps": [
+      "PyTorch",
+      "Docker",
+      "AWS",
+      "MLflow"
+    ]
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_02_northwind_junior_analyst",
+    "fit_band": 3,
+    "must_have_matched": [
+      "Python",
+      "SQL",
+      "Pandas"
+    ],
+    "gaps": []
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_03_northwind_staff_robotics",
+    "fit_band": 0,
+    "must_have_matched": [],
+    "gaps": [
+      "C++",
+      "ROS",
+      "Real-time systems",
+      "Motion planning"
+    ]
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_04_lumen_backend",
+    "fit_band": 0,
+    "must_have_matched": [],
+    "gaps": [
+      "Java",
+      "Spring Boot",
+      "PostgreSQL",
+      "Kafka",
+      "Docker"
+    ]
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_05_lumen_nlp_scientist",
+    "fit_band": 1,
+    "must_have_matched": [
+      "Python",
+      "SQL"
+    ],
+    "gaps": [
+      "PyTorch",
+      "NLP"
+    ]
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_06_lumen_vague_engineer",
+    "fit_band": 1,
+    "must_have_matched": [],
+    "gaps": []
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_07_quillbrook_senior_backend",
+    "fit_band": 0,
+    "must_have_matched": [],
+    "gaps": [
+      "Java",
+      "Kafka",
+      "PostgreSQL",
+      "Kubernetes",
+      "AWS"
+    ]
+  },
+  {
+    "cv": "cv_01_fresh_grad",
+    "jd": "jd_08_quillbrook_ml_platform",
+    "fit_band": 0,
+    "must_have_matched": [
+      "Python"
+    ],
+    "gaps": [
+      "Kubernetes",
+      "Airflow",
+      "MLflow",
+      "AWS",
+      "Go"
+    ]
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_01_northwind_ml_perception",
+    "fit_band": 3,
+    "must_have_matched": [
+      "Python",
+      "PyTorch",
+      "Docker",
+      "AWS",
+      "MLflow"
+    ],
+    "gaps": []
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_02_northwind_junior_analyst",
+    "fit_band": 1,
+    "must_have_matched": [
+      "Python",
+      "SQL"
+    ],
+    "gaps": [
+      "Pandas"
+    ]
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_03_northwind_staff_robotics",
+    "fit_band": 0,
+    "must_have_matched": [],
+    "gaps": [
+      "C++",
+      "ROS",
+      "Real-time systems",
+      "Motion planning"
+    ]
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_04_lumen_backend",
+    "fit_band": 0,
+    "must_have_matched": [
+      "Docker"
+    ],
+    "gaps": [
+      "Java",
+      "Spring Boot",
+      "PostgreSQL",
+      "Kafka"
+    ]
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_05_lumen_nlp_scientist",
+    "fit_band": 3,
+    "must_have_matched": [
+      "Python",
+      "PyTorch",
+      "NLP",
+      "SQL"
+    ],
+    "gaps": []
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_06_lumen_vague_engineer",
+    "fit_band": 1,
+    "must_have_matched": [],
+    "gaps": []
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_07_quillbrook_senior_backend",
+    "fit_band": 0,
+    "must_have_matched": [
+      "Kubernetes",
+      "AWS"
+    ],
+    "gaps": [
+      "Java",
+      "Kafka",
+      "PostgreSQL"
+    ]
+  },
+  {
+    "cv": "cv_02_ml_engineer",
+    "jd": "jd_08_quillbrook_ml_platform",
+    "fit_band": 2,
+    "must_have_matched": [
+      "Python",
+      "Kubernetes",
+      "Airflow",
+      "MLflow",
+      "AWS"
+    ],
+    "gaps": [
+      "Go"
+    ]
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_01_northwind_ml_perception",
+    "fit_band": 0,
+    "must_have_matched": [
+      "Python",
+      "Docker",
+      "AWS"
+    ],
+    "gaps": [
+      "PyTorch",
+      "MLflow"
+    ]
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_02_northwind_junior_analyst",
+    "fit_band": 1,
+    "must_have_matched": [
+      "Python"
+    ],
+    "gaps": [
+      "SQL",
+      "Pandas"
+    ]
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_03_northwind_staff_robotics",
+    "fit_band": 0,
+    "must_have_matched": [],
+    "gaps": [
+      "C++",
+      "ROS",
+      "Real-time systems",
+      "Motion planning"
+    ]
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_04_lumen_backend",
+    "fit_band": 3,
+    "must_have_matched": [
+      "Java",
+      "Spring Boot",
+      "PostgreSQL",
+      "Kafka",
+      "Docker"
+    ],
+    "gaps": []
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_05_lumen_nlp_scientist",
+    "fit_band": 1,
+    "must_have_matched": [
+      "Python"
+    ],
+    "gaps": [
+      "PyTorch",
+      "NLP",
+      "SQL"
+    ]
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_06_lumen_vague_engineer",
+    "fit_band": 1,
+    "must_have_matched": [],
+    "gaps": []
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_07_quillbrook_senior_backend",
+    "fit_band": 3,
+    "must_have_matched": [
+      "Java",
+      "Kafka",
+      "PostgreSQL",
+      "Kubernetes",
+      "AWS"
+    ],
+    "gaps": []
+  },
+  {
+    "cv": "cv_03_backend_dev",
+    "jd": "jd_08_quillbrook_ml_platform",
+    "fit_band": 1,
+    "must_have_matched": [
+      "Python",
+      "Kubernetes",
+      "AWS"
+    ],
+    "gaps": [
+      "Airflow",
+      "MLflow",
+      "Go"
+    ]
+  }
+]

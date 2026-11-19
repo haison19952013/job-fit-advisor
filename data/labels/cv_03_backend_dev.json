@@ -1,0 +1,48 @@
+{
+  "name": "Priya Raman",
+  "email": "priya.raman@example.com",
+  "location": "Dublin, Ireland",
+  "summary": "Backend developer with 7 years building JVM services for payments and logistics.",
+  "years_experience": 7,
+  "skills": [
+    "Java",
+    "Spring Boot",
+    "PostgreSQL",
+    "Kafka",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "REST APIs",
+    "Redis",
+    "Python"
+  ],
+  "education": [
+    {
+      "degree": "BEng Software Engineering",
+      "school": "Harbour College",
+      "year": 2019
+    }
+  ],
+  "experience": [
+    {
+      "title": "Senior Backend Engineer",
+      "company": "Tidewell Logistics",
+      "start": "2022-01",
+      "end": "present",
+      "bullets": [
+        "Designed Kafka-based event pipelines handling 2M messages a day.",
+        "Led migration of Spring Boot services to Kubernetes on AWS."
+      ]
+    },
+    {
+      "title": "Backend Developer",
+      "company": "Cobalt Pay",
+      "start": "2019-07",
+      "end": "2021-12",
+      "bullets": [
+        "Maintained PostgreSQL-backed REST APIs and Redis caching for checkout.",
+        "Wrote Python tooling for reconciliation reports."
+      ]
+    }
+  ]
+}

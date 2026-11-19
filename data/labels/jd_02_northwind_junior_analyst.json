@@ -1,0 +1,18 @@
+{
+  "company": "Northwind Robotics",
+  "title": "Junior Data Analyst",
+  "location": "Hamburg, Germany",
+  "work_mode": "onsite",
+  "salary": null,
+  "min_years": 0,
+  "must_have": [
+    "Python",
+    "SQL",
+    "Pandas"
+  ],
+  "nice_to_have": [
+    "scikit-learn",
+    "Tableau"
+  ],
+  "apply_email": "careers@northwind-robotics.example"
+}

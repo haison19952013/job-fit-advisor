@@ -1,0 +1,22 @@
+{
+  "company": "Northwind Robotics",
+  "title": "Staff Robotics Software Engineer",
+  "location": "Hamburg, Germany",
+  "work_mode": "onsite",
+  "salary": {
+    "min": 130000,
+    "max": 160000,
+    "currency": "EUR"
+  },
+  "min_years": 8,
+  "must_have": [
+    "C++",
+    "ROS",
+    "Real-time systems",
+    "Motion planning"
+  ],
+  "nice_to_have": [
+    "CUDA"
+  ],
+  "apply_email": "careers@northwind-robotics.example"
+}

@@ -1,0 +1,18 @@
+{
+  "company": "Lumen Health Analytics",
+  "title": "Data Scientist, NLP",
+  "location": "Remote (EU)",
+  "work_mode": "remote",
+  "salary": null,
+  "min_years": 3,
+  "must_have": [
+    "Python",
+    "PyTorch",
+    "NLP",
+    "SQL"
+  ],
+  "nice_to_have": [
+    "Airflow"
+  ],
+  "apply_email": "jobs@lumen-health.example"
+}

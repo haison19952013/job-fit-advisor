@@ -1,0 +1,17 @@
+Junior Data Analyst - Northwind Robotics
+Location: Hamburg, Germany
+
+Join the operations analytics team and turn fleet telemetry into decisions.
+
+What you need
+- Python
+- SQL
+- Pandas
+
+Nice to have
+- scikit-learn
+- Tableau
+
+Work mode: onsite
+
+To apply, email careers@northwind-robotics.example

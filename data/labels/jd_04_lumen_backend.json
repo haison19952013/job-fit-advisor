@@ -1,0 +1,24 @@
+{
+  "company": "Lumen Health Analytics",
+  "title": "Backend Engineer",
+  "location": "Remote (EU)",
+  "work_mode": "remote",
+  "salary": {
+    "min": 90000,
+    "max": 110000,
+    "currency": "USD"
+  },
+  "min_years": 4,
+  "must_have": [
+    "Java",
+    "Spring Boot",
+    "PostgreSQL",
+    "Kafka",
+    "Docker"
+  ],
+  "nice_to_have": [
+    "Kubernetes",
+    "AWS"
+  ],
+  "apply_email": "jobs@lumen-health.example"
+}
