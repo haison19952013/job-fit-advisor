@@ -60,3 +60,9 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 - `FunctionTool` runs a plain `def` tool inline on the event loop (`google/adk/utils/_sync_runner.py`), so a slow sync tool blocks the whole server.
 - Opt-in fix: `RunConfig(tool_thread_pool_config=ToolThreadPoolConfig())`. `get_fast_api_app()` builds its own `RunConfig` for `/run` and nothing exposes this option, so we cannot enable it without our own run route.
 - So blocking work (PDF -> text via Java) uses `async def` + `asyncio.to_thread`. Revisit if ADK exposes the option on the server.
+
+## Tools + output_schema (Sprint 2 day 3, ADK 2.14.1)
+- An `LlmAgent` with both `tools` and `output_schema` gets ADK's internal `SetModelResponseTool` (`set_model_response`) to deliver the final answer. The harness would refuse it as `unknown_tool`, so `HarnessPlugin` exempts it by type (`isinstance(tool, SetModelResponseTool)`): no side effect, ADK validates it against the schema.
+- Gemini `gemini-3.5-flash`: works, F1 1.00 on all 14 documents.
+- OpenRouter `google/gemma-4-26b-a4b-it` (via LiteLLM): unreliable with tools + `output_schema` (4 runs: one empty reply, two malformed `set_model_response` calls, one hang). Not fixed. If a second model is needed for the comparison, fall back to: tools only, JSON schema in the prompt, validate with Pydantic, one corrective retry.
+- `run_intake` raises `IntakeError` unless the parse tool actually returned a document, because `{}` validates as an empty profile and would otherwise pass as a successful extraction.

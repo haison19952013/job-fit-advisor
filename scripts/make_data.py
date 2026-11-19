@@ -8,6 +8,7 @@ Writes to data/cvs, data/jds, data/labels (committed, so the eval is reproducibl
 """
 
 import json
+from datetime import datetime
 
 from fpdf import FPDF
 
@@ -150,7 +151,7 @@ JDS = {
         "location": "Hamburg, Germany",
         "work_mode": "onsite",
         "salary": None,
-        "min_years": 0,
+        "min_years": None,
         "must_have": ["Python", "SQL", "Pandas"],
         "nice_to_have": ["scikit-learn", "Tableau"],
         "apply_email": "careers@northwind-robotics.example",
@@ -308,6 +309,7 @@ def render_jd(jd: dict) -> str:
 
 def write_pdf(path, text: str, columns: int = 1) -> None:
     pdf = FPDF()
+    pdf.set_creation_date(datetime(2026, 1, 1))  # fixed, so regenerating gives identical files
     pdf.set_margins(18, 18, 18)
     pdf.add_page()
     pdf.set_font("Helvetica", size=11)

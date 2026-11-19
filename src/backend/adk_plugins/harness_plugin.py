@@ -11,6 +11,7 @@ the denial as the result), so denied calls are recognized by having no pending d
 import time
 
 from google.adk.plugins.base_plugin import BasePlugin
+from google.adk.tools.set_model_response_tool import SetModelResponseTool
 
 from src.backend.harness.context import current_user_key
 from src.backend.harness.core import Decision, Harness, ToolCall
@@ -23,6 +24,11 @@ class HarnessPlugin(BasePlugin):
         self._pending: dict[str, tuple[Decision, float]] = {}
 
     async def before_tool_callback(self, *, tool, tool_args, tool_context) -> dict | None:
+        # ADK adds this internal tool to an agent that has both tools and an output_schema. It
+        # only hands the model's own final answer back to ADK (which validates it against the
+        # schema); it has no side effect, so it is not a harness tool.
+        if isinstance(tool, SetModelResponseTool):
+            return None
         agent = tool_context.agent_name
         call = ToolCall(
             tool=tool.name,

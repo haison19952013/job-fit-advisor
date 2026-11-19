@@ -4,7 +4,7 @@
   "location": "Hamburg, Germany",
   "work_mode": "onsite",
   "salary": null,
-  "min_years": 0,
+  "min_years": null,
   "must_have": [
     "Python",
     "SQL",

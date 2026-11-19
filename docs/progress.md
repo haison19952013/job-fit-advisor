@@ -78,3 +78,11 @@
 - Contracts in `src/backend/models/contracts.py` (`CandidateProfile`, `JobSpec`, unknown by default); ground-truth labels validate against them.
 - opendataloader `sanitize` is NOT used (it masks emails/URLs). markdown vs text output is identical on our PDFs; markdown kept.
 - 118 tests pass.
+
+## Sprint 2, day 3 (Analyst intake and extraction F1)
+- `src/backend/agents/analyst.py` (`build_analyst(kind, model)`: name `analyst`, one parse tool, `output_schema`) and `intake.py` (`run_intake`: runs it through `HarnessPlugin` + `ReflectAndRetryToolPlugin`, sets `suspicious_content` from the tool's flag, raises `IntakeError` if no document was read or the output is invalid).
+- `src/eval/extraction.py`: `uv run python src/eval/extraction.py [--kind cv|jd] [--only NAME]`. Micro-averaged F1 per field and overall; an invented value counts as a false positive. In-memory harness and audit log, so the eval never touches the app database.
+- Result, Gemini `gemini-3.5-flash`, 14 documents (6 CV txt+pdf, 8 JDs): F1 1.00 overall, 14 audited parse calls, 0 denied. The synthetic data is clean, so this is a floor for the plumbing, not a robustness claim; the attack JDs in Sprint 7 are the hard test.
+- One label fix: `jd_02` `min_years` is null (the JD states none), not 0. PDFs now have a fixed creation date so regeneration is reproducible.
+- Not done: Gemma via OpenRouter is unreliable with tools + `output_schema` (see adk_notes.md). The deployed `job_fit` app still uses the scripted demo agent; the pipeline wires the Analyst in Sprint 3.
+- 130 tests pass.
