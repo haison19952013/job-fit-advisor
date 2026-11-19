@@ -8,6 +8,23 @@ Course goal: practice **multi-agent design** and **harness engineering** (Tool, 
 
 ---
 
+## Changes since this plan was written (as of 2026-11-19)
+
+The plan below is kept as written. Where the build differs, this list wins; details are in `docs/progress.md` and `docs/adk_notes.md`.
+
+1. **Authentication (4.1 step 2, 4.3).** Step 2 authenticates the **user only**: an API key bound to one `user_id` (hashed, in `data/users.json`). Agents have no tokens; the agent's name comes from ADK and selects its scope set. A call needs its scope on **both** sides: the agent's (`missing_scope`) and the user's (`user_missing_scope`). `memory:write` is in no default set.
+2. **Pipeline (section 3, 12.1).** The root is an ADK **`Workflow` graph** (`src/backend/agents/pipeline.py`), not a custom agent: `check_input -> score_each_jd (parallel, 3 at a time) -> write_report`, with node-level retry and timeout. The Analyst runs as two steps with their own harness identities: `analyst_intake` (`cv:read`, `jd:read`) and `analyst_scoring` (also `fit:write`).
+3. **Scoring (3, 4.2).** The model gives only three dimension scores (skills, experience, education) plus evidence. **Code computes the overall score and the bucket** (weights 0.5 / 0.3 / 0.2; strong >= 70, stretch >= 40). Not built yet: preference fit, company factors, `excluded`, hard filters, weights set by the candidate. `flags` come from a fixed set. `JobSpec.suspicious_content` is set from the parse tool's own check, never by the model.
+4. **Tool signatures (4.2).** `parse_cv` / `parse_jd` take exactly one of `file_id` (a bare file name, looked up in the user's uploads then the sample folders) or pasted `text`, and return sanitized text between random-id untrusted markers, a `doc_id` and `flags`. `save_fit_result(cv_id, jd_id, assessment)` checks every span against the stored text (verbatim, whitespace ignored). `generate_report(cv_id, jd_ids, format="md")` stores the report and returns only an id and the ranking.
+5. **Added.** PDF reading with opendataloader-pdf (its `sanitize` option is not used: it masks emails); per-user `WorkStore` (documents, fit results, reports); `POST /files` and `GET /reports/{id}`; report quotes are Markdown-escaped; extraction F1 (`src/eval/extraction.py`), ranking NDCG (`src/eval/ranking.py`) and a live end-to-end script (`src/eval/e2e_live.py`).
+6. **Layout (13).** All code lives under `src/` (installed as the package `src`, imports use the `src.` prefix); tests at the root; the launcher in `scripts/`.
+7. **Models (8.3).** Default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash`. Extraction F1 0.98-1.00 for six models and ranking NDCG 0.988 / 0.997 (luna / gemini) on the synthetic data; Gemma 26B is unreliable with tools + `output_schema`. Prices and tables are in `docs/progress.md`.
+8. **Not wired yet.** Step 6 for tools (timeout, retry, idempotency exist as code and unit tests only); approval tokens (Sprint 4); Prometheus, tracing, Grafana (Sprint 5); Memory service (Sprint 5); Research Agent (Sprint 6).
+9. **Schedule.** Sprints 0-3 are done; about 5 days ahead of section 14.
+10. **Still open.** The search API (Tavily, Brave or Serper) and whether the 7 named agent roles must be separate agents.
+
+---
+
 ## 1. Problem and scope
 
 **Problem:** A candidate sees many job postings. Reading each JD, judging fit, checking the company, spotting scams, and tailoring an application is slow and inconsistent.
