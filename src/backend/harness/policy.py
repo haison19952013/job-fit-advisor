@@ -16,6 +16,9 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     "analyst": frozenset(
         {"cv:read", "jd:read", "db:read", "fit:write", "report:write", "memory:read"}
     ),
+    # pipeline steps (agents/pipeline.py): one agent per step, so each holds only what it needs
+    "analyst_intake": frozenset({"cv:read", "jd:read"}),
+    "analyst_scoring": frozenset({"cv:read", "jd:read", "fit:write"}),
     "researcher": frozenset({"web:read", "web:search", "db:read", "db:write"}),
     "application": frozenset(
         {"email:draft", "email:send", "calendar:write", "memory:read", "approval:request"}

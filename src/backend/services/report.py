@@ -72,9 +72,13 @@ def render_report(
     out += ["", "## Details"]
     for i, r in enumerate(ranked, 1):
         out += ["", f"### {i}. {_label(r, jobs)} - {BUCKET_LABEL[r.bucket]} ({r.overall}/100)", ""]
-        for flag in r.flags:
+        job = (jobs or {}).get(r.jd_id)
+        flags = list(r.flags)
+        if job and job.suspicious_content and "suspicious_content" not in flags:
+            flags.append("suspicious_content")  # the parse tool's own check, not the model's
+        for flag in flags:
             out.append(f"> Warning: {FLAG_TEXT[flag]}")
-        if r.flags:
+        if flags:
             out.append("")
         out.append("**Evidence** (quotes copied from your CV and the posting)")
         out += [

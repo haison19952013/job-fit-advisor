@@ -15,14 +15,14 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 
 ## Architecture (see plan.md sections 3, 4, 12, 13)
 - 3 LLM agents split at **privilege boundaries**: Analyst (CV + untrusted JDs, no web/email), Research (web, never sees CV), Application (acts, sees only validated structured fields, every side effect needs approval).
-- Deterministic code, not agents: Pipeline (root workflow), Memory service (only writer of memory), Approval service, Tool Harness.
+- Deterministic code, not agents: Pipeline (an ADK `Workflow` graph, `src/backend/agents/pipeline.py`), Memory service (only writer of memory), Approval service, Tool Harness.
 - **Tool Harness** = 6 steps on every tool call (validate schema, auth, scopes, rate limit, audit log, execute), enforced by **one ADK plugin** registered on the `App`. Harness logic lives in plain Python under `backend/harness/` and must be testable without an LLM.
 - Backend and Streamlit frontend are separate processes that meet only over HTTP. The frontend talks to the backend only through `frontend/client.py`; it never imports backend code or reads the DB.
 - Handoffs use structured Pydantic models, not free text.
 - **A call needs its scope on both sides: the agent's and the user's.** Agent scopes are the matrix in `harness/policy.py`; user scopes are in `data/users.json` (`add_user.py` gives the full candidate set, or `--scopes a,b`). Denials say which side lacked it: `missing_scope` (agent) or `user_missing_scope` (user). A user record without `scopes` is invalid (fail closed). `memory:write` is in no default set: only the memory service writes memory.
 - **Step 2 authenticates the user only** (API key bound to one `user_id`, store in `src/backend/harness/users.py`). Agents have no secret: their name comes from ADK, not the model, and the harness runs in the same process, so an agent token would only authenticate the process to itself. Revisit if tools move to separate services.
-- **Agent name = identity for the harness.** `LlmAgent(name="analyst")` selects the scope set in `src/backend/harness/policy.py` (the plan's 4.3 matrix). Rename an agent and its scopes change; unknown names are refused at step 2. The plugin is `src/backend/adk_plugins/harness_plugin.py`, registered on the `App` in `agents/job_fit/agent.py`.
-- ADK's agent loader imports `agents/job_fit` as its own top-level module, so module-level state (registry, harness, audit connection) there is a *separate copy* from `src.backend.agents...` imported elsewhere. Tests share the audit DB through a temp file (`tests/conftest.py`).
+- **Agent name = identity for the harness.** `LlmAgent(name="analyst_scoring")` selects the scope set in `src/backend/harness/policy.py` (the plan's 4.3 matrix). Rename an agent and its scopes change; unknown names are refused at step 2. The plugin is `src/backend/adk_plugins/harness_plugin.py`, registered on the `App` in `agents/job_fit/agent.py`. Pipeline steps have one identity each (`analyst_intake`, `analyst_scoring`); the scripted demo app is `agents/harness_demo` (agent `analyst`).
+- ADK's agent loader imports `agents/job_fit` (and `agents/harness_demo`) as its own top-level module, so module-level state (registry, harness, audit connection) there is a *separate copy* from `src.backend.agents...` imported elsewhere. Tests share the audit DB through a temp file (`tests/conftest.py`).
 
 ## Non-negotiable rules
 - No LLM agent holds `memory:write`; agents never call external systems directly.
