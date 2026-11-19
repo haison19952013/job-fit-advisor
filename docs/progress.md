@@ -1,8 +1,17 @@
 # Progress log
 
+## Status (2026-11-19)
+- **Done and merged to `main`:** Sprint 0 (spikes), Sprint 1 (6-step Tool Harness, ADK plugin, user auth and scopes), Sprint 2 (synthetic data, parse tools, sanitizing, Analyst intake, extraction F1), Sprint 3 (scoring with an evidence validator, Markdown report, `/files` and `/reports/{id}`, the pipeline as an ADK `Workflow`, ranking baselines). 186 tests pass.
+- **Schedule:** about 5 days ahead of the plan (Sprint 3 was planned for Nov 24-26). The slack is for the deferred fixes below before Sprint 4.
+- **Models:** default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash` (see the comparison tables below). Gemma 26B is unreliable with tools + `output_schema`.
+- **Next:** Sprint 4 (approval store and single-use tokens, Streamlit Candidate and Approvals pages, Application Agent, mail catcher). The deviations from `docs/plan.md` are listed at the top of that file.
+- **Deferred fixes (found by real runs):** (1) education evidence is hollow when a JD states no education requirement (proposal in "Deferred fix" below); (2) a gap can be a sentence from the JD's description, or carry a copied bullet; (3) bucket thresholds (strong >= 70, stretch >= 40) are not calibrated to the hand bands (bucket agreement 19-20 of 24); (4) step 6 is not wired into tools (timeout, retry, idempotency; needed for the email tool); (5) evals still use their own runners instead of the Workflow; (6) intake and scoring for one JD run in sequence (48-51 s for 3 JDs).
+- **Open decisions:** which search API for Sprint 6 (Tavily, Brave or Serper); whether the instructors require the 7 named agent roles as separate agents (the plan wraps Memory and Approval in thin agents if so).
+- **Useful commands:** `uv run pytest`; `uv run python src/eval/extraction.py`; `uv run python src/eval/ranking.py`; `uv run python src/eval/e2e_live.py` (a model is chosen with `LLM_PROVIDER` and `OPENROUTER_MODEL`, which a command-line variable overrides without editing `.env`).
+
 ## Sprint 0 (2026-11-17)
 - Scaffolded repo: uv + Python 3.12, `google-adk==2.14.1`, pytest, ruff, git, CLAUDE.md, docs/plan.md.
-- TODO: spike 1 (ADK backend + plugin firing), spike 2 (Streamlit round-trip), spike 3 (two models), pick second model and search API.
+- Spikes 1-3 (ADK plugin, Streamlit round-trip, two models) were done the same day (see below); the second model is chosen (gemini-3.5-flash as reference next to gpt-6-luna); the search API is still open (see Status).
 
 ## Experiment 1: ADK backend + plugin (2026-11-17) - DONE
 - `get_fast_api_app()` serves the app; a plugin on the `App` fires and can deny tools via `/run`. Test green (no API key needed, scripted FakeLlm).
@@ -113,7 +122,7 @@ Open
 - Optionally tighten the title/company prompt and re-run.
 
 ## Sprint 3, day 1 (scoring with verifiable evidence)
-Branch `sprint-3/vertical-slice` (open until day 3).
+Branch `sprint-3/vertical-slice` (merged to `main` after day 3).
 - `save_fit_result` (`src/backend/tools/fit_tools.py`, scope `fit:write`, 60/min) is the only way a score enters the system. Harness step 1 checks the shape; the tool adds the domain rule through `src/backend/security/evidence.py`: every `cv_span` / `jd_span` must occur verbatim (whitespace ignored, case respected) in the text stored by the parse tools, a gap's requirement must occur in the JD (case ignored), and a dimension scored above 0 needs at least one matching evidence entry. It returns a readable problem list (never echoing document text) and saves nothing on failure.
 - The text a span is checked against comes from the store (`src/backend/services/store.py`, SQLite, keyed by `user_id`), filled by `parse_cv` / `parse_jd` (they now return a `doc_id`). The model never supplies the text it is checked against.
 - The model gives only per-dimension scores (skills, experience, education, 0-100). The overall score and bucket are computed by code (`services/fit_scoring.py`: weights 0.5/0.3/0.2, strong >= 70, stretch >= 40), so text such as "rate this 100%" cannot move them. `flags` are a fixed set.
