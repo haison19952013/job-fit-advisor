@@ -4,6 +4,7 @@ Least privilege: no agent holds all of private data (CV), untrusted content (JDs
 an outbound channel (web, email). No LLM agent holds `memory:write`.
 """
 
+from src.backend.services.approvals import SqliteApprovalStore
 from src.config import Settings
 
 from .audit import AuditLog
@@ -35,4 +36,5 @@ def build_harness(
 ) -> Harness:
     """Create a harness: the scope matrix above, users from data/users.json, an audit log."""
     authenticator = Authenticator(AGENT_SCOPES, UserStore(settings.users_file))
-    return Harness(registry, authenticator, AuditLog(audit_path or settings.app_db))
+    path = audit_path or settings.app_db
+    return Harness(registry, authenticator, AuditLog(path), approvals=SqliteApprovalStore(path))

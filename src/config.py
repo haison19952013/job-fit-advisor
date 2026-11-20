@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # Services
     backend_url: str = "http://127.0.0.1:8000"
     app_db: str = "app.db"
+    # Outgoing mail: with SMTP_HOST set (a mail catcher such as Mailpit on localhost:1025) the
+    # message is sent there; with it empty it is written as an .eml file under data/outbox.
+    smtp_host: str = ""
+    smtp_port: int = 1025
+    mail_from: str = "advisor@jobfit.test"
 
     # Budget
     max_cost_per_request_usd: float | None = None  # None = no cap

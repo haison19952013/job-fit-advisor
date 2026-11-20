@@ -2,6 +2,13 @@
 
 Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 
+## Approval with ADK confirmation (verified 2026-11-20, Sprint 4)
+- A plugin's `before_tool_callback` sees `tool_context.tool_confirmation`: `None` on the first call, `.confirmed` True/False on the resume; `function_call_id` and `invocation_id` are the same on both calls. The tool needs no `require_confirmation` flag: the plugin calls `tool_context.request_confirmation(hint=..., payload=...)`, sets `tool_context.actions.skip_summarization = True` and returns a denial; ADK emits an `adk_request_confirmation` function call and the run ends.
+- The user answers with a function response part: `{name: "adk_request_confirmation", id: <that call's id>, response: {confirmed: true}}` sent to `/run` (same session). ADK re-runs the original call, with `tool_confirmation` set. A used confirmation is dropped, so replaying it does nothing (ADK `_confirmation.py`).
+- `after_tool_callback` still runs for a call the plugin denied or paused, so a pending map keyed by call id does not leak.
+- Works inside a Workflow sub-branch and under `/run` (same code path). Not verified: a `parallel_worker` node, restart recovery (sessions are in memory).
+- ADK does not give: expiry, binding to the content, a pending list, an audit row, or one-use across sessions: those are the `tool_approvals` row and harness step 3.
+
 ## Serving
 - `from google.adk.cli.fast_api import get_fast_api_app`; keyword-only args. Minimum: `get_fast_api_app(agents_dir=..., web=False)`. `use_local_storage=False` keeps it from writing `.adk/` state.
 - Agent loader looks in `agents_dir/<name>/` (package `__init__` or `agent.py`) for an `app` (an `App`) first, then `root_agent`. Our app is `backend/agents/job_fit/agent.py:app`.

@@ -1,38 +1,40 @@
+"""GET /approvals is read-only and per user: nobody creates or answers an approval through it."""
+
+import pytest
 from fastapi.testclient import TestClient
 
 from src.backend.app import app
+from src.backend.services.approvals import SqliteApprovalStore
+from src.config import settings
 
 
-def test_approval_round_trip(tmp_path, monkeypatch):
-    monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
-    c = TestClient(app, headers={"X-API-Key": "alice-key"})
-    aid = c.post(
-        "/approvals", json={"action": "send_application_email", "payload": {"a": 1}}
-    ).json()["id"]
-    assert [a["id"] for a in c.get("/approvals").json()] == [aid]
-
-    r = c.post(f"/approvals/{aid}/decision", json={"decision": "approved"})
-    assert r.status_code == 200 and r.json()["status"] == "approved"
-    assert c.get("/approvals").json() == []
-    # a decision is final: deciding twice is refused
-    assert c.post(f"/approvals/{aid}/decision", json={"decision": "rejected"}).status_code == 404
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    path = str(tmp_path / "t.db")
+    monkeypatch.setattr(settings, "app_db", path)
+    store = SqliteApprovalStore(path)
+    store.create("call-a", "alice", "send_application_email", "h1", {"to": "x@y.test"}, 900)
+    store.create("call-b", "bob", "send_application_email", "h2", {"to": "z@y.test"}, 900)
+    yield store
+    store.close()
 
 
-def test_bad_decision_and_extra_fields_rejected(tmp_path, monkeypatch):
-    monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
-    c = TestClient(app, headers={"X-API-Key": "alice-key"})
-    aid = c.post("/approvals", json={"action": "x", "payload": {}}).json()["id"]
-    assert c.post(f"/approvals/{aid}/decision", json={"decision": "maybe"}).status_code == 422
-    assert c.post("/approvals", json={"action": "x", "payload": {}, "extra": 1}).status_code == 422
-
-
-def test_one_user_cannot_see_or_decide_anothers_approval(tmp_path, monkeypatch):
-    monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
+def test_each_user_sees_only_their_own_approvals(db):
     alice = TestClient(app, headers={"X-API-Key": "alice-key"})
     bob = TestClient(app, headers={"X-API-Key": "bob-key"})
-    aid = alice.post("/approvals", json={"action": "send_application_email", "payload": {}}).json()[
-        "id"
-    ]
-    assert bob.get("/approvals").json() == []  # not listed for bob
-    assert bob.post(f"/approvals/{aid}/decision", json={"decision": "approved"}).status_code == 404
-    assert [a["id"] for a in alice.get("/approvals").json()] == [aid]  # still pending for alice
+    assert [a["id"] for a in alice.get("/approvals").json()] == ["call-a"]
+    assert [a["id"] for a in bob.get("/approvals").json()] == ["call-b"]
+    assert alice.get("/approvals").json()[0]["payload"] == {"to": "x@y.test"}
+
+
+def test_there_is_no_route_to_create_or_decide_an_approval(db):
+    alice = TestClient(app, headers={"X-API-Key": "alice-key"})
+    assert alice.post("/approvals", json={"action": "x", "payload": {}}).status_code == 405
+    assert (
+        alice.post("/approvals/call-a/decision", json={"decision": "approved"}).status_code == 404
+    )
+    assert alice.get("/approvals").json()[0]["status"] == "pending"  # nothing changed
+
+
+def test_approvals_need_a_key(db):
+    assert TestClient(app).get("/approvals").status_code == 401

@@ -45,3 +45,4 @@ Thumbs.db
 .claude/settings.local.json
 tool_calls.jsonl
 data/uploads/
+data/outbox/

@@ -1,18 +1,22 @@
-"""Drive the Streamlit Approvals page against the real backend app (in-process, via the client)."""
+"""Streamlit pages against the real backend app (in-process, through the client), plus the client's
+parsing of the events the backend returns."""
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
 import src.frontend.client as fc
 from src.backend.app import app
+from src.backend.services.approvals import SqliteApprovalStore
+from src.config import settings
 from src.paths import FRONTEND_DIR
 
-PAGE = FRONTEND_DIR / "pages" / "2_Approvals.py"
 
-
-def test_approvals_page_round_trip(tmp_path, monkeypatch):
-    monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
+@pytest.fixture
+def backend(tmp_path, monkeypatch):
+    path = str(tmp_path / "t.db")
+    monkeypatch.setattr(settings, "app_db", path)
     api = TestClient(app, headers={"X-API-Key": "alice-key"})
 
     class InProcess(httpx.BaseTransport):
@@ -34,18 +38,45 @@ def test_approvals_page_round_trip(tmp_path, monkeypatch):
         fc.BackendClient,
         "__init__",
         lambda self, base_url=fc.BASE_URL, transport=None: orig(
-            self, "http://test", InProcess(), api_key="alice-key"
+            self, "http://test", InProcess(), api_key="alice-key", user_id="alice"
         ),
     )
+    return SqliteApprovalStore(path)
 
-    at = AppTest.from_file(str(PAGE), default_timeout=30).run()
+
+def test_the_candidate_page_renders_and_cannot_score_without_files(backend):
+    at = AppTest.from_file(str(FRONTEND_DIR / "app.py"), default_timeout=30).run()
     assert not at.exception
-    at.button[0].click().run()  # Create demo approval
-    assert [b.label for b in at.button] == ["Create demo approval", "Approve", "Reject"]
-    at.button[1].click().run()  # Approve
+    assert at.button[0].label == "Score my fit" and at.button[0].disabled
+
+
+def test_the_approvals_page_lists_only_the_users_own_history(backend):
+    payload = {"to": "jobs@acme.test", "subject": "Application"}
+    backend.create("c1", "alice", "send_application_email", "h", payload, 900)
+    backend.create("c2", "bob", "send_application_email", "h", {"to": "bob@x.test"}, 900)
+    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "2_Approvals.py"), default_timeout=30).run()
     assert not at.exception
-    assert (
-        api.get("/approvals", params={"status": "approved"}).json()[0]["action"]
-        == "send_application_email"
-    )
-    assert at.info[0].value == "No pending approvals."
+    text = " ".join(m.value for m in at.markdown)
+    assert "jobs@acme.test" in text and "bob@x.test" not in text and "pending" in text
+
+
+def test_the_client_finds_the_approval_request_in_a_run():
+    events = [
+        {"content": {"parts": [{"text": "drafting"}]}},
+        {
+            "content": {
+                "parts": [
+                    {
+                        "functionCall": {
+                            "name": "adk_request_confirmation",
+                            "id": "adk-1",
+                            "args": {"toolConfirmation": {"payload": {"approval_id": "call-9"}}},
+                        }
+                    }
+                ]
+            }
+        },
+    ]
+    assert fc.find_confirmation(events) == {"call_id": "adk-1", "approval_id": "call-9"}
+    assert fc.find_confirmation([{"content": {"parts": [{"text": "hi"}]}}]) is None
+    assert fc.last_text(events) == "drafting"

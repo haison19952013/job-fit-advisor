@@ -7,10 +7,12 @@ against. Everything is keyed by user_id, so one user cannot read another's docum
 
 import hashlib
 import json
+import logging
 import sqlite3
 import threading
+import uuid
 
-from src.backend.models.contracts import FitResult
+from src.backend.models.contracts import FitResult, JobSpec
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -27,7 +29,25 @@ CREATE TABLE IF NOT EXISTS reports (
     markdown TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, report_id)
 );
+CREATE TABLE IF NOT EXISTS jobs (
+    user_id TEXT NOT NULL, jd_id TEXT NOT NULL, spec TEXT NOT NULL,
+    PRIMARY KEY (user_id, jd_id)
+);
+CREATE TABLE IF NOT EXISTS drafts (
+    user_id TEXT NOT NULL, draft_id TEXT NOT NULL, jd_id TEXT NOT NULL,
+    to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, draft_id)
+);
+CREATE TABLE IF NOT EXISTS sent_emails (
+    user_id TEXT NOT NULL, jd_id TEXT NOT NULL, draft_id TEXT NOT NULL, via TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, jd_id)
+);
 """
+
+
+log = logging.getLogger(__name__)
 
 
 def pasted_doc_id(kind: str, text: str) -> str:
@@ -94,13 +114,24 @@ class WorkStore:
                 (user_id, cv_id, jd_id),
             )
 
-    def fit_results(self, user_id: str, cv_id: str | None = None) -> list[FitResult]:
+    def fit_results(
+        self, user_id: str, cv_id: str | None = None, jd_id: str | None = None
+    ) -> list[FitResult]:
         sql, params = "SELECT result FROM fit_results WHERE user_id = ?", [user_id]
-        if cv_id:
-            sql, params = sql + " AND cv_id = ?", [*params, cv_id]
+        for column, value in (("cv_id", cv_id), ("jd_id", jd_id)):
+            if value:
+                sql, params = f"{sql} AND {column} = ?", [*params, value]
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
-        return [FitResult.model_validate_json(r[0]) for r in rows]
+        results = []
+        for (raw,) in rows:
+            try:
+                results.append(FitResult.model_validate_json(raw))
+            except (
+                ValueError
+            ):  # a row saved under an older contract: skip it, do not break the rest
+                log.warning("skipping a stored fit result that no longer validates")
+        return results
 
     def put_report(self, user_id: str, report_id: str, cv_id: str, markdown: str) -> None:
         with self._lock, self._conn:
@@ -117,6 +148,77 @@ class WorkStore:
                 (user_id, report_id),
             ).fetchone()
         return row[0] if row else None
+
+    # ---- the validated job (what the Application agent may see) --------------------------------
+
+    def put_job(self, user_id: str, jd_id: str, spec: JobSpec) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO jobs VALUES (?, ?, ?)",
+                (user_id, jd_id, spec.model_dump_json()),
+            )
+
+    def delete_job(self, user_id: str, jd_id: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM jobs WHERE user_id = ? AND jd_id = ?", (user_id, jd_id))
+
+    def get_job(self, user_id: str, jd_id: str) -> JobSpec | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT spec FROM jobs WHERE user_id = ? AND jd_id = ?", (user_id, jd_id)
+            ).fetchone()
+        return JobSpec.model_validate_json(row[0]) if row else None
+
+    # ---- email drafts (immutable: an edit is a new draft) and the one-send-per-job rule ---------
+
+    def put_draft(self, user_id: str, jd_id: str, to_addr: str, subject: str, body: str) -> str:
+        draft_id = uuid.uuid4().hex[:12]
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO drafts (user_id, draft_id, jd_id, to_addr, subject, body) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, draft_id, jd_id, to_addr, subject, body),
+            )
+        return draft_id
+
+    def get_draft(self, user_id: str, draft_id: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT jd_id, to_addr, subject, body FROM drafts "
+                "WHERE user_id = ? AND draft_id = ?",
+                (user_id, draft_id),
+            ).fetchone()
+        return (
+            {"draft_id": draft_id, "jd_id": row[0], "to": row[1], "subject": row[2], "body": row[3]}
+            if row
+            else None
+        )
+
+    def claim_send(self, user_id: str, jd_id: str, draft_id: str, via: str = "pending") -> bool:
+        """Reserve the one allowed send for this job. False if it was already sent (or claimed)."""
+        try:
+            with self._lock, self._conn:
+                self._conn.execute(
+                    "INSERT INTO sent_emails (user_id, jd_id, draft_id, via) VALUES (?, ?, ?, ?)",
+                    (user_id, jd_id, draft_id, via),
+                )
+        except sqlite3.IntegrityError:
+            return False
+        return True
+
+    def finish_send(self, user_id: str, jd_id: str, via: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE sent_emails SET via = ? WHERE user_id = ? AND jd_id = ?",
+                (via, user_id, jd_id),
+            )
+
+    def release_send(self, user_id: str, jd_id: str) -> None:
+        """Give the claim back after a failed send, so the user can try again."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "DELETE FROM sent_emails WHERE user_id = ? AND jd_id = ?", (user_id, jd_id)
+            )
 
     def close(self) -> None:
         self._conn.close()

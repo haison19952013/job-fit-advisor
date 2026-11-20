@@ -215,7 +215,9 @@ def test_the_tool_runs_on_the_arguments_the_harness_validated():
     h, _ = make()
     h.registry.register(ToolSpec("num", Num, frozenset({"cv:read"})))
     plugin = HarnessPlugin(h)
-    ctx = SimpleNamespace(agent_name="analyst", user_id="alice", function_call_id="f1")
+    ctx = SimpleNamespace(
+        agent_name="analyst", user_id="alice", function_call_id="f1", tool_confirmation=None
+    )
     tool_args = {"n": "5"}  # a string the schema coerces; ADK would re-validate it differently
     with user_context("alice-key"):
         denied = asyncio.run(

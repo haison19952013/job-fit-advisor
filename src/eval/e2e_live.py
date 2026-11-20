@@ -1,6 +1,9 @@
 """Live end-to-end run through the real backend: upload, session, /run, fetch the report.
 
-Run: uv run python src/eval/e2e_live.py [--cv FILE] [--jd FILE ...]
+Run: uv run python src/eval/e2e_live.py [--cv FILE] [--jd FILE ...] [--apply [--reject]]
+
+With --apply the Application agent then drafts an email for the first JD, the run pauses for
+approval, and the script answers it (yes, or no with --reject) the way the frontend does.
 
 Uses the backend app in-process (no server needed), your USER_ID and API_KEY from .env, the model
 from LLM_PROVIDER, and the real database (APP_DB), so the report is stored and every tool call is
@@ -28,10 +31,75 @@ DEFAULT_JDS = [
 ]
 
 
+def _run(client, headers, user, session, message):
+    r = client.post(
+        "/run",
+        headers=headers,
+        json={
+            "app_name": "job_apply",
+            "user_id": user,
+            "session_id": session,
+            "new_message": message,
+        },
+    )
+    r.raise_for_status()
+    return r.json()
+
+
+def apply_for(client, headers, user, jd_file, approve):
+    session = uuid.uuid4().hex
+    client.post(
+        f"/apps/job_apply/users/{user}/sessions",
+        json={"session_id": session, "state": {"jd_file": jd_file}},
+        headers=headers,
+    ).raise_for_status()
+    events = _run(client, headers, user, session, {"role": "user", "parts": [{"text": "apply"}]})
+    parts = [p for ev in events for p in (ev.get("content") or {}).get("parts", [])]
+    request = next(
+        (
+            p["functionCall"]
+            for p in parts
+            if p.get("functionCall", {}).get("name") == "adk_request_confirmation"
+        ),
+        None,
+    )
+    if request is None:
+        print(
+            "The agent did not reach an approval request:",
+            [p.get("text") for p in parts if p.get("text")],
+        )
+        return
+    approvals = client.get("/approvals", headers=headers).json()
+    mine = next(
+        a
+        for a in approvals
+        if a["id"] == request["args"]["toolConfirmation"]["payload"]["approval_id"]
+    )
+    print(f"\nWAITING FOR APPROVAL ({mine['status']}): to {mine['payload']['to']}")
+    print(f"Subject: {mine['payload']['subject']}\n{mine['payload']['body']}\n")
+    answer = {
+        "functionResponse": {
+            "name": "adk_request_confirmation",
+            "id": request["id"],
+            "response": {"confirmed": approve},
+        }
+    }
+    events = _run(client, headers, user, session, {"role": "user", "parts": [answer]})
+    texts = [
+        p["text"]
+        for ev in events
+        for p in (ev.get("content") or {}).get("parts", [])
+        if "text" in p
+    ]
+    print(f"You answered {'yes' if approve else 'no'}. Agent: {texts[-1] if texts else ''}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cv", default=DEFAULT_CV)
     ap.add_argument("--jd", action="append", help="repeat for each JD (default: 3 sample JDs)")
+    ap.add_argument("--apply", action="store_true", help="also draft and send an application")
+    ap.add_argument("--reject", action="store_true", help="with --apply: answer no to the approval")
     args = ap.parse_args()
     if settings.api_key is None:
         print("API_KEY is not set in .env (see sample.env and scripts/add_user.py)")
@@ -87,6 +155,8 @@ def main() -> int:
             return 1
         report = client.get(f"/reports/{match.group(1)}", headers=headers)
         report.raise_for_status()
+        if args.apply:
+            apply_for(client, headers, user, jds[0], approve=not args.reject)
 
     out_dir = DATA_DIR / "eval_runs"
     out_dir.mkdir(exist_ok=True)

@@ -17,7 +17,7 @@ from .auth import Authenticator, Principal
 from .errors import Denial, Step
 from .ratelimit import RateLimiter
 from .registry import ToolRegistry
-from .scopes import ApprovalVerifier, DenyAllVerifier, check_scopes
+from .scopes import ApprovalStore, check_approval, check_scopes
 from .validate import validate
 
 log = logging.getLogger("harness")
@@ -30,7 +30,8 @@ class ToolCall:
     agent_id: str
     user_id: str
     user_key: str | None
-    approval_token: str | None = None
+    call_id: str | None = None  # ADK's function_call_id: the same on the call and its resume
+    confirmed: bool | None = None  # the user's answer to an approval request; None = not asked
     trace_id: str | None = None  # ties the audit row to the OpenTelemetry trace
 
 
@@ -49,13 +50,13 @@ class Harness:
         registry: ToolRegistry,
         authenticator: Authenticator,
         audit: AuditLog,
-        verifier: ApprovalVerifier | None = None,
+        approvals: ApprovalStore | None = None,
         limiter: RateLimiter | None = None,
     ):
         self.registry = registry
         self.authenticator = authenticator
         self.audit = audit
-        self.verifier = verifier or DenyAllVerifier()
+        self.approvals = approvals
         self.limiter = limiter or RateLimiter()
 
     def check(self, call: ToolCall) -> Decision:
@@ -85,16 +86,30 @@ class Harness:
         if isinstance(principal, Denial):
             return Decision(False, principal)
 
-        # 3. scopes (+ approval token for high-risk tools)
-        denial = check_scopes(spec, principal, validated, call.approval_token, self.verifier)
+        # 3. scopes, then the user's approval for high-risk tools
+        denial = check_scopes(spec, principal)
         if denial is not None:
             return Decision(False, denial, principal=principal)
+        digest = None
+        if spec.requires_approval:
+            denial, digest = check_approval(
+                spec, principal, validated, call.call_id, call.confirmed, self.approvals
+            )
+            if denial is not None:
+                return Decision(False, denial, principal=principal)
 
         # 4. rate limit (runs after the cheap checks, so rejected calls never use up the budget)
         denial = self.limiter.check(
             principal.user_id, principal.agent_id, call.tool, spec.rate_limit
         )
         if denial is not None:
+            return Decision(False, denial, principal=principal)
+
+        # An approval is used up here, after every other check passed, in one atomic step: a
+        # replay or a second parallel call finds it already used. (If the audit write then fails
+        # the call is refused and the user has to approve again: fail closed.)
+        if digest is not None and not self.approvals.consume(call.call_id, call.user_id, digest):
+            denial = Denial(Step.SCOPES, "approval_consumed", f"{call.tool}: approval already used")
             return Decision(False, denial, principal=principal)
 
         return Decision(True, args=validated, principal=principal)
