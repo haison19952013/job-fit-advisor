@@ -13,7 +13,6 @@ from src.backend.harness.registry import ToolRegistry
 from src.backend.services.store import WorkStore, set_store
 from src.backend.tools.fit_tools import register_fit_tools
 from src.backend.tools.parse_tools import register_parse_tools
-from src.backend.tools.report_tools import register_report_tools
 
 EVAL_USER, EVAL_KEY = "eval-user", "eval-key"
 
@@ -30,7 +29,6 @@ def build_eval_harness() -> Harness:
     registry = ToolRegistry()
     register_parse_tools(registry)
     register_fit_tools(registry)
-    register_report_tools(registry)
     return Harness(
         registry,
         Authenticator(AGENT_SCOPES, _EvalUsers()),

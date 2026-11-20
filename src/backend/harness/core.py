@@ -1,4 +1,5 @@
-"""The harness: run a tool call through steps 1-5; step 6 helpers live in execute.py.
+"""The harness: run a tool call through steps 1-5; step 6 (execute) is ADK running the tool, with
+a node timeout and retry in the pipeline and ReflectAndRetryToolPlugin for tool errors.
 
     1 validate schema -> 2 authenticate -> 3 scopes/approval -> 4 rate limit -> 5 audit log
 
@@ -30,7 +31,6 @@ class ToolCall:
     user_id: str
     user_key: str | None
     approval_token: str | None = None
-    request_id: str | None = None  # groups the calls of one candidate request (per-request cap)
     trace_id: str | None = None  # ties the audit row to the OpenTelemetry trace
 
 
@@ -91,7 +91,9 @@ class Harness:
             return Decision(False, denial, principal=principal)
 
         # 4. rate limit (runs after the cheap checks, so rejected calls never use up the budget)
-        denial = self.limiter.check(principal.agent_id, call.tool, spec.rate_limit, call.request_id)
+        denial = self.limiter.check(
+            principal.user_id, principal.agent_id, call.tool, spec.rate_limit
+        )
         if denial is not None:
             return Decision(False, denial, principal=principal)
 

@@ -26,9 +26,11 @@ class ScoringError(Exception):
 async def run_scoring(
     *, harness: Harness, model, user_id: str, api_key: str, cv_file: str, jd_file: str
 ) -> FitResult:
+    cv_id, jd_id = f"cv:{cv_file}", f"jd:{jd_file}"
+    get_store().delete_fit_result(user_id, cv_id, jd_id)  # an old score must not pass as this run's
     app = App(
         name="scoring",
-        root_agent=build_scorer(model),
+        root_agent=build_scorer(model, "analyst_scoring", cv_id, jd_id),
         plugins=[HarnessPlugin(harness), ReflectAndRetryToolPlugin(max_retries=1)],
     )
     runner = InMemoryRunner(app=app)
@@ -53,7 +55,6 @@ async def run_scoring(
                 if isinstance(resp, dict) and resp.get("error"):
                     saved_error = resp.get("error")
 
-    cv_id, jd_id = f"cv:{cv_file}", f"jd:{jd_file}"
     for result in get_store().fit_results(user_id, cv_id):
         if result.jd_id == jd_id:
             return result

@@ -1,7 +1,7 @@
 """The Analyst agent, intake step only (Sprint 2): read one document, return a structured profile.
 
 One agent per document kind because `output_schema` is fixed per agent. The agent's name is its
-identity for the harness (`analyst` selects its scopes), so both kinds use the same name. It holds
+identity for the harness (`analyst_intake` selects its scopes), so it must be given explicitly. It holds
 only the parse tool for its kind; it has no web, email or memory tools.
 """
 
@@ -56,7 +56,7 @@ Document kind: a job description. Fill JobSpec.
 )
 
 
-def build_analyst(kind: Kind, model, name: str = "analyst") -> LlmAgent:
+def build_analyst(kind: Kind, model, name: str) -> LlmAgent:
     cv = kind == "cv"
     return LlmAgent(
         name=name,

@@ -81,11 +81,7 @@ class RoleModel(BaseLlm):
                         for d in ("skills", "experience", "education")
                     ],
                 }
-                call = (
-                    "save_fit_result",
-                    {"cv_id": seen["parse_cv"]["doc_id"], "jd_id": seen["parse_jd"]["doc_id"],
-                     "assessment": a},
-                )  # fmt: skip
+                call = ("save_fit_result", {"assessment": a})
             else:
                 answer = "saved"
         if call:
@@ -245,8 +241,6 @@ def test_each_step_holds_only_the_scopes_it_needs():
 
     harness = build_eval_harness()
     save = {
-        "cv_id": "cv:a.txt",
-        "jd_id": "jd:b.txt",
         "assessment": {
             "scores": {"skills": 0, "experience": 0, "education": 0},
             "matched": [],

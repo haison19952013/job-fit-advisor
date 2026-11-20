@@ -55,7 +55,7 @@ async def run_intake(
     schema = CandidateProfile if kind == "cv" else JobSpec
     app = App(
         name="intake",
-        root_agent=build_analyst(kind, model),
+        root_agent=build_analyst(kind, model, name="analyst_intake"),
         plugins=[HarnessPlugin(harness), ReflectAndRetryToolPlugin(max_retries=1)],
     )
     runner = InMemoryRunner(app=app)

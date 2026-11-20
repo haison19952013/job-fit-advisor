@@ -38,12 +38,12 @@ class Clock:
         return self.t
 
 
-def make(limit=None, max_per_request=None, clock=None, audit=None):
+def make(limit=None, clock=None, audit=None):
     reg = ToolRegistry()
     reg.register(ToolSpec("echo", Echo, frozenset({"cv:read"}), rate_limit=limit))
     scopes = {"analyst": frozenset({"cv:read"}), "other": frozenset({"cv:read"})}
-    users = FakeUsers({"alice-key": "alice"})
-    limiter = RateLimiter(clock or Clock(), max_per_request)
+    users = FakeUsers({"alice-key": "alice", "bob-key": "bob"})
+    limiter = RateLimiter(clock or Clock())
     audit = audit or AuditLog(":memory:")
     return Harness(reg, Authenticator(scopes, users), audit, limiter=limiter), audit
 
@@ -84,13 +84,11 @@ def test_buckets_are_separate_per_agent_and_tool():
     assert h.check(call(agent_id="other")).allowed  # different agent, own bucket
 
 
-def test_per_request_cap():
-    h, _ = make(max_per_request=2)
-    assert h.check(call(request_id="r1")).allowed
-    assert h.check(call(request_id="r1")).allowed
-    d = h.check(call(request_id="r1"))
-    assert (d.denial.step, d.denial.code) == (Step.RATE_LIMIT, "request_budget_exceeded")
-    assert h.check(call(request_id="r2")).allowed  # another request has its own budget
+def test_one_users_burst_does_not_use_up_another_users_budget():
+    h, _ = make(RateLimit(calls=2, per_seconds=60))
+    assert [h.check(call()).allowed for _ in range(5)] == [True, True, False, False, False]
+    bob = {"user_id": "bob", "user_key": "bob-key"}
+    assert h.check(call(**bob)).allowed and h.check(call(**bob)).allowed  # bob's own bucket
 
 
 def test_denied_calls_do_not_use_up_the_budget():
@@ -143,11 +141,12 @@ def test_row_carries_identity_trace_and_redacted_args():
     assert "912 345 678" not in row["args"] and "[PHONE]" in row["args"]
 
 
-def test_redact_masks_secrets_by_key_and_truncates_long_text():
-    out = redact({"api_key": "sk-123", "nested": {"password": "pw", "ok": 1}, "cv": "x" * 500})
+def test_redact_masks_secrets_by_key_and_keeps_only_length_and_hash_of_long_text():
+    secret_cv = "Jane Doe, 12 Example Street. " + "x" * 500
+    out = redact({"api_key": "sk-123", "nested": {"password": "pw", "ok": 1}, "cv": secret_cv})
     assert out["api_key"] == "[REDACTED]" and out["nested"]["password"] == "[REDACTED]"
     assert out["nested"]["ok"] == 1
-    assert out["cv"].endswith("(+300 chars)") and len(out["cv"]) < 250
+    assert out["cv"].startswith("[529 chars, sha256:") and "Jane" not in out["cv"]
 
 
 def test_denial_of_unauthenticated_call_is_logged_too():
@@ -197,3 +196,31 @@ def test_rows_rejects_unknown_filter_columns():
     _, audit = make()
     with pytest.raises(ValueError):
         audit.rows(**{"1=1; DROP TABLE audit; --": "x"})
+
+
+# ---- the plugin ------------------------------------------------------------------------------
+
+
+def test_the_tool_runs_on_the_arguments_the_harness_validated():
+    import asyncio
+    from types import SimpleNamespace
+
+    from src.backend.adk_plugins.harness_plugin import HarnessPlugin
+    from src.backend.harness.context import user_context
+
+    class Num(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        n: int
+
+    h, _ = make()
+    h.registry.register(ToolSpec("num", Num, frozenset({"cv:read"})))
+    plugin = HarnessPlugin(h)
+    ctx = SimpleNamespace(agent_name="analyst", user_id="alice", function_call_id="f1")
+    tool_args = {"n": "5"}  # a string the schema coerces; ADK would re-validate it differently
+    with user_context("alice-key"):
+        denied = asyncio.run(
+            plugin.before_tool_callback(
+                tool=SimpleNamespace(name="num"), tool_args=tool_args, tool_context=ctx
+            )
+        )
+    assert denied is None and tool_args == {"n": 5}  # replaced in place with the validated value

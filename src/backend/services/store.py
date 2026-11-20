@@ -80,6 +80,20 @@ class WorkStore:
                 (user_id, result.cv_id, result.jd_id, result.model_dump_json()),
             )
 
+    def delete_document(self, user_id: str, doc_id: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "DELETE FROM documents WHERE user_id = ? AND doc_id = ?", (user_id, doc_id)
+            )
+
+    def delete_fit_result(self, user_id: str, cv_id: str, jd_id: str) -> None:
+        """Clear an old result before a new run, so a failed run cannot pass off the old score."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "DELETE FROM fit_results WHERE user_id = ? AND cv_id = ? AND jd_id = ?",
+                (user_id, cv_id, jd_id),
+            )
+
     def fit_results(self, user_id: str, cv_id: str | None = None) -> list[FitResult]:
         sql, params = "SELECT result FROM fit_results WHERE user_id = ?", [user_id]
         if cv_id:

@@ -8,6 +8,7 @@ Note: ADK also calls `after_tool_callback` for a call that `before_tool_callback
 the denial as the result), so denied calls are recognized by having no pending decision.
 """
 
+import logging
 import time
 
 from google.adk.plugins.base_plugin import BasePlugin
@@ -15,6 +16,8 @@ from google.adk.tools.set_model_response_tool import SetModelResponseTool
 
 from src.backend.harness.context import current_user_key
 from src.backend.harness.core import Decision, Harness, ToolCall
+
+log = logging.getLogger("harness")
 
 
 class HarnessPlugin(BasePlugin):
@@ -38,11 +41,14 @@ class HarnessPlugin(BasePlugin):
             user_key=current_user_key.get(),
             approval_token=None,  # approval tokens arrive via the approval service (Sprint 4),
             # never from the model: the schemas forbid extra arguments
-            request_id=tool_context.invocation_id,
         )
         decision = self.harness.check(call)
         if not decision.allowed:
             return decision.denial.to_dict()  # the tool never runs
+        # What was validated, scope-checked and audited must be what runs: ADK hands this same dict
+        # to the tool, so replace its content with the validated arguments (defaults not added).
+        tool_args.clear()
+        tool_args.update(decision.args.model_dump(exclude_unset=True))
         self._pending[tool_context.function_call_id] = (decision, time.perf_counter())
         return None
 
@@ -52,16 +58,20 @@ class HarnessPlugin(BasePlugin):
             return  # a denied call: its audit row was written at decision time
         decision, started = pending
         failed = isinstance(result, dict) and "error" in result
-        self.harness.finish(decision, "error" if failed else "ok", _ms(started))
+        self._finish(decision, "error" if failed else "ok", started)
         return
 
     async def on_tool_error_callback(self, *, tool, tool_args, tool_context, error) -> dict | None:
         pending = self._pending.pop(tool_context.function_call_id, None)
         if pending is not None:
             decision, started = pending
-            self.harness.finish(decision, f"exception:{type(error).__name__}", _ms(started))
+            self._finish(decision, f"exception:{type(error).__name__}", started)
         return None  # let ADK (or ReflectAndRetryToolPlugin) handle the error
 
-
-def _ms(started: float) -> float:
-    return (time.perf_counter() - started) * 1000
+    def _finish(self, decision: Decision, status: str, started: float) -> None:
+        """Record the outcome. The tool has already run, so a logging failure must not turn its
+        result into an exception; it is logged instead (the decision row already exists)."""
+        try:
+            self.harness.finish(decision, status, (time.perf_counter() - started) * 1000)
+        except Exception:
+            log.exception("could not record the result of an audited call")

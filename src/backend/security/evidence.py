@@ -19,16 +19,32 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip()
 
 
+MIN_SPAN_WORDS, MIN_SPAN_CHARS = 2, 8
+
+
+def _is_meaningful(span: str) -> bool:
+    return len(span.split()) >= MIN_SPAN_WORDS and len(span) >= MIN_SPAN_CHARS
+
+
 def validate_evidence(assessment: FitAssessment, cv_text: str, jd_text: str) -> list[dict]:
     """Return a list of problems (empty means the evidence is valid). Never echoes document text."""
     cv, jd = _norm(cv_text), _norm(jd_text)
     jd_lower = jd.lower()
     problems: list[dict] = []
     for i, m in enumerate(assessment.matched):
-        if _norm(m.cv_span) not in cv:
-            problems.append({"match": i, "field": "cv_span", "why": "not found verbatim in the CV"})
-        if _norm(m.jd_span) not in jd:
-            problems.append({"match": i, "field": "jd_span", "why": "not found verbatim in the JD"})
+        for field, text in (("cv_span", cv), ("jd_span", jd)):
+            span = _norm(getattr(m, field))
+            if not _is_meaningful(span):
+                # "and" or "the" occurs in every document: it proves nothing
+                problems.append({"match": i, "field": field, "why": "too short to be evidence"})
+            elif span not in text:
+                problems.append(
+                    {
+                        "match": i,
+                        "field": field,
+                        "why": f"not found verbatim in the {field[:2].upper()}",
+                    }
+                )
     for i, g in enumerate(assessment.gaps):
         if _norm(g.requirement).lower() not in jd_lower:
             problems.append({"gap": i, "field": "requirement", "why": "not found in the JD"})
