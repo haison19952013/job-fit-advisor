@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS reports (
     markdown TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, report_id)
 );
+CREATE TABLE IF NOT EXISTS uploads (
+    user_id TEXT NOT NULL, file_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, file_id)
+);
 CREATE TABLE IF NOT EXISTS jobs (
     user_id TEXT NOT NULL, jd_id TEXT NOT NULL, spec TEXT NOT NULL,
     PRIMARY KEY (user_id, jd_id)
@@ -148,6 +153,32 @@ class WorkStore:
                 (user_id, report_id),
             ).fetchone()
         return row[0] if row else None
+
+    # ---- the files a user uploaded (so an agent can only name files that really are theirs) -----
+
+    def put_upload(self, user_id: str, file_id: str, kind: str, name: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO uploads (user_id, file_id, kind, name) VALUES (?, ?, ?, ?)",
+                (user_id, file_id, kind, name),
+            )
+
+    def get_upload(self, user_id: str, file_id: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT kind, name FROM uploads WHERE user_id = ? AND file_id = ?",
+                (user_id, file_id),
+            ).fetchone()
+        return {"file_id": file_id, "kind": row[0], "name": row[1]} if row else None
+
+    def list_uploads(self, user_id: str, limit: int = 30) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT file_id, kind, name FROM uploads WHERE user_id = ? "
+                "ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (user_id, limit),
+            ).fetchall()
+        return [{"file_id": r[0], "kind": r[1], "name": r[2]} for r in rows]
 
     # ---- the validated job (what the Application agent may see) --------------------------------
 

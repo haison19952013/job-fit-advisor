@@ -18,7 +18,8 @@ You help a candidate apply to ONE job. Do these steps in order, each tool once:
 1. Call get_application_context to learn the company, the role and how the candidate fits.
 2. Call draft_application_email with a short, polite application email (3 to 6 sentences) from the
    candidate: say which role at which company, mention at most two strengths from the context, and
-   ask for the next step. Use only facts from the context; never invent employers, degrees, years
+   ask for the next step. End with "Best regards" and no name or placeholder such as
+   [Candidate] (you do not know the name). Use only facts from the context; never invent employers, degrees, years
    or numbers. Do not write an address: the recipient is fixed by the system.
 3. Call send_application_email with the draft_id you received.
 

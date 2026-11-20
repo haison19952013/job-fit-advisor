@@ -23,7 +23,8 @@ The plan below is kept as written. Where the build differs, this list wins; deta
 9. **Schedule.** Sprints 0-3 are done; about 5 days ahead of section 14.
 10. **Superseded sections.** 4.1 step 2, the 4.4 auth tests that use tokens and 12.1 "agent identity -> service token" are replaced by item 1. In the 7-role table, report generation is the `write_report` node (code), not an Analyst tool. Per-request call caps were dropped (use `max_llm_calls`). The Sprint 4-8 scope is cut down in progress.md ("Harness review"): no live search, preferences page, tailoring, reminders, PDF export or LLM judge.
 11. **Approval (Sprint 4, built).** Not a token the model or client carries: the harness pauses the tool with ADK's confirmation, and an `approvals` row (user, tool, hash of the exact content, expiry, status) is checked and consumed once. See progress.md "Sprint 4". A7/A14 are denied because only a user-sent response can confirm; A8 because the hash covers the draft; A5 because the recipient is not an argument and must occur in the posting.
-12. **Still open.** The search API (Tavily, Brave or Serper) and whether the 7 named agent roles must be separate agents.
+12. **Chat (built).** The user talks to an Advisor agent (`job_chat`) in a Streamlit chat box: it runs scoring through the Workflow and prepares applications, but holds no email scope; the approval card appears in the chat. See progress.md "Chat interface".
+13. **Still open.** The search API (Tavily, Brave or Serper) and whether the 7 named agent roles must be separate agents.
 
 ---
 
