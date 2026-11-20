@@ -44,10 +44,11 @@ def backend(tmp_path, monkeypatch):
     return SqliteApprovalStore(path)
 
 
-def test_the_candidate_page_renders_and_cannot_score_without_files(backend):
+def test_the_chat_page_greets_and_waits_for_a_message(backend):
     at = AppTest.from_file(str(FRONTEND_DIR / "app.py"), default_timeout=30).run()
     assert not at.exception
-    assert at.button[0].label == "Score my fit" and at.button[0].disabled
+    assert "Attach your CV" in at.chat_message[0].markdown[0].value
+    assert at.session_state.chat_session is None  # no backend session until the first message
 
 
 def test_the_approvals_page_lists_only_the_users_own_history(backend):
@@ -80,3 +81,24 @@ def test_the_client_finds_the_approval_request_in_a_run():
     assert fc.find_confirmation(events) == {"call_id": "adk-1", "approval_id": "call-9"}
     assert fc.find_confirmation([{"content": {"parts": [{"text": "hi"}]}}]) is None
     assert fc.last_text(events) == "drafting"
+
+
+def test_the_client_reads_the_chat_turn_tool_results():
+    def tool(name, response):
+        return {"content": {"parts": [{"functionResponse": {"name": name, "response": response}}]}}
+
+    events = [
+        tool("score_jobs", {"report_id": "r" * 32, "ranking": []}),
+        tool("prepare_application", {"ready": True, "jd_file": "j.txt", "job": "Backend"}),
+        {"content": {"parts": [{"text": "Here you go"}]}},
+    ]
+    results = fc.tool_results(events)
+    assert results["score_jobs"]["report_id"] == "r" * 32
+    assert results["prepare_application"]["jd_file"] == "j.txt"
+    # a failed prepare is not an application to start
+    assert (
+        fc.tool_results([tool("prepare_application", {"error": "not_scored"})])[
+            "prepare_application"
+        ].get("ready")
+        is None
+    )

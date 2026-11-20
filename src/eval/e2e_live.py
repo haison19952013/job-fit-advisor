@@ -17,6 +17,7 @@ import time
 import uuid
 from datetime import UTC, datetime
 
+import httpx
 from fastapi.testclient import TestClient
 
 from src.backend.app import app
@@ -94,10 +95,67 @@ def apply_for(client, headers, user, jd_file, approve):
     print(f"You answered {'yes' if approve else 'no'}. Agent: {texts[-1] if texts else ''}")
 
 
+def chat_flow(args, headers, user) -> int:
+    """The chat page's flow, without the browser: attach, ask to score, ask about it, apply."""
+    from src.frontend.client import BackendClient
+
+    class InProcess(httpx.BaseTransport):
+        def __init__(self, client):
+            self.client = client
+
+        def handle_request(self, request):
+            request.read()  # an upload is a streamed multipart body
+            r = self.client.request(
+                request.method,
+                request.url.path,
+                params=dict(request.url.params),
+                content=request.content,
+                headers={k: v for k, v in request.headers.items() if k != "host"},
+            )
+            return httpx.Response(r.status_code, content=r.content, headers=r.headers)
+
+    with TestClient(app) as raw:
+        chat = BackendClient("http://test", InProcess(raw), headers["X-API-Key"], user)
+        chat.upload(args.cv, (CVS_DIR / args.cv).read_bytes(), "cv")
+        names = args.jd or DEFAULT_JDS
+        for name in names:
+            chat.upload(name, (JDS_DIR / name).read_bytes(), "jd")
+        sid = chat.new_chat()
+        notes = f"[attached CV: {args.cv}]" + "".join(
+            f"[attached job description: {n}]" for n in names
+        )
+        steps = [f"Please score these jobs for me. {notes}", "Which job is the best fit and why?"]
+        if args.apply:
+            steps.append("Apply to the best job.")
+        for text in steps:
+            started = time.perf_counter()
+            turn = chat.chat_turn(sid, text)
+            print(f"\nYOU: {text}\nADVISOR ({time.perf_counter() - started:.0f} s): {turn['text']}")
+            if turn["report_id"]:
+                print(f"[report {turn['report_id']} shown under the reply]")
+            if turn["apply_jd"]:
+                started_apply = chat.start_apply(turn["apply_jd"])
+                request = started_apply["confirmation"]
+                if request is None:
+                    print("[no approval request:", started_apply["text"], "]")
+                    continue
+                mine = next(a for a in chat.list_approvals() if a["id"] == request["approval_id"])
+                p = mine["payload"]
+                print(f"[APPROVAL CARD] to {p['to']} | {p['subject']}\n{p['body']}")
+                result = chat.answer_approval(
+                    started_apply["session_id"], request["call_id"], not args.reject
+                )
+                print(f"[you clicked {'Reject' if args.reject else 'Approve'}] {result}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cv", default=DEFAULT_CV)
     ap.add_argument("--jd", action="append", help="repeat for each JD (default: 3 sample JDs)")
+    ap.add_argument(
+        "--chat", action="store_true", help="drive the chat agent instead of the pipeline"
+    )
     ap.add_argument("--apply", action="store_true", help="also draft and send an application")
     ap.add_argument("--reject", action="store_true", help="with --apply: answer no to the approval")
     args = ap.parse_args()
@@ -107,6 +165,9 @@ def main() -> int:
     headers = {"X-API-Key": settings.api_key.get_secret_value()}
     user = settings.user_id
     print(f"Model: {settings.active_model} (provider {settings.llm_provider}); user {user}")
+
+    if args.chat:
+        return chat_flow(args, headers, user)
 
     with TestClient(app) as client:
 

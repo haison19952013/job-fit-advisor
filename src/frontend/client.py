@@ -1,7 +1,6 @@
 """Thin HTTP client: the frontend's only contact with the backend."""
 
 import os
-import re
 import uuid
 
 import httpx
@@ -9,12 +8,22 @@ import httpx
 BASE_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 API_KEY = os.environ.get("API_KEY", "")  # the backend refuses requests without a valid key
 USER_ID = os.environ.get("USER_ID", "demo-user")
-SCORE_APP, APPLY_APP = "job_fit", "job_apply"
+CHAT_APP, APPLY_APP = "job_chat", "job_apply"
 
 
 def _parts(events: list[dict]):
     for ev in events:
         yield from (ev.get("content") or {}).get("parts", []) or []
+
+
+def tool_results(events: list[dict]) -> dict[str, dict]:
+    """The last response of each tool the agent called in this turn, by tool name."""
+    out = {}
+    for part in _parts(events):
+        response = part.get("functionResponse") or part.get("function_response") or {}
+        if response.get("name") and isinstance(response.get("response"), dict):
+            out[response["name"]] = response["response"]
+    return out
 
 
 def last_text(events: list[dict]) -> str:
@@ -79,12 +88,29 @@ class BackendClient:
         r.raise_for_status()
         return r.json()
 
-    def score(self, cv_file: str, jd_files: list[str]) -> str:
-        """Run the pipeline. Returns the answer text, "report_id: <id>" on success."""
-        _, events = self._session_and_run(
-            SCORE_APP, {"cv_file": cv_file, "jd_files": jd_files}, "score these jobs"
-        )
-        return last_text(events)
+    # ---- chat ----------------------------------------------------------------------------------
+
+    def new_chat(self) -> str:
+        """Start a chat session with the advisor. Returns the session id."""
+        sid = uuid.uuid4().hex
+        self._http.post(
+            f"/apps/{CHAT_APP}/users/{self.user_id}/sessions", json={"session_id": sid, "state": {}}
+        ).raise_for_status()
+        return sid
+
+    def chat_turn(self, session_id: str, text: str) -> dict:
+        """Send one chat message. Returns {"text", "report_id", "apply_jd", "apply_name"}: the advisor's reply,
+        the id of a report it just built (to show under the reply), and the job file it prepared an
+        application for (the page then starts the Application agent for it)."""
+        events = self._run(CHAT_APP, session_id, {"role": "user", "parts": [{"text": text}]})
+        results = tool_results(events)
+        prepared = results.get("prepare_application", {})
+        return {
+            "text": last_text(events),
+            "report_id": results.get("score_jobs", {}).get("report_id"),
+            "apply_jd": prepared.get("jd_file") if prepared.get("ready") else None,
+            "apply_name": prepared.get("job"),
+        }
 
     def get_report(self, report_id: str) -> str:
         r = self._http.get(f"/reports/{report_id}")
@@ -118,6 +144,3 @@ class BackendClient:
         r = self._http.get("/approvals")
         r.raise_for_status()
         return r.json()
-
-
-REPORT_ID = re.compile(r"report_id: ([0-9a-f]{32})")

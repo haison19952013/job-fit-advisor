@@ -24,6 +24,13 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 _USER_DIR = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
+def _display_name(filename: str | None) -> str:
+    """The name shown in chat: a plain base name, no control or markup characters."""
+    base = re.split(r"[\\/]", filename or "")[-1]
+    clean = re.sub(r"[^A-Za-z0-9 ._()-]", "_", base).strip()[:60]
+    return clean or "file"
+
+
 def current_user() -> str:
     user_id = UserStore(settings.users_file).lookup(current_user_key.get())
     if user_id is None or not _USER_DIR.fullmatch(user_id):
@@ -54,6 +61,7 @@ async def upload_file(file: UploadFile, kind: Literal["cv", "jd"]) -> dict:
     folder = UPLOADS_DIR / user_id / kind  # a CV upload is not readable by parse_jd, and back
     folder.mkdir(parents=True, exist_ok=True)
     (folder / file_id).write_bytes(data)
+    get_store().put_upload(user_id, file_id, kind, _display_name(file.filename))
     return {"file_id": file_id, "kind": kind, "bytes": len(data)}
 
 
