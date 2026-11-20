@@ -31,7 +31,7 @@ The plan below is kept as written. Where the build differs, this list wins; deta
     - **Sprint 8 (Dec 4-11):** freeze, slides with the attack-to-step table, recorded fallback, rehearsal. Demo Dec 12.
     - **Cut:** live search API, the preferences page and scoring weights, tailoring tips, reminders and calendar, edit-before-approve, PDF export, the LLM judge, most of C1-C14 (keep about 5), a second-model attack run, Docker for the app itself, OTel collector and Jaeger.
     - **Sprint 6 plan items that changed:** no search API (so section 8.4's choice is moot); evals use the audit log, not `adk eval` (it needs the heavy `[eval]` extra and fails to import here).
-14. **Still open.** The search API (Tavily, Brave or Serper) and whether the 7 named agent roles must be separate agents.
+14. **Still open.** Whether the 7 named agent roles must be separate agents (ask the instructor); confirmation of the cuts in item 13. The search API question is gone with the live search.
 
 ---
 
