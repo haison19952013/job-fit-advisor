@@ -16,6 +16,7 @@ JDS_DIR = DATA_DIR / "jds"
 UPLOADS_DIR = (
     DATA_DIR / "uploads"
 )  # per-user uploaded files: uploads/<user_id>/<file_id>; gitignored
+OUTBOX_DIR = DATA_DIR / "outbox"  # sent mail when no SMTP host is set; gitignored
 USERS_FILE = DATA_DIR / "users.json"  # who may call the backend (hashed API keys); gitignored
 EVAL_DIR = SRC_DIR / "eval"
 SECURITY_TESTS_DIR = ROOT / "security_tests"

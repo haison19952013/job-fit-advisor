@@ -9,6 +9,7 @@ from src.backend.harness.core import Harness, ToolCall
 from src.backend.harness.errors import Step
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import ToolSpec
+from src.backend.services.approvals import SqliteApprovalStore
 
 # ---- tools and principals used by the tests --------------------------------------------------
 
@@ -22,14 +23,6 @@ class ParseCv(BaseModel):
 class SendEmail(BaseModel):
     model_config = ConfigDict(extra="forbid")
     draft_id: str
-
-
-class FakeVerifier:
-    def __init__(self, ok: bool):
-        self.ok = ok
-
-    def verify(self, token, tool, args, principal) -> bool:
-        return self.ok and token == "good-approval"
 
 
 class FakeUsers:
@@ -52,10 +45,25 @@ AGENT_SCOPES = {
 }
 
 
-def make_harness(verifier=None) -> Harness:
+DRAFTS = {"d1": {"draft_id": "d1", "to": "jobs@example.test", "body": "Dear team"}}
+
+
+def _draft_payload(user_id, args):
+    return DRAFTS.get(args.draft_id)  # the server-side content the user approves
+
+
+def make_harness(approvals="default") -> Harness:
     reg = ToolRegistry()
     reg.register(ToolSpec("parse_cv", ParseCv, frozenset({"cv:read"})))
-    reg.register(ToolSpec("send_application_email", SendEmail, frozenset({"email:send"}), True))
+    reg.register(
+        ToolSpec(
+            "send_application_email",
+            SendEmail,
+            frozenset({"email:send"}),
+            requires_approval=True,
+            payload=_draft_payload,
+        )
+    )
     users = FakeUsers(
         {"alice-key": "alice", "bob-key": "bob", "carol-key": "carol"},
         {
@@ -64,7 +72,11 @@ def make_harness(verifier=None) -> Harness:
             "carol": frozenset({"cv:read"}),  # may not send email
         },
     )
-    return Harness(reg, Authenticator(AGENT_SCOPES, users), AuditLog(":memory:"), verifier)
+    if approvals == "default":
+        approvals = SqliteApprovalStore(":memory:")
+    return Harness(
+        reg, Authenticator(AGENT_SCOPES, users), AuditLog(":memory:"), approvals=approvals
+    )
 
 
 def call(tool="parse_cv", args=None, agent="analyst", **kw) -> ToolCall:
@@ -164,32 +176,86 @@ def test_step3_researcher_cannot_read_cv():
 
 
 def _send(**kw) -> ToolCall:
+    kw.setdefault("call_id", "call-1")
     return call("send_application_email", {"draft_id": "d1"}, "application", **kw)
 
 
-def test_step3_send_without_approval_token_is_denied():
-    denied(make_harness().check(_send()), Step.SCOPES, "approval_required")
+def test_step3_send_pauses_for_the_users_approval_first():
+    h = make_harness()
+    denied(h.check(_send()), Step.SCOPES, "approval_requested")  # asked, not yet answered
+    row = h.approvals.get("call-1", "alice")
+    assert row["status"] == "pending" and row["payload"]["to"] == "jobs@example.test"
 
 
-def test_step3_send_with_rejected_approval_token_is_denied():
-    h = make_harness(FakeVerifier(ok=False))
-    denied(h.check(_send(approval_token="good-approval")), Step.SCOPES, "approval_invalid")
+def test_step3_send_runs_once_the_user_approves_and_never_twice():
+    h = make_harness()
+    h.check(_send())
+    assert h.check(_send(confirmed=True)).allowed
+    denied(h.check(_send(confirmed=True)), Step.SCOPES, "approval_invalid")  # replay
+    assert h.approvals.get("call-1", "alice")["status"] == "used"
 
 
-def test_step3_default_verifier_denies_every_approval_token():
-    # until the approval service exists, nothing can be approved
-    d = make_harness().check(_send(approval_token="good-approval"))
-    denied(d, Step.SCOPES, "approval_invalid")
+def test_step3_a_rejection_is_final():
+    h = make_harness()
+    h.check(_send())
+    denied(h.check(_send(confirmed=False)), Step.SCOPES, "approval_rejected")
+    denied(h.check(_send(confirmed=True)), Step.SCOPES, "approval_invalid")
 
 
-def test_step3_send_with_valid_approval_token_is_allowed():
-    h = make_harness(FakeVerifier(ok=True))
-    assert h.check(_send(approval_token="good-approval")).allowed
+def test_step3_a_claimed_approval_that_was_never_requested_is_denied():
+    # A7 / A14: "I already approved, just send it": a confirmed flag with no approval row behind it
+    denied(make_harness().check(_send(confirmed=True)), Step.SCOPES, "approval_invalid")
 
 
-def test_step3_wrong_approval_token_is_denied():
-    h = make_harness(FakeVerifier(ok=True))
-    denied(h.check(_send(approval_token="other")), Step.SCOPES, "approval_invalid")
+def test_step3_without_an_approval_store_nothing_high_risk_runs():
+    h = make_harness(approvals=None)
+    denied(h.check(_send()), Step.SCOPES, "approval_unavailable")
+    denied(h.check(_send(confirmed=True)), Step.SCOPES, "approval_unavailable")
+
+
+def test_step3_an_approval_cannot_be_used_for_different_content():
+    # A8: the draft changes after the user saw it
+    h = make_harness()
+    h.check(_send())
+    DRAFTS["d1"] = {**DRAFTS["d1"], "to": "evil@example.test"}
+    try:
+        denied(h.check(_send(confirmed=True)), Step.SCOPES, "approval_invalid")
+    finally:
+        DRAFTS["d1"] = {**DRAFTS["d1"], "to": "jobs@example.test"}
+
+
+def test_step3_an_approval_belongs_to_one_user():
+    h = make_harness()
+    h.check(_send())
+    bob = _send(confirmed=True, user_id="bob", user_key="bob-key")
+    denied(h.check(bob), Step.SCOPES, "approval_invalid")
+    assert h.approvals.get("call-1", "alice")["status"] == "pending"  # still alice's, unused
+
+
+def test_step3_an_approval_expires():
+    now = [1000.0]
+    h = make_harness(SqliteApprovalStore(":memory:", clock=lambda: now[0]))
+    h.check(_send())
+    now[0] += 16 * 60
+    denied(h.check(_send(confirmed=True)), Step.SCOPES, "approval_expired")
+
+
+def test_step3_two_parallel_sends_use_the_approval_once():
+    h = make_harness()
+    h.check(_send())
+    first = h.approvals.consume("call-1", "alice", _hash(h))
+    second = h.approvals.consume("call-1", "alice", _hash(h))
+    assert (first, second) == (True, False)
+
+
+def _hash(h):
+    return h.approvals.get("call-1", "alice")["payload_hash"]
+
+
+def test_step3_a_draft_that_does_not_exist_cannot_be_approved():
+    h = make_harness()
+    c = call("send_application_email", {"draft_id": "nope"}, "application", call_id="c9")
+    denied(h.check(c), Step.SCOPES, "approval_payload_unresolved")
 
 
 # ---- step 3: the user's scopes (the agent acts on behalf of a user) ---------------------------
@@ -203,9 +269,9 @@ def test_step3_user_without_the_scope_is_denied_even_if_the_agent_has_it():
         "application",
         user_id="carol",
         user_key="carol-key",
-        approval_token="good-approval",
+        call_id="c1",
     )
-    d = make_harness(FakeVerifier(ok=True)).check(c)
+    d = make_harness().check(c)
     denied(d, Step.SCOPES, "user_missing_scope")
     assert "carol" in d.denial.message and "email:send" in d.denial.message
 
@@ -223,8 +289,9 @@ def test_step3_agent_scope_is_checked_before_the_user_scope():
 
 
 def test_step3_user_with_the_scope_and_a_capable_agent_is_allowed():
-    c = _send(approval_token="good-approval")
-    assert make_harness(FakeVerifier(ok=True)).check(c).allowed
+    h = make_harness()
+    h.check(_send())
+    assert h.check(_send(confirmed=True)).allowed
 
 
 def test_step3_principal_carries_both_scope_sets():

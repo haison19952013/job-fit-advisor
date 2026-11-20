@@ -32,18 +32,26 @@ class HarnessPlugin(BasePlugin):
         # schema); it has no side effect, so it is not a harness tool.
         if isinstance(tool, SetModelResponseTool):
             return None
-        agent = tool_context.agent_name
+        agent, confirmation = tool_context.agent_name, tool_context.tool_confirmation
         call = ToolCall(
             tool=tool.name,
             args=dict(tool_args),
             agent_id=agent,
             user_id=tool_context.user_id,
             user_key=current_user_key.get(),
-            approval_token=None,  # approval tokens arrive via the approval service (Sprint 4),
-            # never from the model: the schemas forbid extra arguments
+            # The user's answer to an approval request, from ADK's confirmation flow: only a
+            # response event sent by the user carries it, never the model or a tool argument.
+            call_id=tool_context.function_call_id,
+            confirmed=confirmation.confirmed if confirmation else None,
         )
         decision = self.harness.check(call)
         if not decision.allowed:
+            if decision.denial.code == "approval_requested":
+                # Pause here: ADK asks the user, and calls this tool again with their answer.
+                tool_context.request_confirmation(
+                    hint=decision.denial.message, payload={"approval_id": call.call_id}
+                )
+                tool_context.actions.skip_summarization = True
             return decision.denial.to_dict()  # the tool never runs
         # What was validated, scope-checked and audited must be what runs: ADK hands this same dict
         # to the tool, so replace its content with the validated arguments (defaults not added).

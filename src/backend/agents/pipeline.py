@@ -76,6 +76,7 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
     # (a denied or skipped tool call would otherwise leave the old row to be accepted).
     store.delete_document(ctx.user_id, jd_id)
     store.delete_fit_result(ctx.user_id, cv_id, jd_id)
+    store.delete_job(ctx.user_id, jd_id)
     try:
         raw = await ctx.run_node(
             _step(build_analyst("jd", model, name="analyst_intake")),
@@ -95,6 +96,9 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
         )
         if not any(r.jd_id == jd_id for r in store.fit_results(ctx.user_id, cv_id)):
             return {"jd": jd_file, "error": "no valid score was saved"}
+        store.put_job(
+            ctx.user_id, jd_id, spec
+        )  # the validated fields the Application agent may see
     except IntakeError as e:
         return {"jd": jd_file, "error": str(e)[:120]}
     except Exception as e:  # noqa: BLE001  (model/API failure after the step's retries)
