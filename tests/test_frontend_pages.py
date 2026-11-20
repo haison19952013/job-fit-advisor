@@ -102,3 +102,35 @@ def test_the_client_reads_the_chat_turn_tool_results():
         ].get("ready")
         is None
     )
+
+
+def test_streamed_events_show_which_tool_runs_and_when_it_finishes():
+    call = {"content": {"parts": [{"functionCall": {"name": "score_jobs", "id": "1", "args": {}}}]}}
+    result = {"content": {"parts": [{"functionResponse": {"name": "score_jobs", "response": {}}}]}}
+    assert fc.steps_of(call) == [("call", "score_jobs")]
+    assert fc.steps_of(result) == [("result", "score_jobs")]
+    assert fc.steps_of({"content": {"parts": [{"text": "hi"}]}}) == []
+    assert fc.steps_of({}) == []
+
+
+def test_the_client_streams_run_sse_events_to_the_callback_in_order():
+    import json
+
+    events = [
+        {
+            "content": {
+                "parts": [{"functionCall": {"name": "list_my_files", "id": "1", "args": {}}}]
+            }
+        },
+        {"content": {"parts": [{"text": "All set"}]}},
+    ]
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/run_sse" and json.loads(request.content)["streaming"] is False
+        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    client = fc.BackendClient("http://test", httpx.MockTransport(handler), "k", "alice")
+    got = client._run("job_chat", "s1", {"role": "user", "parts": [{"text": "hi"}]}, seen.append)
+    assert got == events and seen == events

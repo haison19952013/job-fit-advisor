@@ -1,10 +1,11 @@
 """Chat page: talk to the advisor, attach a CV and job descriptions, get the report and apply."""
 
 import re
+import time
 
 import streamlit as st
 
-from src.frontend.client import BackendClient
+from src.frontend.client import BackendClient, steps_of
 
 st.set_page_config(page_title="Job-Fit Advisor", page_icon=":material/work:", layout="centered")
 st.title("Job-fit advisor")
@@ -22,6 +23,16 @@ GREETING = (
     "Hi! Attach your CV and one or more job descriptions (PDF or text) and tell me what you "
     "need, for example *score these jobs for me*."
 )
+STEP_LABELS = {  # what the agent is doing, in words (shown while a tool runs)
+    "list_my_files": "Checking your files",
+    "score_jobs": "Scoring your CV against the jobs (about 15 seconds per job)",
+    "get_report": "Reading the report",
+    "prepare_application": "Checking the job can be applied to",
+    "get_application_context": "Reading the job details",
+    "draft_application_email": "Writing the draft email",
+    "send_application_email": "Asking for your approval",
+    "adk_request_confirmation": "Waiting for your approval",
+}
 CV_HINT = re.compile(r"cv|resume|curriculum", re.IGNORECASE)
 
 
@@ -58,6 +69,9 @@ if not state.messages:
 
 for index, message in enumerate(state.messages):
     with st.chat_message(message["role"]):
+        if message.get("steps"):
+            with st.expander(f"Worked for {message['seconds']} s", type="compact"):
+                st.markdown("\n".join(f"- {step}" for step in message["steps"]))
         st.markdown(message["text"])
         if message.get("report"):
             with st.expander("Full report", expanded=True):
@@ -86,30 +100,52 @@ if submission:
             text + ("\n\n" if text and notes else "") + "".join(f"- attached {n}\n" for n in notes)
         )
         state.messages.append({"role": "user", "text": shown or "(empty message)"})
+        with st.chat_message("user"):
+            st.markdown(state.messages[-1]["text"])
         sent = (text or "I attached files.") + "".join(f"\n[attached {n}]" for n in notes)
         if state.chat_session is None:
             state.chat_session = client.new_chat()
-        with st.spinner("Working... scoring takes about 15 seconds per job"):
-            turn = client.chat_turn(state.chat_session, sent)
-            reply = {"role": "assistant", "text": turn["text"] or "(no answer)"}
-            if turn["report_id"]:
-                reply["report"] = client.get_report(turn["report_id"])
-            if turn["apply_jd"]:
-                started = client.start_apply(turn["apply_jd"])
-                request = started["confirmation"]
-                approval = next(
-                    (
-                        a
-                        for a in client.list_approvals()
-                        if request and a["id"] == request["approval_id"]
-                    ),
-                    None,
-                )
-                reply["apply"] = {
-                    **started,
-                    "job": turn["apply_name"] or "this job",
-                    "payload": approval["payload"] if approval else None,
-                }
+
+        steps: list[str] = []  # what the agent did, shown live and kept with the reply
+        running: dict = {}
+        began = time.perf_counter()
+
+        def on_event(event: dict) -> None:
+            for kind, tool in steps_of(event):
+                label = STEP_LABELS.get(tool, tool.replace("_", " "))
+                if kind == "call" and tool not in running:
+                    running[tool] = st.status(label, type="step")
+                    steps.append(label)
+                elif kind == "result" and tool in running:
+                    running[tool].update(state="complete")
+
+        with st.chat_message("assistant"):  # noqa: SIM117
+            with st.status(":shimmer[Thinking]", type="compact") as status:
+                turn = client.chat_turn(state.chat_session, sent, on_event=on_event)
+                reply = {"role": "assistant", "text": turn["text"] or "(no answer)"}
+                if turn["report_id"]:
+                    reply["report"] = client.get_report(turn["report_id"])
+                if turn["apply_jd"]:
+                    started = client.start_apply(turn["apply_jd"], on_event=on_event)
+                    request = started["confirmation"]
+                    approval = next(
+                        (
+                            a
+                            for a in client.list_approvals()
+                            if request and a["id"] == request["approval_id"]
+                        ),
+                        None,
+                    )
+                    reply["apply"] = {
+                        **started,
+                        "job": turn["apply_name"] or "this job",
+                        "payload": approval["payload"] if approval else None,
+                    }
+                for step in running.values():
+                    step.update(state="complete")  # a paused approval has no result to wait for
+                reply["seconds"] = round(time.perf_counter() - began)
+                reply["steps"] = steps
+                status.update(label=f"Worked for {reply['seconds']} s", state="complete")
         state.messages.append(reply)
     except Exception as e:  # noqa: BLE001 - show any backend failure in the chat
         state.messages.append({"role": "assistant", "text": f"Something went wrong: {e}"})
