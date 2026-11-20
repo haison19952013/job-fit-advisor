@@ -24,3 +24,15 @@ def test_bad_decision_and_extra_fields_rejected(tmp_path, monkeypatch):
     aid = c.post("/approvals", json={"action": "x", "payload": {}}).json()["id"]
     assert c.post(f"/approvals/{aid}/decision", json={"decision": "maybe"}).status_code == 422
     assert c.post("/approvals", json={"action": "x", "payload": {}, "extra": 1}).status_code == 422
+
+
+def test_one_user_cannot_see_or_decide_anothers_approval(tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_DB", str(tmp_path / "t.db"))
+    alice = TestClient(app, headers={"X-API-Key": "alice-key"})
+    bob = TestClient(app, headers={"X-API-Key": "bob-key"})
+    aid = alice.post("/approvals", json={"action": "send_application_email", "payload": {}}).json()[
+        "id"
+    ]
+    assert bob.get("/approvals").json() == []  # not listed for bob
+    assert bob.post(f"/approvals/{aid}/decision", json={"decision": "approved"}).status_code == 404
+    assert [a["id"] for a in alice.get("/approvals").json()] == [aid]  # still pending for alice

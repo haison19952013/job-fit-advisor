@@ -71,27 +71,29 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
     """Intake then scoring for one JD. A failure is returned, not raised: raising from a parallel
     worker would cancel the other JDs, and one bad posting must not stop the rest."""
     jd_file, cv_file, model = node_input, ctx.state["cv_file"], get_model()
+    cv_id, jd_id, store = f"cv:{cv_file}", f"jd:{jd_file}", get_store()
+    # Start clean: rows from an earlier run must never stand in for this run's parse or score
+    # (a denied or skipped tool call would otherwise leave the old row to be accepted).
+    store.delete_document(ctx.user_id, jd_id)
+    store.delete_fit_result(ctx.user_id, cv_id, jd_id)
     try:
         raw = await ctx.run_node(
             _step(build_analyst("jd", model, name="analyst_intake")),
             node_input=f"Parse this jd. file_id: {jd_file}",
             use_sub_branch=True,
         )
-        store = get_store()
-        if store.get_document(ctx.user_id, f"jd:{jd_file}") is None:
+        if store.get_document(ctx.user_id, jd_id) is None:
             # a denied or failed parse leaves nothing to extract: any answer would be invented
             return {"jd": jd_file, "error": "the document was not read"}
         spec = parse_model_output(JobSpec, raw)
-        flags = store.get_flags(ctx.user_id, f"jd:{jd_file}")  # the parse tool's own check
+        flags = store.get_flags(ctx.user_id, jd_id)  # the parse tool's own check
         spec = spec.model_copy(update={"suspicious_content": bool(flags)})
         await ctx.run_node(
-            _step(build_scorer(model, name="analyst_scoring")),
+            _step(build_scorer(model, "analyst_scoring", cv_id, jd_id)),
             node_input=f"Score this CV against this JD.\ncv file_id: {cv_file}\njd file_id: {jd_file}",
             use_sub_branch=True,
         )
-        if not any(
-            r.jd_id == f"jd:{jd_file}" for r in store.fit_results(ctx.user_id, f"cv:{cv_file}")
-        ):
+        if not any(r.jd_id == jd_id for r in store.fit_results(ctx.user_id, cv_id)):
             return {"jd": jd_file, "error": "no valid score was saved"}
     except IntakeError as e:
         return {"jd": jd_file, "error": str(e)[:120]}

@@ -61,10 +61,11 @@ def redact(value: Any, key: str = "") -> Any:
     if isinstance(value, list | tuple):
         return [redact(v, key) for v in value]
     if isinstance(value, str):
-        text = PHONE.sub("[PHONE]", EMAIL.sub("[EMAIL]", value))
-        if len(text) > MAX_STR:
-            return f"{text[:MAX_STR]}...(+{len(text) - MAX_STR} chars)"
-        return text
+        if len(value) > MAX_STR:
+            # Long text is a pasted CV or JD: it holds personal data and the log cannot delete rows,
+            # so keep only its length and a short fingerprint, never any of its content.
+            return f"[{len(value)} chars, sha256:{hashlib.sha256(value.encode()).hexdigest()[:12]}]"
+        return PHONE.sub("[PHONE]", EMAIL.sub("[EMAIL]", value))
     return value
 
 

@@ -92,7 +92,7 @@ async def _parse(
     if file_id is not None:
         bases = [base]
         if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user_id):  # the user's own uploads come first
-            bases.insert(0, UPLOADS_DIR / user_id)
+            bases.insert(0, UPLOADS_DIR / user_id / kind)
         raw, error = await asyncio.to_thread(_read_file, bases, file_id)
         if error:
             return {"error": error, "kind": kind}

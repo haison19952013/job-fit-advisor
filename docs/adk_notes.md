@@ -1,6 +1,6 @@
 # ADK notes (pinned: google-adk 2.14.1)
 
-Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
+Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 
 ## Serving
 - `from google.adk.cli.fast_api import get_fast_api_app`; keyword-only args. Minimum: `get_fast_api_app(agents_dir=..., web=False)`. `use_local_storage=False` keeps it from writing `.adk/` state.
@@ -19,7 +19,7 @@ Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
 ## Findings
 - Plugin registered on the `App` fires under `get_fast_api_app()` + `/run`: confirmed (before, deny, after logged; denied tool did not run).
 - `adk web` was **not** tested separately. It uses the same app factory with `web=True`, so it is likely the same, but plan rule 12.1 still says to test through the API server or pytest.
-- Tests run without an API key by using `backend/agents/job_fit/fake_llm.py` (a scripted `BaseLlm` that emits tool calls). Reuse it for harness tests.
+- Tests run without an API key by using `src/backend/agents/harness_demo/fake_llm.py` (a scripted `BaseLlm` that emits tool calls). Reuse it for harness tests.
 - Deprecation warning: the session route uses `create_session` internally; harmless.
 
 ## Models (verified in `experiment/gemini-structured`; script: `scripts/check_models.py`)
@@ -34,7 +34,7 @@ Verified in `experiment/adk-plugin`; test: `backend/tests/test_plugin_fires.py`.
 |---|---|---|
 | Wrap and run a tool, schema from signature, mandatory-arg check | ADK `FunctionTool` | no |
 | LLM sees a tool error and retries with corrected args | ADK `ReflectAndRetryToolPlugin(max_retries=...)` (register on the `App`) | no; add when the agents exist |
-| Retry with backoff for transient infra errors | `tenacity` (`AsyncRetrying`) | thin wrapper only (`harness/execute.py`) |
+| Retry with backoff for transient infra errors | `tenacity` (`AsyncRetrying`) | not used (`harness/execute.py` was deleted; node `RetryConfig` and `ReflectAndRetryToolPlugin` cover it) |
 | Timeouts | stdlib `asyncio.timeout` | no |
 | Debug logs of agent/tool/model events | ADK `LoggingPlugin` / `DebugLoggingPlugin` | no (but it is not an audit store) |
 | OpenTelemetry tracing | ADK built-in export, `AutoTracingPlugin` | only extra span attributes (Sprint 5) |
@@ -53,7 +53,7 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 
 ## PDF parsing: opendataloader-pdf (Sprint 2)
 - `opendataloader-pdf==2.5.23` (needs Java; 17 present). `opendataloader_pdf.convert(input_path=[...], output_dir=..., format="text")` writes `<name>.txt`.
-- Has built-in `sanitize`, `filter_hidden_text`, `content_safety_off`: use these for Day 2 sanitizing instead of writing our own PDF cleaner.
+- Has built-in `sanitize`, `filter_hidden_text`, `content_safety_off`. We keep the hidden-text filters but NOT `sanitize`, which masks emails and URLs that we need (candidate email, apply address).
 - Two-column PDFs read in the right order, but heading boundaries can merge ("AWS Nice to have"): the intake model must tolerate that.
 - `fpdf2` (dev dependency) only generates the synthetic PDFs in `scripts/make_data.py`.
 

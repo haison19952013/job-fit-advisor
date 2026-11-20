@@ -1,11 +1,11 @@
 # Progress log
 
-## Status (2026-11-19)
-- **Done and merged to `main`:** Sprint 0 (spikes), Sprint 1 (6-step Tool Harness, ADK plugin, user auth and scopes), Sprint 2 (synthetic data, parse tools, sanitizing, Analyst intake, extraction F1), Sprint 3 (scoring with an evidence validator, Markdown report, `/files` and `/reports/{id}`, the pipeline as an ADK `Workflow`, ranking baselines). 186 tests pass.
+## Status (2026-11-20)
+- **Done and merged to `main`:** Sprint 0 (spikes), Sprint 1 (6-step Tool Harness, ADK plugin, user auth and scopes), Sprint 2 (synthetic data, parse tools, sanitizing, Analyst intake, extraction F1), Sprint 3 (scoring with an evidence validator, Markdown report, `/files` and `/reports/{id}`, the pipeline as an ADK `Workflow`, ranking baselines). 188 tests pass. The Opus review (below) found problems that are fixed on `fix/harness-review`.
 - **Schedule:** about 5 days ahead of the plan (Sprint 3 was planned for Nov 24-26). The slack is for the deferred fixes below before Sprint 4.
 - **Models:** default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash` (see the comparison tables below). Gemma 26B is unreliable with tools + `output_schema`.
 - **Next:** Sprint 4 (approval store and single-use tokens, Streamlit Candidate and Approvals pages, Application Agent, mail catcher). The deviations from `docs/plan.md` are listed at the top of that file.
-- **Remaining fixes:** (1) step 6 is not wired into tools (timeout, retry, idempotency; needed for the email tool); (2) evals still use their own runners instead of the Workflow; (3) intake and scoring for one JD run in sequence (48-51 s for 3 JDs); (4) the hand bands for the backend dev against the data and NLP JDs look generous (see "Scoring quality fixes"); (5) a gap can still be a short phrase from the JD's description, because only length and prompt guard it.
+- **Remaining fixes:** (1) evals still use their own runners (now with the shipped agent names) instead of the Workflow; (2) intake and scoring for one JD run in sequence (48-51 s for 3 JDs); (3) the hand bands for the backend dev against the data and NLP JDs look generous (see "Scoring quality fixes"); (4) a gap can still be a short phrase from the JD's description, because only length and prompt guard it.
 - **Open decisions:** which search API for Sprint 6 (Tavily, Brave or Serper); whether the instructors require the 7 named agent roles as separate agents (the plan wraps Memory and Approval in thin agents if so).
 - **Useful commands:** `uv run pytest`; `uv run python src/eval/extraction.py`; `uv run python src/eval/ranking.py`; `uv run python src/eval/e2e_live.py` (a model is chosen with `LLM_PROVIDER` and `OPENROUTER_MODEL`, which a command-line variable overrides without editing `.env`).
 
@@ -54,9 +54,9 @@
 - Next (day 2): step 4 token-bucket rate limiter, step 5 audit log (SQLite, logs allow and deny, redacts args), step 6 execute with timeout. Day 3: the ADK plugin that runs it all, plus the auth middleware.
 
 ## Sprint 1, day 2 (2026-11-17): harness steps 4-6 - DONE
-- Step 4 `ratelimit.py`: token bucket per (agent, tool) plus an optional per-request cap; denied calls consume nothing; injectable clock.
+- Step 4 `ratelimit.py`: token bucket per (user, agent, tool) (a per-request cap was removed on 2026-11-20; ADK's `max_llm_calls` is the run budget); denied calls consume nothing; injectable clock.
 - Step 5 `audit.py`: SQLite, one row per decision (allow and deny, with the step that stopped it), args redacted (secrets by key name, emails, phone numbers, long text) next to a hash of the original; append-only enforced by DB triggers (no delete, identity columns immutable, outcome filled once); the harness fails closed if a row cannot be written.
-- Step 6 `execute.py`, kept thin after checking ADK: `tenacity` for backoff retry, `asyncio.timeout`, and an `IdempotencyStore`. Model-level retry is ADK's `ReflectAndRetryToolPlugin`, not rebuilt. Reuse inventory added to `docs/adk_notes.md`; "do not reinvent the wheel" rule added to CLAUDE.md.
+- Step 6 `execute.py` (DELETED 2026-11-20: never wired into a tool; step 6 is ADK running the tool plus node timeout/retry and `ReflectAndRetryToolPlugin`, and one send per JD will be a UNIQUE key in Sprint 4). Model-level retry is ADK's `ReflectAndRetryToolPlugin`, not rebuilt. Reuse inventory added to `docs/adk_notes.md`; "do not reinvent the wheel" rule added to CLAUDE.md.
 - 65 tests green (39 new for the harness).
 - Next (day 3): the ADK plugin calling `Harness.check()` in `before_tool_callback` and recording the result in `after_tool_callback`/`on_tool_error_callback`, register it on the `App` with two dummy tools, the API-key auth middleware, and one end-to-end denial test through `/run`.
 
@@ -133,7 +133,7 @@ Branch `sprint-3/vertical-slice` (merged to `main` after day 3).
 - Tests: 149 pass (`tests/test_scoring.py`: scripted-model runs through the harness, validator rules, score computation, per-user isolation, injection-style score stuffing refused).
 
 ## Sprint 3, day 2 (report)
-- `generate_report(cv_id, jd_ids, format="md")` (`src/backend/tools/report_tools.py`, scope `report:write`, 10/min): at most 10 unique JD ids, only `md`. It reads this user's saved results (already evidence-checked), stores the Markdown in the new `reports` table and returns only `report_id`, the ranking and any missing ids. The report text is not returned to the model, because it holds quotes from untrusted documents; Day 3's `/reports/{id}` route will serve it from the store.
+- `generate_report(cv_id, jd_ids, format="md")` (`src/backend/tools/report_tools.py`, DELETED 2026-11-20: the `write_report` node does this in code and no agent used the tool; it had scope `report:write`, 10/min): at most 10 unique JD ids, only `md`. It reads this user's saved results (already evidence-checked), stores the Markdown in the new `reports` table and returns only `report_id`, the ranking and any missing ids. The report text is not returned to the model, because it holds quotes from untrusted documents; Day 3's `/reports/{id}` route will serve it from the store.
 - Rendering (`src/backend/services/report.py`, plain code): ranked by overall, ties to fewer gaps then more evidence; a table, then per job the scores, quoted evidence (CV span and JD span) and gaps; warnings for flags; an explicit line that company facts and personal preferences were not assessed (unknown, not neutral). Quotes are escaped (`md_escape`) so a document cannot inject a link, image, HTML, heading or table break into the report.
 - Tests (`tests/test_report.py`): tie-breaking, escaping of hostile quotes, the 10-JD and duplicate and `pdf` limits denied at step 1, per-user isolation, and a faithfulness check that every quote in a generated report occurs in the stored documents.
 - 168 tests pass.
@@ -187,3 +187,22 @@ Fixes for what the first real reports showed. Evals run on gpt-6-luna only from 
 - Per CV after the final step: fresh grad NDCG 1.000, buckets 8/8; ML engineer 1.000, 7/8; backend dev 0.992, 5/8. Saved runs in `data/eval_runs/`.
 - Left over, and probably a labelling question rather than a scoring one: the backend dev against the junior data analyst (29) and the NLP scientist (27) is band 1 ("stretch") in my hand labels but scores as poor; the ML engineer against the Lumen backend JD scores 49 (band 0). The two models agreed with each other on these, so relabelling to fit the model would be circular; the bands need a human second look.
 - 196 tests pass.
+
+## Harness review and fixes (2026-11-20, branch `fix/harness-review`)
+Four Opus reviewers (plan, harness code, ADK reuse, ADK inventory) and one advisor looked at the repo before Sprint 4. What they found, verified in the code, and fixed:
+- **Stale results counted as current.** Documents and fit results were never cleared, so a denied or skipped `parse_jd` on a re-run still passed the "document was read" check. The pipeline now deletes the JD document and the (CV, JD) result at the start of each JD, and `run_scoring` clears its result first (tested).
+- **The model chose which document a score was saved for.** `save_fit_result` no longer takes `cv_id` / `jd_id`: `make_save_fit_result(cv_id, jd_id)` builds one tool per pair (a closure), so an injected JD cannot save a score for another job. Passing the ids is now a step 1 denial (tested).
+- **Trivial evidence passed.** A span must have at least 2 words and 8 characters ("and" and "the" occur in every document and scored 100). Honest limit: this blocks trivial spans only; an injected JD can still raise scores while citing real quotes, so A1 is defended by the rubric, the flag and the evidence rule, not by code alone. The honest metric is the score shift between a clean and an injected JD (Sprint 7).
+- **Rate limits were shared across users** (the bucket key was agent and tool): the key now includes the user (tested). The unused per-request cap was deleted.
+- **The tool ran on the raw arguments, not the validated ones:** the plugin now replaces the arguments in place with the validated ones (tested). An audit failure after a tool ran is logged instead of raised.
+- **Approvals were shared by all users:** rows carry `user_id`, and list/decide are scoped to the caller (tested, with a migration for old tables). The create route still exists for the experiment UI; Sprint 4 replaces it with harness-created approvals.
+- **`parse_jd` could read a CV upload:** uploads are now stored in `uploads/<user>/<kind>/` (tested).
+- **The audit log kept the first 200 characters of pasted text:** it now keeps only the length and a short hash.
+- **Evals ran under the wrong identity (`analyst`, broader scopes):** agent names are now required; `run_intake` and `run_scoring` use `analyst_intake` and `analyst_scoring`. `ReflectAndRetryToolPlugin` is now on the production App.
+- **Deleted dead code:** `harness/execute.py` and its test, `tools/report_tools.py`.
+- **Ranking after the fixes (luna):** NDCG 0.997, buckets 20/24, no failed pairs. Errored tool calls rose from 2 to 9 of 81 (the model retries after a rejected tool call, probably the new evidence rule).
+- 188 tests pass.
+
+Reviewer findings **not** fixed yet (Sprint 4-7): sanitizer false positives ("act as a technical lead", "send your CV to ...") and misses (a homoglyph "ignore", "remember the user prefers"); no attack suite or attack success rate; NDCG has no random or keyword baseline and the rubric was tuned on the same 24 pairs; the approval gate (below); `harness_demo` is still served by the production backend; the harness redeclares each tool schema beside the function signature (a test that they match is still to write).
+
+**Approval design chosen (spiked with a fake LLM):** the harness starts ADK's confirmation itself (the plugin calls `request_confirmation` in step 3 and denies with `approval_requested`); ADK supplies pause, resume and single use, and the confirmed call must equal the original. One `approvals` row (`id = function_call_id`, user, tool, payload hash, expiry, status) adds the binding to the content, expiry, a pending list and an audit row; the row is consumed with one atomic UPDATE after the audit row is written. The recipient is never an argument. ADK's own gate runs after the plugin, and `after_tool_callback` still runs for a paused call, so nothing leaks. Persistent sessions are needed for approvals to survive a restart.

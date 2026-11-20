@@ -60,7 +60,11 @@ def test_intake_returns_a_validated_jobspec_and_audits_the_parse_call():
     assert spec.title == "Backend Engineer" and spec.must_have == ["Java"]
     assert spec.company == "unknown" and not spec.suspicious_content
     (row,) = harness.audit.rows()
-    assert (row["tool"], row["agent_id"], row["decision"]) == ("parse_jd", "analyst", "allow")
+    assert (row["tool"], row["agent_id"], row["decision"]) == (
+        "parse_jd",
+        "analyst_intake",
+        "allow",
+    )
     assert row["result_status"] == "ok"
 
 

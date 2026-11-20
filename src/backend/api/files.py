@@ -51,7 +51,7 @@ async def upload_file(file: UploadFile, kind: Literal["cv", "jd"]) -> dict:
     if suffix == ".txt" and b"\x00" in data:
         raise HTTPException(415, "not a text file")
     file_id = f"{uuid.uuid4().hex}{suffix}"
-    folder = UPLOADS_DIR / user_id
+    folder = UPLOADS_DIR / user_id / kind  # a CV upload is not readable by parse_jd, and back
     folder.mkdir(parents=True, exist_ok=True)
     (folder / file_id).write_bytes(data)
     return {"file_id": file_id, "kind": kind, "bytes": len(data)}
