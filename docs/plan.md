@@ -8,7 +8,7 @@ Course goal: practice **multi-agent design** and **harness engineering** (Tool, 
 
 ---
 
-## Changes since this plan was written (as of 2026-11-19)
+## Changes since this plan was written (as of 2026-11-20)
 
 The plan below is kept as written. Where the build differs, this list wins; details are in `docs/progress.md` and `docs/adk_notes.md`.
 
@@ -19,12 +19,19 @@ The plan below is kept as written. Where the build differs, this list wins; deta
 5. **Added.** PDF reading with opendataloader-pdf (its `sanitize` option is not used: it masks emails); per-user `WorkStore` (documents, fit results, reports); `POST /files` and `GET /reports/{id}`; report quotes are Markdown-escaped; extraction F1 (`src/eval/extraction.py`), ranking NDCG (`src/eval/ranking.py`) and a live end-to-end script (`src/eval/e2e_live.py`).
 6. **Layout (13).** All code lives under `src/` (installed as the package `src`, imports use the `src.` prefix); tests at the root; the launcher in `scripts/`.
 7. **Models (8.3).** Default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash`. Extraction F1 0.98-1.00 for six models and ranking NDCG 0.988 / 0.997 (luna / gemini) on the synthetic data; Gemma 26B is unreliable with tools + `output_schema`. Prices and tables are in `docs/progress.md`.
-8. **Not wired yet.** Step 6 for tools is ADK running the tool plus node timeout/retry and `ReflectAndRetryToolPlugin` (`harness/execute.py` was deleted); approval (Sprint 4: ADK confirmation started by the harness plus one approvals row, see progress.md "Harness review"); approval tokens (Sprint 4); Prometheus, tracing, Grafana (Sprint 5); Memory service (Sprint 5); Research Agent (Sprint 6).
-9. **Schedule.** Sprints 0-3 are done; about 5 days ahead of section 14.
+8. **Not built yet.** Prometheus and Grafana (Sprint 5); the Memory service (Sprint 5); the Research Agent (Sprint 6); the attack suite and harness eval (Sprint 7). Built since the plan: step 6 as ADK running the tool plus node timeout/retry and `ReflectAndRetryToolPlugin` (`harness/execute.py` was deleted), the approval gate (item 11), the Application agent, and the chat Advisor (item 12).
+9. **Schedule.** Sprints 0-4 and the chat are done; about 5 days ahead of section 14 (Sprint 4 was planned for Nov 27-29).
 10. **Superseded sections.** 4.1 step 2, the 4.4 auth tests that use tokens and 12.1 "agent identity -> service token" are replaced by item 1. In the 7-role table, report generation is the `write_report` node (code), not an Analyst tool. Per-request call caps were dropped (use `max_llm_calls`). The Sprint 4-8 scope is cut down in progress.md ("Harness review"): no live search, preferences page, tailoring, reminders, PDF export or LLM judge.
 11. **Approval (Sprint 4, built).** Not a token the model or client carries: the harness pauses the tool with ADK's confirmation, and an `approvals` row (user, tool, hash of the exact content, expiry, status) is checked and consumed once. See progress.md "Sprint 4". A7/A14 are denied because only a user-sent response can confirm; A8 because the hash covers the draft; A5 because the recipient is not an argument and must occur in the posting.
 12. **Chat (built).** The user talks to an Advisor agent (`job_chat`) in a Streamlit chat box: it runs scoring through the Workflow and prepares applications, but holds no email scope; the approval card appears in the chat. See progress.md "Chat interface".
-13. **Still open.** The search API (Tavily, Brave or Serper) and whether the 7 named agent roles must be separate agents.
+13. **Working calendar for the rest (replaces the Sprint 5-8 dates and scope of section 14).** This is the review's recommendation and the working assumption; the cuts have not been explicitly confirmed.
+    - **Sprint 5 (Nov 21-24):** Prometheus counters in the harness plugin (calls, denials by step, latency, tokens, cost), docker-compose with Prometheus, Grafana (one dashboard) and Mailpit; minimal memory service as code (history, JD dedupe, one `memory_read` tool; tests A12, cross-user). Also first: tie uploads to the chat session (progress.md, known issue 1).
+    - **Sprint 6 (Nov 25-28):** Research agent as its own node that sees only the company name: `fetch_url` wraps ADK's `load_web_page` (needs `beautifulsoup4` and `lxml`) over local fixture pages, `get_company_profile` over a fictional JSON file; tests A3 and A9; start `data/attacks/attack_suite.json`.
+    - **Sprint 7 (Nov 29-Dec 3):** the harness eval is the main deliverable: a runner over the audit log (blocked yes/no, blocking step, attack success rate, forbidden-call count, approval compliance), the paired A1 score shift (clean vs injected JD), sanitizer precision on benign text, random and keyword baselines for NDCG, two failure-injection tests, cost and latency. Luna only.
+    - **Sprint 8 (Dec 4-11):** freeze, slides with the attack-to-step table, recorded fallback, rehearsal. Demo Dec 12.
+    - **Cut:** live search API, the preferences page and scoring weights, tailoring tips, reminders and calendar, edit-before-approve, PDF export, the LLM judge, most of C1-C14 (keep about 5), a second-model attack run, Docker for the app itself, OTel collector and Jaeger.
+    - **Sprint 6 plan items that changed:** no search API (so section 8.4's choice is moot); evals use the audit log, not `adk eval` (it needs the heavy `[eval]` extra and fails to import here).
+14. **Still open.** The search API (Tavily, Brave or Serper) and whether the 7 named agent roles must be separate agents.
 
 ---
 

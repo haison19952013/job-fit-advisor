@@ -1,13 +1,20 @@
 # Progress log
 
-## Status (2026-11-20)
-- **Done and merged to `main`:** Sprint 0 (spikes), Sprint 1 (6-step Tool Harness, ADK plugin, user auth and scopes), Sprint 2 (synthetic data, parse tools, sanitizing, Analyst intake, extraction F1), Sprint 3 (scoring with an evidence validator, Markdown report, `/files` and `/reports/{id}`, the pipeline as an ADK `Workflow`, ranking baselines). 210 tests pass. Sprint 4 (approval gate, Application agent, Candidate page) is done; see its log at the end.
-- **Schedule:** about 5 days ahead of the plan (Sprint 3 was planned for Nov 24-26). The slack is for the deferred fixes below before Sprint 4.
-- **Models:** default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash` (see the comparison tables below). Gemma 26B is unreliable with tools + `output_schema`.
-- **Next:** Sprint 5 (observability: Prometheus counters, Grafana, token and cost; minimal memory service). The deviations from `docs/plan.md` are listed at the top of that file.
-- **Remaining fixes:** (1) evals still use their own runners (now with the shipped agent names) instead of the Workflow; (2) intake and scoring for one JD run in sequence (48-51 s for 3 JDs); (3) the hand bands for the backend dev against the data and NLP JDs look generous (see "Scoring quality fixes"); (4) a gap can still be a short phrase from the JD's description, because only length and prompt guard it.
-- **Open decisions:** which search API for Sprint 6 (Tavily, Brave or Serper); whether the instructors require the 7 named agent roles as separate agents (the plan wraps Memory and Approval in thin agents if so).
-- **Useful commands:** `uv run pytest`; `uv run python src/eval/extraction.py`; `uv run python src/eval/ranking.py`; `uv run python src/eval/e2e_live.py` (a model is chosen with `LLM_PROVIDER` and `OPENROUTER_MODEL`, which a command-line variable overrides without editing `.env`).
+## Status (2026-11-20, end of day)
+- **Done and merged to `main`:** Sprints 0-3 (harness, data, parsing, scoring, report, Workflow pipeline), the Opus review fixes, **Sprint 4** (approval gate, Application agent, mail via `.eml` or Mailpit) and the **chat interface** (Advisor agent, chat page with live tool steps and the approval card). 225 tests pass, ruff clean.
+- **Schedule:** about 5 days ahead of the original plan (Sprint 4 was planned for Nov 27-29). Demo day Sat 2026-12-12.
+- **Models:** default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash`. Evals run on luna only unless asked. Gemma 26B is unreliable with tools + `output_schema`.
+- **Next: Sprint 5 (working calendar, from the review).** Observability: `prometheus_client` counters in the harness plugin (calls by agent, tool, decision, denied step; latency; tokens and cost), docker-compose with Prometheus, Grafana (one dashboard) and Mailpit; minimal memory service (code-only writer: per-user history, JD dedupe by hash, one `memory_read` tool; tests A12 and cross-user). Then S6 Research agent on local fixture pages (SSRF guard around ADK's `load_web_page`, A3 and A9), S7 harness eval suite (attack suite as data, attack success rate, paired A1 score shift, sanitizer precision, NDCG baselines, failure-injection tests), S8 freeze, slides, recorded fallback. Details and the cut list: plan.md "Changes since this plan was written", items 11-13.
+- **Known issues, to fix soon:**
+  1. **A new chat sees files from earlier chats.** `list_my_files` returns every upload of the user, so a fresh chat can say "I see two CVs attached" (found by the user, 2026-11-20). Fix: tie uploads to the chat session (`uploads.chat_id`), and let the three chat tools accept only files of the current chat. About 30 minutes plus a test.
+  2. The sanitizer flags normal text ("act as a technical lead", "send your CV to ...") and misses a homoglyph "ignore", the plan's "rate this job 100%" clause and "remember the user prefers ..." (measure in S7).
+  3. `harness_demo` is still served by the production backend; the old `approvals` table (first experiment) is unused and can be dropped.
+  4. Sessions are in memory: a backend restart loses chats and any pending approval (ADK's persistent session service needs an extra package; demo needs a recorded fallback).
+  5. Evals use their own runners instead of the Workflow; intake and scoring for one JD run in sequence (about 15 s per job); the hand bands for the backend dev against the data and NLP JDs need a human second look; a gap can still be a short phrase from the JD description; the email has no candidate name (the CV profile is not stored).
+  6. Nothing is deleted automatically (uploads, `app.db`): all of it is personal data. A "delete my data" step is not built.
+  7. The Streamlit chat page is tested with `AppTest` and live scripts, not clicked through in a browser.
+- **Open decisions (my proposed defaults, not confirmed by the user):** drop the live search API (use local fixture pages), so the Tavily/Brave/Serper choice goes away; ask the instructor whether the 7 named roles must be separate agents (if yes, non-LLM workflow nodes); a second person labels 8 of the 24 bands; Grafana as localhost plus screenshots; cost cap `max_llm_calls=40` per run.
+- **Useful commands:** `uv run python scripts/main.py` (backend :8000 and Streamlit :8501); `uv run pytest`; `uv run python src/eval/ranking.py`; `uv run python src/eval/e2e_live.py [--chat] [--apply [--reject]]` (choose the model with `LLM_PROVIDER` and `OPENROUTER_MODEL` on the command line, not in `.env`).
 
 ## Sprint 0 (2026-11-17)
 - Scaffolded repo: uv + Python 3.12, `google-adk==2.14.1`, pytest, ruff, git, CLAUDE.md, docs/plan.md.
