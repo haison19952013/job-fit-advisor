@@ -129,7 +129,13 @@ def chat_flow(args, headers, user) -> int:
             steps.append("Apply to the best job.")
         for text in steps:
             started = time.perf_counter()
-            turn = chat.chat_turn(sid, text)
+            from src.frontend.client import steps_of
+
+            def show(event):
+                for kind, tool in steps_of(event):
+                    print(f"   ... {kind} {tool}")
+
+            turn = chat.chat_turn(sid, text, on_event=show)
             print(f"\nYOU: {text}\nADVISOR ({time.perf_counter() - started:.0f} s): {turn['text']}")
             if turn["report_id"]:
                 print(f"[report {turn['report_id']} shown under the reply]")
