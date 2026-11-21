@@ -20,7 +20,10 @@ class ResearchTool(AgentTool):
         self.name = "research_company"  # the name the harness scopes, rate-limits and audits
 
     async def run_async(self, *, args, tool_context):
-        result = await super().run_async(args=args, tool_context=tool_context)
+        try:
+            result = await super().run_async(args=args, tool_context=tool_context)
+        except Exception as e:  # noqa: BLE001  (a model or search outage must not end the chat)
+            return {"error": "research_failed", "why": type(e).__name__}
         if not isinstance(result, dict):  # a failed run: ADK returns its error text
             return {"error": "research_failed", "why": str(result)[:150]}
         return {"snapshot": wrap_untrusted(json.dumps(result), "web")}
