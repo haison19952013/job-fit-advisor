@@ -14,7 +14,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from src.backend.harness.context import current_user_key
 from src.backend.harness.users import hash_key
 
-PUBLIC_PATHS = {"/healthz", "/docs", "/openapi.json", "/redoc"}
+# /metrics is scraped by Prometheus without a key; it holds only counts by agent, tool and step.
+PUBLIC_PATHS = {"/healthz", "/metrics", "/docs", "/openapi.json", "/redoc"}
 USER_IN_PATH = re.compile(r"/users/([^/]+)")
 RUN_PATHS = {"/run", "/run_sse"}  # ADK takes user_id in the JSON body for these
 

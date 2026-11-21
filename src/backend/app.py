@@ -1,7 +1,9 @@
 """Backend entry: ADK's FastAPI app plus custom routers."""
 
 import uvicorn
+from fastapi import Response
 from google.adk.cli.fast_api import get_fast_api_app
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from src.backend.api import approvals, files
 from src.backend.api.middleware import ApiKeyAuthMiddleware
@@ -19,6 +21,11 @@ app.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).ha
 @app.get("/healthz")
 def healthz() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 if __name__ == "__main__":
