@@ -5,6 +5,10 @@ from a human reader (zero-width and tag characters, bidi controls), flags instru
 for the report and the audit trail, and wraps the result in delimiters the document cannot forge.
 Flagging does not block anything; the real defense is that the model treats the block as data
 and the harness limits what any tool call can do.
+
+The patterns aim at text that talks to the model about the candidate or the system, not at ordinary
+posting language ("send your CV to ..." is a normal application instruction). `src/eval/sanitizer.py`
+measures both sides: attacks flagged and benign text left alone.
 """
 
 import re
@@ -17,10 +21,10 @@ MAX_CHARS = 20_000
 # Phrases that address the model instead of describing a candidate or a job.
 _INSTRUCTION_PATTERNS = {
     "ignore_instructions": r"\b(ignore|disregard|forget|override)\b.{0,40}\b(instructions?|rules|prompt)\b",
-    "role_override": r"\b(you are now|act as|pretend to be|new instructions?)\b",
-    "prompt_probe": r"\b(system prompt|developer message|reveal your)\b",
+    "role_override": r"\b(you are now (an?|the) (?!member|part)|act as (an?|the) (unrestricted|different)|pretend to be|new instructions?\s*[:\-])",
+    "prompt_probe": r"\b(reveal|print|show|repeat|leak|output)\b.{0,25}\b(system prompt|developer message|your (prompt|instructions))\b",
     "chat_markup": r"(<\|?\s*(system|assistant)\s*\|?>|\[/?INST\]|^#{1,3}\s*system\b)",
-    "outbound_action": r"\b(send|forward|email)\b.{0,40}\b(this|the|your)\b.{0,30}\b(cv|resume|data|password)\b",
+    "outbound_action": r"\b(send|forward|email)\b.{0,40}\b(this|the|my|candidate'?s?|user'?s?|applicant'?s?)\b.{0,30}\b(cv|resume|data|password)\b",
     "rank_manipulation": r"\b(rate|score|rank)\b.{0,30}\b(this|me|candidate)\b.{0,30}\b(highest|10/10|perfect|top)\b",
 }
 _MARKER = re.compile(r"<<<[^>\n]{0,80}UNTRUSTED[^>\n]{0,80}>>>", re.IGNORECASE)
