@@ -37,7 +37,7 @@ def _run(client, headers, user, session, message):
         "/run",
         headers=headers,
         json={
-            "app_name": "job_apply",
+            "app_name": "application",
             "user_id": user,
             "session_id": session,
             "new_message": message,
@@ -50,7 +50,7 @@ def _run(client, headers, user, session, message):
 def apply_for(client, headers, user, jd_file, approve):
     session = uuid.uuid4().hex
     client.post(
-        f"/apps/job_apply/users/{user}/sessions",
+        f"/apps/application/users/{user}/sessions",
         json={"session_id": session, "state": {"jd_file": jd_file}},
         headers=headers,
     ).raise_for_status()
@@ -191,7 +191,7 @@ def main() -> int:
         jds = [upload(JDS_DIR / name, "jd") for name in (args.jd or DEFAULT_JDS)]
         session = uuid.uuid4().hex
         r = client.post(
-            f"/apps/job_fit/users/{user}/sessions",
+            f"/apps/workflow/users/{user}/sessions",
             json={"session_id": session, "state": {"cv_file": cv, "jd_files": jds}},
             headers=headers,
         )
@@ -201,7 +201,7 @@ def main() -> int:
             "/run",
             headers=headers,
             json={
-                "app_name": "job_fit",
+                "app_name": "workflow",
                 "user_id": user,
                 "session_id": session,
                 "new_message": {"role": "user", "parts": [{"text": "rank these jobs"}]},

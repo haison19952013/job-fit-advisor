@@ -11,7 +11,6 @@ from google.genai import types
 from pydantic import Field
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents.intake import IntakeError, run_intake
 from src.backend.models.contracts import CandidateProfile
 from src.eval.extraction import (
     EVAL_KEY,
@@ -22,6 +21,7 @@ from src.eval.extraction import (
     score_document,
     score_field,
 )
+from src.eval.runners import IntakeError, run_intake
 from src.paths import DATA_DIR
 
 

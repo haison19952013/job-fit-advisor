@@ -19,11 +19,11 @@ import time
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from src.backend.agents.scoring import ScoringError, run_scoring
 from src.backend.models.contracts import FitResult
 from src.backend.services.report import rank
 from src.config import settings
 from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness, use_memory_store
+from src.eval.runners import ScoringError, run_scoring
 from src.paths import CVS_DIR, DATA_DIR, JDS_DIR
 
 BAND_TO_BUCKET = {3: "strong_fit", 2: "strong_fit", 1: "stretch", 0: "poor_fit"}

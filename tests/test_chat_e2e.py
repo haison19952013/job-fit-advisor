@@ -19,8 +19,8 @@ from google.genai import types
 from pydantic import Field
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents import pipeline
-from src.backend.agents.chat import build_chat_agent
+from src.backend.agents.advisor.builder import build_chat_agent
+from src.backend.agents.workflow import pipeline
 from src.backend.app import app as backend_app
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator

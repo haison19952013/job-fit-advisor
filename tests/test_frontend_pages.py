@@ -132,5 +132,5 @@ def test_the_client_streams_run_sse_events_to_the_callback_in_order():
         return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
 
     client = fc.BackendClient("http://test", httpx.MockTransport(handler), "k", "alice")
-    got = client._run("job_chat", "s1", {"role": "user", "parts": [{"text": "hi"}]}, seen.append)
+    got = client._run("advisor", "s1", {"role": "user", "parts": [{"text": "hi"}]}, seen.append)
     assert got == events and seen == events

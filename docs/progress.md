@@ -1,5 +1,8 @@
 # Progress log
 
+## Refactor: agents folder (2026-11-21)
+One folder per agent under `src/backend/agents/`: `advisor/` (was `job_chat`), `application/` (was `job_apply`), `intake/`, `scorer/`, and `workflow/` (was `job_fit`, plus `pipeline.py`). Apps are renamed with their folders (`advisor`, `application`, `workflow`). `run_intake` and `run_scoring` (used only by the evals and tests) moved to `src/eval/runners.py`. No behaviour change: 225 tests pass, ruff clean. Older entries below still use the old names.
+
 ## Status (2026-11-20, end of day)
 - **Done and merged to `main`:** Sprints 0-3 (harness, data, parsing, scoring, report, Workflow pipeline), the Opus review fixes, **Sprint 4** (approval gate, Application agent, mail via `.eml` or Mailpit) and the **chat interface** (Advisor agent, chat page with live tool steps and the approval card). 225 tests pass, ruff clean.
 - **Schedule:** about 5 days ahead of the original plan (Sprint 4 was planned for Nov 27-29). Demo day Sat 2026-12-12.

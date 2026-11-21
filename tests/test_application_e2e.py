@@ -18,7 +18,7 @@ from pydantic import Field
 
 import src.backend.tools.application_tools as tools
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents.application import build_application
+from src.backend.agents.application.builder import build_application
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator
 from src.backend.harness.context import user_context
