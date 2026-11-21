@@ -164,3 +164,20 @@ class BackendClient:
         r = self._http.get("/approvals")
         r.raise_for_status()
         return r.json()
+
+    # ---- logs (read only: what was said and what the harness decided) ---------------------------
+
+    def list_chats(self) -> list[dict]:
+        r = self._http.get("/logs/chats")
+        r.raise_for_status()
+        return r.json()
+
+    def chat_log(self, session_id: str) -> dict:
+        r = self._http.get(f"/logs/chats/{session_id}")
+        r.raise_for_status()
+        return r.json()
+
+    def recent_tool_calls(self, limit: int = 100) -> list[dict]:
+        r = self._http.get("/logs/tool-calls", params={"limit": limit})
+        r.raise_for_status()
+        return r.json()

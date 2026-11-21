@@ -32,6 +32,7 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.backend.api.files import current_user
+from src.backend.harness.context import current_trace_id
 from src.config import settings
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,8 @@ class AIRuntime:
         )
         if session is None:
             raise HTTPException(404, "session not found")
+        # Every audit row written during this run (also nested runs) names this chat as its trace.
+        current_trace_id.set(session_id)
         return runner, user
 
     async def turn(

@@ -1,5 +1,15 @@
 # Progress log
 
+## Interaction logs and the Logs page (2026-11-21, branch `feature/interaction-logs`)
+- **What was missing:** audit rows could not be tied to a chat (`trace_id` was always empty) and nothing read the audit log or the chats over HTTP.
+- **Linking:** `harness.context.current_trace_id` is set to the chat's session id in `api/ai.py`; `HarnessPlugin` writes it into the audit row. It also reaches nested runs, so the scoring pipeline's `parse_jd`, `parse_cv`, `save_fit_result` and the Research agent's calls appear in the chat that started them (tests; checked on real data). No schema change.
+- **Six steps from one row:** `harness/trace.py::steps_of` turns a row into validate, auth, scopes, rate limit, audit, execute with a status each. Steps before the denying one passed, the ones after were not reached; an approval request is a pause, not a failure. Only what is stored can be shown: details of a passed step (rate-limit tokens left, scopes checked) are not recorded.
+- **Routes** (`api/logs.py`, user from the key): `GET /logs/chats`, `GET /logs/chats/{id}` (messages as text only, no tool output, plus tool calls), `GET /logs/tool-calls?limit=` (latest, capped at 500, includes older rows with no chat). Another user's chat is 404.
+- **Frontend:** `pages/3_Logs.py` (+ `logview.py`): pick a chat, see bubbles and, for each tool call, six status badges, the reason in plain words and the redacted arguments; a toggle for refused, paused or failed calls; a second view with recent tool calls. The chat selector labels carry a short id so two chats started in the same second can be told apart.
+- **Tests:** `tests/test_logs.py` (steps, routes, isolation, trace id on the normal and streaming route), a nested-run test in `test_chat_e2e.py`, and three `AppTest` page tests. Checked on real data after a luna chat with an apply: the timeline shows the advisor's calls, the pipeline's calls and the approval pause (steps `++?-+-`) followed by the allowed send.
+- **Review fixes:** tool names are audited as the model wrote them (even an unknown tool), so the API shows `(unknown tool)` unless the name is a plain identifier, and the page escapes markdown in tool names, reasons and arguments and shows message text as plain text (no links, images or colours drawn from model-controlled strings). A chat's timeline is capped at the newest 1000 tool calls (`truncated` flag); the chat list loads each chat once; a consumed approval shows the rate-limit step as run.
+- **Not done:** I could not start the real Streamlit page in a browser, so the look of the badges is untested beyond `AppTest`. Old audit rows have no chat. `scoring_run` model messages are not stored anywhere. `cost` is still empty.
+
 ## Rename (2026-11-21, branch `refactor/models-to-schemas`)
 - `src/backend/models/` is now `src/backend/schemas/` (it holds the Pydantic contracts, not LLM models). Only the folder changed; `contracts.py` and every class keep their names.
 

@@ -377,3 +377,20 @@ def test_no_agent_holds_memory_write_and_only_the_service_writes():
     register_parse_tools(registry)
     register_fit_tools(registry)
     assert all("memory:write" not in registry.get(n).scopes for n in registry.names())
+
+
+def test_the_pipeline_a_chat_started_logs_its_calls_under_the_same_chat(env):
+    # score_jobs starts a nested run; its tool calls must land in the chat's log timeline
+    from src.backend.harness.context import current_trace_id
+
+    _store, harness = env
+    chat_id = "c" * 32
+    token = current_trace_id.set(chat_id)  # api/ai.py does this for every request
+    try:
+        chat(harness, [score_step()])
+    finally:
+        current_trace_id.reset(token)
+    rows = harness.audit.rows()
+    agents = {r["agent_id"] for r in rows}
+    assert {"advisor", "analyst_intake", "analyst_scoring"} <= agents
+    assert {r["trace_id"] for r in rows} == {chat_id}

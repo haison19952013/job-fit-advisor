@@ -14,12 +14,17 @@ import time
 from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.tools.set_model_response_tool import SetModelResponseTool
 
-from src.backend.harness.context import current_user_key
+from src.backend.harness.context import current_trace_id, current_user_key
 from src.backend.harness.core import Decision, Harness, ToolCall
 from src.backend.ops import metrics
 from src.config import settings
 
 log = logging.getLogger("harness")
+
+
+def _session_id(tool_context) -> str | None:
+    session = getattr(tool_context, "session", None)
+    return getattr(session, "id", None)
 
 
 class HarnessPlugin(BasePlugin):
@@ -45,6 +50,8 @@ class HarnessPlugin(BasePlugin):
             # response event sent by the user carries it, never the model or a tool argument.
             call_id=tool_context.function_call_id,
             confirmed=confirmation.confirmed if confirmation else None,
+            # the chat this run belongs to; outside a request (tests, evals) the ADK session
+            trace_id=current_trace_id.get() or _session_id(tool_context),
         )
         decision = self.harness.check(call)
         denial = decision.denial
