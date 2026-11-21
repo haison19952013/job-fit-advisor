@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     # Longest a whole chat turn may run, in seconds. A model that never answers ends the turn with
     # an error instead of leaving the chat silent.
     turn_timeout_s: float = 240
+    # Where to send traces (OTLP over HTTP, e.g. http://localhost:4318 for Tempo). Empty = tracing off.
+    otlp_endpoint: str = ""
     # USD per million tokens, for a model LiteLLM has no price for (0 = use LiteLLM's table)
     llm_price_in_per_mtok: float = 0.0
     llm_price_out_per_mtok: float = 0.0

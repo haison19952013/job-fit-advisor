@@ -64,7 +64,7 @@ Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 | Retry with backoff for transient infra errors | `tenacity` (`AsyncRetrying`) | not used (`harness/execute.py` was deleted; node `RetryConfig` and `ReflectAndRetryToolPlugin` cover it) |
 | Timeouts | stdlib `asyncio.timeout` | no |
 | Debug logs of agent/tool/model events | ADK `LoggingPlugin` / `DebugLoggingPlugin` | no (but it is not an audit store) |
-| OpenTelemetry tracing | ADK built-in export, `AutoTracingPlugin` | only extra span attributes (Sprint 5) |
+| OpenTelemetry tracing | ADK built-in spans + `google.adk.telemetry.setup.maybe_set_otel_providers` (reads `OTEL_EXPORTER_OTLP_ENDPOINT`; needs `opentelemetry-exporter-otlp-proto-http`; our own server must call it, ADK's web server did before). Span names seen in 2.14.1: `invoke_agent <name>`, `generate_content <model>`, `execute_tool <tool>`, `invoke_workflow`. **ADK puts message content in spans by default; `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` turns that off.** | only extra span attributes: `chat.session_id`, `harness.*` |
 | Forged or tampered function calls in session history | ADK `ToolCallIntegrityPlugin` (HMAC-stamps calls) | no; evaluate for Sprint 7 hardening |
 | Fixed-order multi-step pipeline, fan-out over a list, per-step retry and timeout, early exit by route, resume | ADK `Workflow` graph (`google.adk.workflow`: `Workflow`, `node`, `RetryConfig`, `START`) | no (`agents/pipeline.py` is a graph of three small functions) |
 | HTTP serving of agent runs, sessions in a SQLite file | ADK `Runner` + `SqliteSessionService` behind our own small routes (`api/ai.py`); ADK's server was dropped | only the routes and the run settings |
