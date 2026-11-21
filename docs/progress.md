@@ -52,7 +52,7 @@ One folder per agent under `src/backend/agents/`: `advisor/` (was `job_chat`), `
 - **Known issues, to fix soon:**
   1. ~~A new chat sees files from earlier chats~~ **Fixed 2026-11-21** (Sprint 5, `sprint-5/chat-uploads`): see the Sprint 5 section.
   2. The sanitizer flags normal text ("act as a technical lead", "send your CV to ...") and misses a homoglyph "ignore", the plan's "rate this job 100%" clause and "remember the user prefers ..." (measure in S7).
-  3. `harness_demo` is still served by the production backend; the old `approvals` table (first experiment) is unused and can be dropped.
+  3. (fixed 2026-11-21: `harness_demo` moved to `tests/demo_agents`) the old `approvals` table (first experiment) is unused and can be dropped.
   4. Sessions are in memory: a backend restart loses chats and any pending approval (ADK's persistent session service needs an extra package; demo needs a recorded fallback).
   5. Evals use their own runners instead of the Workflow; intake and scoring for one JD run in sequence (about 15 s per job); the hand bands for the backend dev against the data and NLP JDs need a human second look; a gap can still be a short phrase from the JD description; the email has no candidate name (the CV profile is not stored).
   6. Nothing is deleted automatically (uploads, `app.db`): all of it is personal data. A "delete my data" step is not built.

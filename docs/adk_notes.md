@@ -31,7 +31,7 @@ Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 ## Findings
 - Plugin registered on the `App` fires under `get_fast_api_app()` + `/run`: confirmed (before, deny, after logged; denied tool did not run).
 - `adk web` was **not** tested separately. It uses the same app factory with `web=True`, so it is likely the same, but plan rule 12.1 still says to test through the API server or pytest.
-- Tests run without an API key by using `src/backend/agents/harness_demo/fake_llm.py` (a scripted `BaseLlm` that emits tool calls). Reuse it for harness tests.
+- Tests run without an API key by using `tests/demo_agents/harness_demo/fake_llm.py` (a scripted `BaseLlm` that emits tool calls). Reuse it for harness tests.
 - Deprecation warning: the session route uses `create_session` internally; harmless.
 
 ## Models (verified in `experiment/gemini-structured`; script: `scripts/check_models.py`)
