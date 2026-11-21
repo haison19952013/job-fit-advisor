@@ -13,6 +13,7 @@ import time
 
 from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.tools.set_model_response_tool import SetModelResponseTool
+from opentelemetry import trace
 
 from src.backend.harness.context import current_trace_id, current_user_key
 from src.backend.harness.core import Decision, Harness, ToolCall
@@ -55,6 +56,11 @@ class HarnessPlugin(BasePlugin):
         )
         decision = self.harness.check(call)
         denial = decision.denial
+        span = trace.get_current_span()  # the tool's span, when tracing is on (else a no-op)
+        span.set_attribute("harness.decision", "allow" if decision.allowed else "deny")
+        if denial:
+            span.set_attribute("harness.step", str(denial.step))
+            span.set_attribute("harness.code", denial.code)
         metrics.record_decision(
             agent,
             tool.name,

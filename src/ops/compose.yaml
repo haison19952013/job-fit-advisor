@@ -1,6 +1,7 @@
 # Local observability stack. The app itself runs on the host (uv run python scripts/main.py).
 #   docker compose -f src/ops/compose.yaml up -d
-# Grafana http://localhost:3000 (dashboard "Harness"), Prometheus http://localhost:9090,
+# Grafana http://localhost:3000 (dashboard "Harness"; traces: Explore > Tempo), Prometheus
+# http://localhost:9090 (set OTLP_ENDPOINT=http://localhost:4318 in .env to send traces to Tempo),
 # Mailpit http://localhost:8025 (set SMTP_HOST=localhost, SMTP_PORT=1025 in .env to catch the mail).
 services:
   prometheus:
@@ -9,6 +10,13 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
     extra_hosts: ["host.docker.internal:host-gateway"]  # reach the backend on the host
+
+  tempo:  # traces: the backend sends OTLP/HTTP to :4318 when OTLP_ENDPOINT is set
+    image: grafana/tempo:2.8.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    ports: ["4318:4318"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
 
   grafana:
     image: grafana/grafana:12.1.0
@@ -19,7 +27,7 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-    depends_on: [prometheus]
+    depends_on: [prometheus, tempo]
 
   mailpit:
     image: axllent/mailpit:v1.27

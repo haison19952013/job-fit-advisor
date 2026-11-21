@@ -19,6 +19,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from src.backend.api import ai, approvals, files, logs
 from src.backend.api.middleware import ApiKeyAuthMiddleware
 from src.backend.harness.users import UserStore
+from src.backend.ops.tracing import setup_tracing
 from src.config import settings
 
 
@@ -32,6 +33,7 @@ def get_AI_apps() -> dict[str, App]:
 
 def create_app(apps: dict[str, App] | None = None) -> FastAPI:
     """Build the backend. Tests pass their own apps; production passes none (see get_AI_apps)."""
+    setup_tracing()  # a no-op unless OTLP_ENDPOINT is set
     sessions = SqliteSessionService(settings.session_db)
 
     @asynccontextmanager
