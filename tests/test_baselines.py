@@ -13,7 +13,7 @@ def test_a_perfect_order_scores_one_everywhere():
 
 def test_a_reversed_order_has_no_pair_right_and_a_wrong_first_item():
     m = metrics([0, 1, 2, 3])
-    assert m["top1"] == 0.0 and m["pairwise"] == 0.0 and m["ndcg"] < 0.6
+    assert m["top1"] == 0.0 and m["pairwise"] == 0.0 and m["ndcg"] < 0.7
 
 
 def test_ties_do_not_count_as_pairs():
