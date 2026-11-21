@@ -1,7 +1,7 @@
 """Sprint 4: the Application agent and the approval gate, through real ADK (scripted model, no LLM).
 
 A scripted model plays the agent. The user's yes or no arrives as a function response, exactly as
-Streamlit sends it through /run. These are the approval attacks of plan section 11: A2/A5 (wrong
+Streamlit sends it through /ai/confirm. These are the approval attacks of plan section 11: A2/A5 (wrong
 recipient), A7/A14 ("I already approved"), A8 (content changed), plus replay and one send per job.
 """
 

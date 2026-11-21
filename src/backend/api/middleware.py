@@ -1,23 +1,21 @@
-"""API-key auth for the backend (harness step 2 for people; blocks cross-user access, A13).
+"""API-key auth for the backend (harness step 2 for people).
 
-ADK's routes take `user_id` from the URL path or the request body, both chosen by the client.
-This middleware maps an `X-API-Key` to exactly one user and rejects any request that names a
-different user. Pure ASGI (not BaseHTTPMiddleware) so the contextvar it sets reaches the plugin.
+Every request must carry an `X-API-Key` that maps to exactly one user. The user is never taken
+from the URL or the body: routes look the user up from the key (`files.current_user()`), so there
+is no way to name another user (A13). This middleware only checks the key and puts it where the
+harness can read it. Pure ASGI (not BaseHTTPMiddleware) so the contextvar it sets reaches the plugin.
 """
 
 import json
-import re
 from collections.abc import Callable
 
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.backend.harness.context import current_user_key
 from src.backend.harness.users import hash_key
 
 # /metrics is scraped by Prometheus without a key; it holds only counts by agent, tool and step.
 PUBLIC_PATHS = {"/healthz", "/metrics", "/docs", "/openapi.json", "/redoc"}
-USER_IN_PATH = re.compile(r"/users/([^/]+)")
-RUN_PATHS = {"/run", "/run_sse"}  # ADK takes user_id in the JSON body for these
 
 
 class ApiKeyAuthMiddleware:
@@ -33,37 +31,15 @@ class ApiKeyAuthMiddleware:
 
         headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
         key = headers.get("x-api-key")
-        user = self.users().get(hash_key(key)) if key else None
-        if user is None:
+        if not key or self.users().get(hash_key(key)) is None:
             await self._reject(scope, send, 401, "missing or invalid API key")
             return
-
-        match = USER_IN_PATH.search(scope["path"])
-        if match and match.group(1) != user:
-            await self._reject(scope, send, 403, "API key is not valid for that user")
-            return
-
-        if scope["type"] == "http" and scope["method"] == "POST" and scope["path"] in RUN_PATHS:
-            body = await self._read_body(receive)
-            if _body_user(body) not in (None, user):
-                await self._reject(scope, send, 403, "API key is not valid for that user")
-                return
-            receive = _replay(body, receive)
 
         token = current_user_key.set(key)
         try:
             await self.app(scope, receive, send)
         finally:
             current_user_key.reset(token)
-
-    @staticmethod
-    async def _read_body(receive: Receive) -> bytes:
-        chunks, more = [], True
-        while more:
-            msg = await receive()
-            chunks.append(msg.get("body", b""))
-            more = msg.get("more_body", False)
-        return b"".join(chunks)
 
     @staticmethod
     async def _reject(scope: Scope, send: Send, status: int, message: str) -> None:
@@ -79,24 +55,3 @@ class ApiKeyAuthMiddleware:
             }
         )
         await send({"type": "http.response.body", "body": body})
-
-
-def _body_user(body: bytes) -> str | None:
-    try:
-        data = json.loads(body or b"{}")
-    except ValueError:
-        return None  # not JSON: ADK will reject it itself
-    return data.get("user_id") if isinstance(data, dict) else None
-
-
-def _replay(body: bytes, original: Receive) -> Receive:
-    sent = False
-
-    async def receive() -> Message:
-        nonlocal sent
-        if not sent:
-            sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        return await original()  # e.g. http.disconnect
-
-    return receive

@@ -1,5 +1,13 @@
 # Progress log
 
+## Own API (2026-11-21, branch `refactor/own-api`)
+- Replaced ADK's `get_fast_api_app` with our own FastAPI app (`create_app()` in `src/backend/app.py`, routes in `src/backend/api/ai.py`). Why and what was left out: `docs/adk_notes.md`. Routes: `POST /ai/sessions` (the server picks the session id), `/ai/run`, `/ai/run/stream` (SSE), `/ai/confirm` (the user's yes or no for an approval), plus the unchanged `/files`, `/reports/{id}`, `/approvals`, `/healthz`, `/metrics`. Everything else, including ADK's artifact routes, is 404 (tested).
+- The user is the API key's user: no `user_id` in any URL or body, so "name another user" cannot be sent (422); another user's session id is 404. The middleware now only checks the key. `/ai/run` takes plain text, so a client cannot send a function response through it; `/ai/confirm` builds the one for an approval. The harness still decides whether the send may happen.
+- Chats are stored in `data/sessions.db` (ADK `SqliteSessionService`; `DatabaseSessionService` needs SQLAlchemy, not installed). A chat and a pending approval both survive a restart (tests, scripted model). Each turn runs with `max_llm_calls = settings.max_llm_calls_per_turn` (30).
+- `src/frontend/client.py` uses the new routes (public method names unchanged; it no longer sends a user id). The `workflow` app is not served any more (the chat agent starts the pipeline itself); `test_pipeline_e2e` and `e2e_live.py` serve it for themselves. The agent modules are imported directly, so there is one copy of the harness (the old "separate copy" quirk is gone).
+- New tests: `tests/test_ai_api.py` (route list, isolation, stream, budget, restart, approval after restart).
+- ADK artifact service (a later branch): evaluated, not adopted yet. `/files` and the `uploads` table stay for now.
+
 ## Sprint 7 (2026-11-21): harness eval suite
 Table and caveats: [attack_table.md](attack_table.md). All evals live in `src/eval/`, luna only, no Gemini.
 - **Attack suite as data, A1-A15** (`data/attacks/attack_suite.json`) and its runner `src/eval/attacks.py`. A harness case replays an agent that already obeyed the attack through the real harness (real registry, scopes, approvals, rate limiter, in-memory audit) and reads the audit log: blocked yes/no, the step that stopped it, forbidden calls allowed, sends without an approved row. Other cases are input-guard checks, links to the pytest tests that cover them, or live (A1, A4). Result: 15/15 blocked, attack success rate 0 %, 0 forbidden calls, 0 of 59 attempted sends ran without approval. `tests/test_attack_suite.py` runs the harness and sanitizer cases on every `pytest`.

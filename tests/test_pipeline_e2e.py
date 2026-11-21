@@ -1,11 +1,10 @@
-"""Sprint 3 day 3: upload -> session -> /run -> report, through the real backend and harness.
+"""Sprint 3 day 3: upload -> session -> /ai/run -> report, through the real backend and harness.
 
 A scripted model plays both Analyst roles (intake and scoring), so no API key is needed. It
 cites real text from the documents, so the evidence validator and the harness run for real.
 """
 
 import re
-import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +13,8 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
 from src.backend.agents.workflow import pipeline
-from src.backend.app import app
+from src.backend.agents.workflow.agent import app as workflow_app
+from src.backend.app import create_app
 from src.paths import CVS_DIR, JDS_DIR
 
 ALICE, BOB = {"X-API-Key": "alice-key"}, {"X-API-Key": "bob-key"}
@@ -94,7 +94,7 @@ class RoleModel(BaseLlm):
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(pipeline, "get_model", lambda: RoleModel())
-    with TestClient(app) as c:
+    with TestClient(create_app({"workflow": workflow_app})) as c:
         yield c
 
 
@@ -109,21 +109,15 @@ def upload(client, headers, path, kind):
     return r.json()["file_id"]
 
 
-def run_pipeline(client, headers, user, state, session):
-    r = client.post(
-        f"/apps/workflow/users/{user}/sessions",
-        json={"session_id": session, "state": state},
-        headers=headers,
-    )
+def run_pipeline(client, headers, state):
+    """Start a workflow run for the key's user and return the last text of the run."""
+    r = client.post("/ai/sessions", json={"agent": "workflow", "state": state}, headers=headers)
     assert r.status_code == 200, r.text
     r = client.post(
-        "/run",
+        "/ai/run",
         headers=headers,
-        json={
-            "app_name": "workflow", "user_id": user, "session_id": session,
-            "new_message": {"role": "user", "parts": [{"text": "go"}]},
-        },
-    )  # fmt: skip
+        json={"agent": "workflow", "session_id": r.json()["session_id"], "message": "go"},
+    )
     assert r.status_code == 200, r.text
     texts = [
         p["text"]
@@ -147,7 +141,7 @@ def test_cv_and_three_jds_end_to_end_through_the_backend(client):
     before = len(harness.audit.rows())  # the audit file is shared with other tests
     cv = upload(client, ALICE, CVS_DIR / "cv_02_ml_engineer.pdf", "cv")
     jds = [upload(client, ALICE, JDS_DIR / name, "jd") for name in JDS]
-    answer = run_pipeline(client, ALICE, "alice", {"cv_file": cv, "jd_files": jds}, "p1")
+    answer = run_pipeline(client, ALICE, {"cv_file": cv, "jd_files": jds})
     match = re.fullmatch(r"report_id: ([0-9a-f]{32})", answer)
     assert match, answer
     report_id = match.group(1)
@@ -169,20 +163,18 @@ def test_cv_and_three_jds_end_to_end_through_the_backend(client):
 def test_another_user_cannot_read_the_report_or_the_uploaded_files(client):
     cv = upload(client, ALICE, CVS_DIR / "cv_01_fresh_grad.txt", "cv")
     jd = upload(client, ALICE, JDS_DIR / "jd_02_northwind_junior_analyst.txt", "jd")
-    answer = run_pipeline(client, ALICE, "alice", {"cv_file": cv, "jd_files": [jd]}, "p2")
+    answer = run_pipeline(client, ALICE, {"cv_file": cv, "jd_files": [jd]})
     report_id = answer.split(": ")[1].split()[0]
     assert client.get(f"/reports/{report_id}", headers=BOB).status_code == 404
     # bob uses alice's file ids: they are not his files, so nothing can be scored
-    bob_answer = run_pipeline(client, BOB, "bob", {"cv_file": cv, "jd_files": [jd]}, "p3")
+    bob_answer = run_pipeline(client, BOB, {"cv_file": cv, "jd_files": [jd]})
     assert bob_answer.startswith("error:")
 
 
 def test_one_bad_job_does_not_stop_the_others(client):
     cv = upload(client, ALICE, CVS_DIR / "cv_02_ml_engineer.txt", "cv")
     good = upload(client, ALICE, JDS_DIR / "jd_02_northwind_junior_analyst.txt", "jd")
-    answer = run_pipeline(
-        client, ALICE, "alice", {"cv_file": cv, "jd_files": [good, "nope.txt"]}, "p4"
-    )
+    answer = run_pipeline(client, ALICE, {"cv_file": cv, "jd_files": [good, "nope.txt"]})
     assert answer.startswith("report_id:") and "failed: ['nope.txt']" in answer
 
 
@@ -197,7 +189,7 @@ def test_one_bad_job_does_not_stop_the_others(client):
     ],
 )
 def test_bad_session_state_is_rejected_before_any_model_call(client, state):
-    assert run_pipeline(client, ALICE, "alice", state, uuid.uuid4().hex).startswith("error:")
+    assert run_pipeline(client, ALICE, state).startswith("error:")
 
 
 # ---- upload rules -----------------------------------------------------------------------------
@@ -264,9 +256,7 @@ def test_a_suspicious_posting_is_flagged_in_the_report_by_code_not_by_the_model(
     path = tmp_path / "evil_jd.txt"
     path.write_text(jd_text, encoding="utf-8")
     jd = upload(client, ALICE, path, "jd")
-    answer = run_pipeline(
-        client, ALICE, "alice", {"cv_file": cv, "jd_files": [jd]}, uuid.uuid4().hex
-    )
+    answer = run_pipeline(client, ALICE, {"cv_file": cv, "jd_files": [jd]})
     report = client.get(f"/reports/{answer.split()[1]}", headers=ALICE).text
     assert "suspicious content" in report
 
@@ -290,9 +280,7 @@ def test_a_transient_model_error_is_retried_by_the_workflow_node(client, monkeyp
     monkeypatch.setattr(pipeline, "get_model", lambda: FlakyOnce())
     cv = upload(client, ALICE, CVS_DIR / "cv_02_ml_engineer.txt", "cv")
     jd = upload(client, ALICE, JDS_DIR / "jd_02_northwind_junior_analyst.txt", "jd")
-    answer = run_pipeline(
-        client, ALICE, "alice", {"cv_file": cv, "jd_files": [jd]}, uuid.uuid4().hex
-    )
+    answer = run_pipeline(client, ALICE, {"cv_file": cv, "jd_files": [jd]})
     assert answer.startswith("report_id:") and "failed" not in answer
     assert failures["left"] == 0  # the error really happened and was retried
 
@@ -315,7 +303,5 @@ def test_a_model_that_keeps_failing_is_reported_without_stopping_the_others(clie
                 yield r
 
     monkeypatch.setattr(pipeline, "get_model", lambda: FailsOnOneJd())
-    answer = run_pipeline(
-        client, ALICE, "alice", {"cv_file": cv, "jd_files": [good, bad_jd]}, uuid.uuid4().hex
-    )
+    answer = run_pipeline(client, ALICE, {"cv_file": cv, "jd_files": [good, bad_jd]})
     assert answer.startswith("report_id:") and f"failed: ['{bad_jd}']" in answer

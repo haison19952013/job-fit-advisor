@@ -1,8 +1,9 @@
 """GET /approvals: the caller's own approval requests (what they were asked, and how it ended).
 
-Read-only on purpose. Approvals are created by the harness when a high-risk tool call is paused,
-and answered through ADK's confirmation (a function response sent to /run), never through a route
-a client or an agent could use to approve its own request.
+Read-only on purpose. Approvals are created by the harness when a high-risk tool call is paused.
+The user's yes or no goes to POST /ai/confirm (ADK's confirmation); this route cannot approve
+anything, and an agent has no tool that reaches either route. Even a yes only lets the send run
+if an approval row matches the exact content (harness step 3).
 """
 
 from fastapi import APIRouter

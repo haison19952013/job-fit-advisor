@@ -44,7 +44,7 @@ def test_a_run_counts_allowed_and_denied_calls_by_step(client):  # noqa: F811
     }
     before = [sample(calls, **x) for x in (allowed, invalid, scopes)]
     runs_before = sample("harness_tool_seconds_count", agent="analyst", tool="echo", status="ok")
-    assert run_turn(client, session="metrics-1").status_code == 200
+    assert run_turn(client).status_code == 200
     after = [sample(calls, **x) for x in (allowed, invalid, scopes)]
     assert [b - a for a, b in zip(before, after, strict=True)] == [1, 1, 1]
     # only the allowed call ran, so only it has a latency
@@ -92,7 +92,7 @@ def test_an_unknown_model_costs_zero_instead_of_failing(monkeypatch):
 
 
 def test_metrics_endpoint_needs_no_key_and_holds_no_user_data(client):  # noqa: F811
-    run_turn(client, session="metrics-2")  # the demo app fills the shared registry
+    run_turn(client)  # the demo app fills the shared registry
     with TestClient(app) as backend:
         body = backend.get("/metrics")  # the real backend, no X-API-Key
     assert body.status_code == 200 and "harness_tool_calls_total" in body.text

@@ -1,32 +1,63 @@
-"""Backend entry: ADK's FastAPI app plus custom routers."""
+"""Backend entry: our own small FastAPI app. Every route it serves is listed here or in a router.
+
+  /ai/...                  chat with the agents (api/ai.py)
+  /files, /reports/{id}    upload a CV or JD, fetch a finished report (api/files.py)
+  /approvals               the caller's approval requests, read only (api/approvals.py)
+  /healthz, /metrics       public: liveness, and Prometheus counts (no user data)
+Anything else is 404. Sessions are kept in `settings.session_db` (ADK's SqliteSessionService).
+"""
+
+from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import Response
-from google.adk.cli.fast_api import get_fast_api_app
+from fastapi import FastAPI, Response
+from google.adk.apps import App
+from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from src.backend.api import approvals, files
+from src.backend.api import ai, approvals, files
 from src.backend.api.middleware import ApiKeyAuthMiddleware
 from src.backend.harness.users import UserStore
 from src.config import settings
-from src.paths import AGENTS_DIR
-
-app = get_fast_api_app(agents_dir=str(AGENTS_DIR), web=False, use_local_storage=False)
-app.include_router(approvals.router)
-app.include_router(files.router)
-# Every route except /healthz and the docs needs a valid X-API-Key that matches the user named.
-app.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).hash_map)
 
 
-@app.get("/healthz")
-def healthz() -> dict:
-    return {"status": "ok"}
+def served_apps() -> dict[str, App]:
+    """The agents this backend serves, by the name clients use in /ai routes."""
+    from src.backend.agents.advisor.agent import app as advisor
+    from src.backend.agents.application.agent import app as application
+
+    return {"advisor": advisor, "application": application}
 
 
-@app.get("/metrics")
-def metrics() -> Response:
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+def create_app(apps: dict[str, App] | None = None) -> FastAPI:
+    """Build the backend. Tests pass their own apps; production passes none (see served_apps)."""
+    sessions = SqliteSessionService(settings.session_db)
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        await sessions.close()
+
+    backend = FastAPI(title="Candidate Job-Fit Advisor", lifespan=lifespan)
+    backend.state.ai = ai.AiRuntime(served_apps() if apps is None else apps, sessions)
+    backend.include_router(ai.router)
+    backend.include_router(files.router)
+    backend.include_router(approvals.router)
+    # Every route except /healthz, /metrics and the docs needs a valid X-API-Key.
+    backend.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).hash_map)
+
+    @backend.get("/healthz")
+    def healthz() -> dict:
+        return {"status": "ok"}
+
+    @backend.get("/metrics")
+    def metrics() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    return backend
+
+
+app = create_app()
 
 if __name__ == "__main__":
     uvicorn.run("src.backend.app:app", host="127.0.0.1", port=8000)

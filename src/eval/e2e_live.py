@@ -1,4 +1,4 @@
-"""Live end-to-end run through the real backend: upload, session, /run, fetch the report.
+"""Live end-to-end run through the real backend: upload, session, /ai/run, fetch the report.
 
 Run: uv run python src/eval/e2e_live.py [--cv FILE] [--jd FILE ...] [--apply [--reject]]
 
@@ -14,13 +14,13 @@ import argparse
 import re
 import sys
 import time
-import uuid
 from datetime import UTC, datetime
 
 import httpx
 from fastapi.testclient import TestClient
 
-from src.backend.app import app
+from src.backend.agents.workflow.agent import app as workflow_app
+from src.backend.app import create_app, served_apps
 from src.config import settings
 from src.paths import CVS_DIR, DATA_DIR, JDS_DIR
 
@@ -32,29 +32,26 @@ DEFAULT_JDS = [
 ]
 
 
-def _run(client, headers, user, session, message):
-    r = client.post(
-        "/run",
-        headers=headers,
-        json={
-            "app_name": "application",
-            "user_id": user,
-            "session_id": session,
-            "new_message": message,
-        },
-    )
+def _events(client, headers, route, body):
+    r = client.post(route, headers=headers, json=body)
     r.raise_for_status()
     return r.json()
 
 
-def apply_for(client, headers, user, jd_file, approve):
-    session = uuid.uuid4().hex
-    client.post(
-        f"/apps/application/users/{user}/sessions",
-        json={"session_id": session, "state": {"jd_file": jd_file}},
+def apply_for(client, headers, jd_file, approve):
+    session = client.post(
+        "/ai/sessions",
+        json={"agent": "application", "state": {"jd_file": jd_file}},
         headers=headers,
-    ).raise_for_status()
-    events = _run(client, headers, user, session, {"role": "user", "parts": [{"text": "apply"}]})
+    )
+    session.raise_for_status()
+    session = session.json()["session_id"]
+    events = _events(
+        client,
+        headers,
+        "/ai/run",
+        {"agent": "application", "session_id": session, "message": "apply"},
+    )
     parts = [p for ev in events for p in (ev.get("content") or {}).get("parts", [])]
     request = next(
         (
@@ -78,14 +75,17 @@ def apply_for(client, headers, user, jd_file, approve):
     )
     print(f"\nWAITING FOR APPROVAL ({mine['status']}): to {mine['payload']['to']}")
     print(f"Subject: {mine['payload']['subject']}\n{mine['payload']['body']}\n")
-    answer = {
-        "functionResponse": {
-            "name": "adk_request_confirmation",
-            "id": request["id"],
-            "response": {"confirmed": approve},
-        }
-    }
-    events = _run(client, headers, user, session, {"role": "user", "parts": [answer]})
+    events = _events(
+        client,
+        headers,
+        "/ai/confirm",
+        {
+            "agent": "application",
+            "session_id": session,
+            "call_id": request["id"],
+            "confirmed": approve,
+        },
+    )
     texts = [
         p["text"]
         for ev in events
@@ -95,7 +95,7 @@ def apply_for(client, headers, user, jd_file, approve):
     print(f"You answered {'yes' if approve else 'no'}. Agent: {texts[-1] if texts else ''}")
 
 
-def chat_flow(args, headers, user) -> int:
+def chat_flow(args, headers) -> int:
     """The chat page's flow, without the browser: attach, ask to score, ask about it, apply."""
     from src.frontend.client import BackendClient
 
@@ -114,8 +114,8 @@ def chat_flow(args, headers, user) -> int:
             )
             return httpx.Response(r.status_code, content=r.content, headers=r.headers)
 
-    with TestClient(app) as raw:
-        chat = BackendClient("http://test", InProcess(raw), headers["X-API-Key"], user)
+    with TestClient(create_app()) as raw:
+        chat = BackendClient("http://test", InProcess(raw), headers["X-API-Key"])
         sid = chat.new_chat()  # files are attached to a chat, so it exists first
         chat.upload(args.cv, (CVS_DIR / args.cv).read_bytes(), "cv", sid)
         names = args.jd or DEFAULT_JDS
@@ -180,9 +180,10 @@ def main() -> int:
     print(f"Model: {settings.active_model} (provider {settings.llm_provider}); user {user}")
 
     if args.chat:
-        return chat_flow(args, headers, user)
+        return chat_flow(args, headers)
 
-    with TestClient(app) as client:
+    # the pipeline is not served in production (the chat agent starts it); this mode serves it too
+    with TestClient(create_app({**served_apps(), "workflow": workflow_app})) as client:
 
         def upload(path, kind):
             r = client.post(
@@ -196,23 +197,18 @@ def main() -> int:
 
         cv = upload(CVS_DIR / args.cv, "cv")
         jds = [upload(JDS_DIR / name, "jd") for name in (args.jd or DEFAULT_JDS)]
-        session = uuid.uuid4().hex
         r = client.post(
-            f"/apps/workflow/users/{user}/sessions",
-            json={"session_id": session, "state": {"cv_file": cv, "jd_files": jds}},
+            "/ai/sessions",
+            json={"agent": "workflow", "state": {"cv_file": cv, "jd_files": jds}},
             headers=headers,
         )
         r.raise_for_status()
+        session = r.json()["session_id"]
         started = time.perf_counter()
         r = client.post(
-            "/run",
+            "/ai/run",
             headers=headers,
-            json={
-                "app_name": "workflow",
-                "user_id": user,
-                "session_id": session,
-                "new_message": {"role": "user", "parts": [{"text": "rank these jobs"}]},
-            },
+            json={"agent": "workflow", "session_id": session, "message": "rank these jobs"},
         )
         r.raise_for_status()
         seconds = time.perf_counter() - started
@@ -230,7 +226,7 @@ def main() -> int:
         report = client.get(f"/reports/{match.group(1)}", headers=headers)
         report.raise_for_status()
         if args.apply:
-            apply_for(client, headers, user, jds[0], approve=not args.reject)
+            apply_for(client, headers, jds[0], approve=not args.reject)
 
     out_dir = DATA_DIR / "eval_runs"
     out_dir.mkdir(exist_ok=True)

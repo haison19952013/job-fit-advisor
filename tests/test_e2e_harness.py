@@ -1,53 +1,43 @@
-"""Sprint 1 done-when: a dummy agent is denied at the right step when called through /run.
+"""Sprint 1 done-when: a dummy agent is denied at the right step when called through /ai/run.
 
 Uses the scripted FakeLlm (no API key). In one turn the "analyst" agent emits: a valid echo,
 an echo with a smuggled extra argument, and send_application_email (a scope it does not hold).
 """
 
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
-from google.adk.cli.fast_api import get_fast_api_app
 
-from src.backend.api import approvals
-from src.backend.api.middleware import ApiKeyAuthMiddleware
-from src.backend.harness.users import UserStore
-from src.config import settings
+from src.backend.app import create_app
+from tests.demo_agents.harness_demo.agent import app as demo_app
 from tests.demo_agents.harness_demo.agent import harness
 
 ALICE = {"X-API-Key": "alice-key"}
-DEMO_AGENTS = str(Path(__file__).parent / "demo_agents")
+BOB = {"X-API-Key": "bob-key"}
 
 
 @pytest.fixture
 def client():
-    # A backend that serves only the scripted demo app (it is test code, not part of production),
-    # with the same auth middleware as src/backend/app.py.
-    app = get_fast_api_app(agents_dir=DEMO_AGENTS, web=False, use_local_storage=False)
-    app.include_router(approvals.router)
-    app.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).hash_map)
-
-    @app.get("/healthz")
-    def healthz() -> dict:
-        return {"status": "ok"}
-
-    with TestClient(app) as c:
+    # The real backend (routes, middleware, session store) serving only the scripted demo app,
+    # which is test code and not part of production.
+    with TestClient(create_app({"harness_demo": demo_app})) as c:
         yield c
 
 
-def run_turn(client, user="alice", key="alice-key", session="s1", body_user=None):
-    client.post(
-        f"/apps/harness_demo/users/{user}/sessions/{session}", json={}, headers={"X-API-Key": key}
-    )
+def new_session(client, key="alice-key", agent="harness_demo") -> str:
+    r = client.post("/ai/sessions", json={"agent": agent}, headers={"X-API-Key": key})
+    assert r.status_code == 200, r.text
+    return r.json()["session_id"]
+
+
+def run_turn(client, key="alice-key", session_id=None):
+    """Start a chat as the key's user (unless given one) and run the demo's one scripted turn."""
     return client.post(
-        "/run",
+        "/ai/run",
         headers={"X-API-Key": key},
         json={
-            "app_name": "harness_demo",
-            "user_id": body_user or user,
-            "session_id": session,
-            "new_message": {"role": "user", "parts": [{"text": "go"}]},
+            "agent": "harness_demo",
+            "session_id": session_id or new_session(client, key),
+            "message": "go",
         },
     )
 
@@ -63,7 +53,7 @@ def tool_responses(events):
 
 def test_agent_is_allowed_and_denied_at_the_right_step_through_run(client):
     before = len(harness.audit.rows())
-    r = run_turn(client, session="e2e-1")
+    r = run_turn(client)
     assert r.status_code == 200
 
     responses = tool_responses(r.json())
@@ -89,7 +79,7 @@ def test_denied_tool_never_executes(client, monkeypatch):
 
     sent = []
     monkeypatch.setattr(t, "send_application_email", lambda draft_id: sent.append(draft_id))
-    run_turn(client, session="e2e-2")
+    run_turn(client)
     assert sent == []
 
 
@@ -105,15 +95,16 @@ def test_public_paths_need_no_key(client):
     assert client.get("/healthz").status_code == 200
 
 
-def test_key_cannot_be_used_for_another_users_path(client):
-    r = client.post("/apps/harness_demo/users/bob/sessions/x", json={}, headers=ALICE)
-    assert r.status_code == 403
+def test_a_request_cannot_name_a_user(client):
+    # the user is the key's user: a user_id field is not part of any route, so it is refused
+    r = client.post("/ai/sessions", json={"agent": "harness_demo", "user_id": "bob"}, headers=ALICE)
+    assert r.status_code == 422
 
 
-def test_key_cannot_be_used_for_another_users_body(client):
-    client.post("/apps/harness_demo/users/alice/sessions/e2e-3", json={}, headers=ALICE)
-    r = run_turn(client, session="e2e-3", body_user="bob")
-    assert r.status_code == 403
+def test_another_users_session_is_not_found(client):
+    sid = new_session(client, "alice-key")
+    r = run_turn(client, "bob-key", session_id=sid)
+    assert r.status_code == 404
 
 
 def test_tool_calls_are_refused_when_the_session_user_does_not_match_the_key(client):
