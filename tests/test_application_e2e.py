@@ -18,7 +18,7 @@ from pydantic import Field
 
 import src.backend.tools.application_tools as tools
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents.application.builder import build_application
+from src.backend.agents.job_application.builder import build_job_application
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator
 from src.backend.harness.context import user_context
@@ -106,7 +106,7 @@ class Session:
     def __init__(self, harness, steps, state=None):
         app = App(
             name="apply",
-            root_agent=build_application(Script(steps=steps)),
+            root_agent=build_job_application(Script(steps=steps)),
             plugins=[HarnessPlugin(harness)],
         )
         self.runner = InMemoryRunner(app=app)

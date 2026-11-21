@@ -28,7 +28,7 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     # research: the web and the company database (a research source, so web:read). No db scope:
     # db:read would also let it list the user's uploaded files.
     "researcher": frozenset({"web:read", "web:search"}),
-    "application": frozenset(
+    "job_application": frozenset(
         {"email:draft", "email:send", "calendar:write", "memory:read", "approval:request"}
     ),
 }

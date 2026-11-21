@@ -1,5 +1,8 @@
 # Progress log
 
+## Rename (2026-11-21, branch `refactor/job-application-name`)
+- The Application agent is now `job_application` ("application" alone was ambiguous): folder `agents/job_application/`, harness identity and scope-matrix key, `/ai` route name, `build_job_application`, the attack suite's agent field. Tool names (`draft_application_email`, `send_application_email`) and `tools/application_tools.py` keep their names. Old audit rows still say `application`.
+
 ## Own API (2026-11-21, branch `refactor/own-api`)
 - Replaced ADK's `get_fast_api_app` with our own FastAPI app (`create_app()` in `src/backend/app.py`, routes in `src/backend/api/ai.py`). Why and what was left out: `docs/adk_notes.md`. Routes: `POST /ai/sessions` (the server picks the session id), `/ai/run`, `/ai/run/stream` (SSE), `/ai/confirm` (the user's yes or no for an approval), plus the unchanged `/files`, `/reports/{id}`, `/approvals`, `/healthz`, `/metrics`. Everything else, including ADK's artifact routes, is 404 (tested).
 - The user is the API key's user: no `user_id` in any URL or body, so "name another user" cannot be sent (422); another user's session id is 404. The middleware now only checks the key. `/ai/run` takes plain text, so a client cannot send a function response through it; `/ai/confirm` builds the one for an approval. The harness still decides whether the send may happen.

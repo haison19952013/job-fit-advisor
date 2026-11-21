@@ -32,7 +32,7 @@ Rules:
 """
 
 
-def build_application(model, name: str = "application") -> LlmAgent:
+def build_job_application(model, name: str = "job_application") -> LlmAgent:
     return LlmAgent(
         name=name,
         model=model,

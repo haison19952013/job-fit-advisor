@@ -2,7 +2,7 @@
 
 It reads no document text and cannot send email. It can run the scoring pipeline, show reports and
 confirm that a job can be applied to; the application itself is drafted by the Application agent
-and held for the user's approval (see agents/application/).
+and held for the user's approval (see agents/job_application/).
 """
 
 from google.adk.agents import LlmAgent
