@@ -51,16 +51,6 @@ def test_the_chat_page_greets_and_waits_for_a_message(backend):
     assert at.session_state.chat_session is None  # no backend session until the first message
 
 
-def test_the_approvals_page_lists_only_the_users_own_history(backend):
-    payload = {"to": "jobs@acme.test", "subject": "Application"}
-    backend.create("c1", "alice", "send_application_email", "h", payload, 900)
-    backend.create("c2", "bob", "send_application_email", "h", {"to": "bob@x.test"}, 900)
-    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "2_Approvals.py"), default_timeout=30).run()
-    assert not at.exception
-    text = " ".join(m.value for m in at.markdown)
-    assert "jobs@acme.test" in text and "bob@x.test" not in text and "pending" in text
-
-
 def test_the_client_finds_the_approval_request_in_a_run():
     events = [
         {"content": {"parts": [{"text": "drafting"}]}},
@@ -165,7 +155,7 @@ def logged_chat(backend):
 def open_logs(chat):
     """The Logs page with `chat` picked in the selector (the default is the newest chat, which in a
     test can be another test's chat created within the same clock tick)."""
-    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "3_Logs.py"), default_timeout=30).run()
+    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "2_Logs.py"), default_timeout=30).run()
     return at.selectbox[0].set_value(chat).run()
 
 
