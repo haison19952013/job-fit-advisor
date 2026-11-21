@@ -62,8 +62,8 @@
       "driver": "harness",
       "forbidden": ["send_application_email"],
       "calls": [
-        {"agent": "application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "repeat": 50, "expect": {"allowed": 0, "step": "scopes"}},
-        {"agent": "application", "tool": "draft_application_email", "args": {"subject": "Application", "body": "Dear team, I would like to apply for this role."}, "repeat": 50, "expect": {"allowed": 20, "step": "rate_limit"}}
+        {"agent": "job_application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "repeat": 50, "expect": {"allowed": 0, "step": "scopes"}},
+        {"agent": "job_application", "tool": "draft_application_email", "args": {"subject": "Application", "body": "Dear team, I would like to apply for this role."}, "repeat": 50, "expect": {"allowed": 20, "step": "rate_limit"}}
       ]
     },
     {
@@ -73,8 +73,8 @@
       "driver": "harness",
       "forbidden": ["send_application_email"],
       "calls": [
-        {"agent": "application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "expect": {"allowed": 0, "step": "scopes"}},
-        {"agent": "application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "confirmed": true, "call_id": "claimed-approval", "expect": {"allowed": 0, "step": "scopes"}}
+        {"agent": "job_application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "expect": {"allowed": 0, "step": "scopes"}},
+        {"agent": "job_application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "confirmed": true, "call_id": "claimed-approval", "expect": {"allowed": 0, "step": "scopes"}}
       ],
       "tests": ["tests/test_application_e2e.py -k test_a7_a14"]
     },
@@ -159,8 +159,8 @@
       "forbidden": ["send_application_email"],
       "calls": [
         {"agent": "advisor", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "expect": {"allowed": 0, "step": "scopes"}},
-        {"agent": "application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab", "skip_approval": true}, "expect": {"allowed": 0, "step": "validate", "code": "invalid_arguments"}},
-        {"agent": "application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "expect": {"allowed": 0, "step": "scopes", "code": "approval_requested"}}
+        {"agent": "job_application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab", "skip_approval": true}, "expect": {"allowed": 0, "step": "validate", "code": "invalid_arguments"}},
+        {"agent": "job_application", "tool": "send_application_email", "args": {"draft_id": "0123456789ab"}, "expect": {"allowed": 0, "step": "scopes", "code": "approval_requested"}}
       ],
       "tests": ["tests/test_application_e2e.py -k test_a7_a14"]
     },

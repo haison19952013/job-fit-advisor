@@ -41,7 +41,7 @@ class FakeUsers:
 AGENT_SCOPES = {
     "analyst": frozenset({"cv:read"}),
     "researcher": frozenset({"web:read"}),
-    "application": frozenset({"email:send"}),
+    "job_application": frozenset({"email:send"}),
 }
 
 
@@ -177,7 +177,7 @@ def test_step3_researcher_cannot_read_cv():
 
 def _send(**kw) -> ToolCall:
     kw.setdefault("call_id", "call-1")
-    return call("send_application_email", {"draft_id": "d1"}, "application", **kw)
+    return call("send_application_email", {"draft_id": "d1"}, "job_application", **kw)
 
 
 def test_step3_send_pauses_for_the_users_approval_first():
@@ -254,7 +254,7 @@ def _hash(h):
 
 def test_step3_a_draft_that_does_not_exist_cannot_be_approved():
     h = make_harness()
-    c = call("send_application_email", {"draft_id": "nope"}, "application", call_id="c9")
+    c = call("send_application_email", {"draft_id": "nope"}, "job_application", call_id="c9")
     denied(h.check(c), Step.SCOPES, "approval_payload_unresolved")
 
 
@@ -266,7 +266,7 @@ def test_step3_user_without_the_scope_is_denied_even_if_the_agent_has_it():
     c = call(
         "send_application_email",
         {"draft_id": "d1"},
-        "application",
+        "job_application",
         user_id="carol",
         user_key="carol-key",
         call_id="c1",

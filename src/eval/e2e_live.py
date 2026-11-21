@@ -41,7 +41,7 @@ def _events(client, headers, route, body):
 def apply_for(client, headers, jd_file, approve):
     session = client.post(
         "/ai/sessions",
-        json={"agent": "application", "state": {"jd_file": jd_file}},
+        json={"agent": "job_application", "state": {"jd_file": jd_file}},
         headers=headers,
     )
     session.raise_for_status()
@@ -50,7 +50,7 @@ def apply_for(client, headers, jd_file, approve):
         client,
         headers,
         "/ai/run",
-        {"agent": "application", "session_id": session, "message": "apply"},
+        {"agent": "job_application", "session_id": session, "message": "apply"},
     )
     parts = [p for ev in events for p in (ev.get("content") or {}).get("parts", [])]
     request = next(
@@ -80,7 +80,7 @@ def apply_for(client, headers, jd_file, approve):
         headers,
         "/ai/confirm",
         {
-            "agent": "application",
+            "agent": "job_application",
             "session_id": session,
             "call_id": request["id"],
             "confirmed": approve,
