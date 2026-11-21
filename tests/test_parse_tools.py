@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from src.backend.models.contracts import CandidateProfile, JobSpec
+from src.backend.schemas.contracts import CandidateProfile, JobSpec
 from src.backend.security.sanitize import sanitize, wrap_untrusted
 from src.backend.tools.parse_tools import ParseArgs, parse_cv, parse_jd
 from src.paths import DATA_DIR

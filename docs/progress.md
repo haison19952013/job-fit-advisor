@@ -1,5 +1,8 @@
 # Progress log
 
+## Rename (2026-11-21, branch `refactor/models-to-schemas`)
+- `src/backend/models/` is now `src/backend/schemas/` (it holds the Pydantic contracts, not LLM models). Only the folder changed; `contracts.py` and every class keep their names.
+
 ## Uploaded files in the artifact service (2026-11-21, branch `refactor/artifact-storage`)
 - Uploaded CV and JD bytes moved from our own `data/uploads/<user>/<kind>/` folders to ADK's `FileArtifactService` (`data/artifacts/`, setting `ARTIFACTS_DIR`). New `src/backend/services/artifacts.py` (`put_file`, `get_file`, one fixed app name, kind in the file name); `POST /files` and `parse_cv`/`parse_jd` use it. File ids, the `uploads` table, the 5 MB / type / `%PDF-` checks, the sample-folder fallback and every route are unchanged. Why the service is called directly: `docs/adk_notes.md`.
 - `UPLOADS_DIR` is gone; the parse code reads bytes from the store or the sample folder through one function (`_text_from_bytes`). No migration of old `data/uploads/*` (dev data; delete it by hand, its rows would answer `file_not_found`).
@@ -152,7 +155,7 @@ One folder per agent under `src/backend/agents/`: `advisor/` (was `job_chat`), `
 ## Sprint 2, day 2 (parse tools)
 - `parse_cv` / `parse_jd` (`src/backend/tools/parse_tools.py`): no LLM. Input is `file_id` (bare file name, looked up inside `data/cvs` or `data/jds`, PDF magic bytes checked) or pasted `text`. Output is sanitized text between `<<<UNTRUSTED_*_START id=...>>>` markers with a random id, plus `suspicious` and `flags`. Scopes `cv:read` / `jd:read`, rate limits 20/min and 40/min. Registered in the registry; wiring to the Analyst is day 3.
 - `src/backend/security/sanitize.py`: NFKC, removes zero-width/bidi/tag characters, flags instruction-like phrases, forged delimiters, caps length. Flags do not block; they travel to `JobSpec.suspicious_content`.
-- Contracts in `src/backend/models/contracts.py` (`CandidateProfile`, `JobSpec`, unknown by default); ground-truth labels validate against them.
+- Contracts in `src/backend/schemas/contracts.py` (`CandidateProfile`, `JobSpec`, unknown by default); ground-truth labels validate against them.
 - opendataloader `sanitize` is NOT used (it masks emails/URLs). markdown vs text output is identical on our PDFs; markdown kept.
 - 118 tests pass.
 

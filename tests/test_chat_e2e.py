@@ -27,7 +27,7 @@ from src.backend.harness.context import user_context
 from src.backend.harness.core import Harness, ToolCall
 from src.backend.harness.policy import AGENT_SCOPES
 from src.backend.harness.registry import ToolRegistry
-from src.backend.models.contracts import FitResult, ScoreSet
+from src.backend.schemas.contracts import FitResult, ScoreSet
 from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.store import WorkStore, set_store
 from src.backend.tools.application_tools import register_application_tools

@@ -28,7 +28,7 @@ from src.backend.harness.auth import Authenticator
 from src.backend.harness.core import Harness, ToolCall
 from src.backend.harness.policy import AGENT_SCOPES
 from src.backend.harness.registry import ToolRegistry
-from src.backend.models.contracts import JobSpec
+from src.backend.schemas.contracts import JobSpec
 from src.backend.security.sanitize import sanitize
 from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.store import WorkStore, set_store

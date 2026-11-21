@@ -13,7 +13,7 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 from pydantic import Field
 
-from src.backend.models.contracts import FitAssessment, Gap, Match, ScoreSet
+from src.backend.schemas.contracts import FitAssessment, Gap, Match, ScoreSet
 from src.backend.security.evidence import validate_evidence
 from src.backend.services.fit_scoring import build_result
 from src.backend.services.store import WorkStore, get_store, set_store

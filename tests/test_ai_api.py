@@ -17,7 +17,7 @@ from src.backend.harness.auth import Authenticator
 from src.backend.harness.core import Harness
 from src.backend.harness.policy import AGENT_SCOPES, CANDIDATE_SCOPES
 from src.backend.harness.registry import ToolRegistry
-from src.backend.models.contracts import FitAssessment, JobSpec, Match, ScoreSet
+from src.backend.schemas.contracts import FitAssessment, JobSpec, Match, ScoreSet
 from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.fit_scoring import build_result
 from src.backend.services.store import WorkStore, set_store

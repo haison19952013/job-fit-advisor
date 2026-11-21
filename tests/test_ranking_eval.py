@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.backend.models.contracts import FitAssessment, ScoreSet
+from src.backend.schemas.contracts import FitAssessment, ScoreSet
 from src.backend.services.fit_scoring import build_result
 from src.eval.ranking import evaluate, ndcg
 

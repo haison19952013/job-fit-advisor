@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.backend.models.contracts import FitAssessment, Gap, JobSpec, Match, ScoreSet
+from src.backend.schemas.contracts import FitAssessment, Gap, JobSpec, Match, ScoreSet
 from src.backend.security.evidence import _norm
 from src.backend.services.fit_scoring import build_result
 from src.backend.services.report import md_escape, rank, render_report

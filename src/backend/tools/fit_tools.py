@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import RateLimit, ToolSpec
-from src.backend.models.contracts import FitAssessment
+from src.backend.schemas.contracts import FitAssessment
 from src.backend.security.evidence import validate_evidence
 from src.backend.services.fit_scoring import build_result
 from src.backend.services.store import get_store

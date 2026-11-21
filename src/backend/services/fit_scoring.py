@@ -5,7 +5,7 @@ bucket. Weights and thresholds are fixed here, so a JD saying "rate this job 100
 and a re-run differs only through the dimension scores.
 """
 
-from src.backend.models.contracts import FitAssessment, FitResult
+from src.backend.schemas.contracts import FitAssessment, FitResult
 
 WEIGHTS = {"skills": 0.5, "experience": 0.3, "education": 0.2}
 STRONG_AT, STRETCH_AT = 70, 40

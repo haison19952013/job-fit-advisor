@@ -12,7 +12,7 @@ from google.adk.tools.google_search_agent_tool import (
     create_google_search_agent,
 )
 
-from src.backend.models.contracts import CompanySnapshot
+from src.backend.schemas.contracts import CompanySnapshot
 from src.backend.tools.research_tools import fetch_url, get_company_profile
 
 INSTRUCTION = """\
