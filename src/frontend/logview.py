@@ -74,7 +74,7 @@ def verdict(call: dict) -> str:
 def where(item: dict) -> str:
     """Which chat an item belongs to, for the lists that mix chats."""
     chat = item.get("session_id") or item.get("trace_id")
-    return f" · :gray[chat {chat[:8]}]" if chat else " · :gray[no chat recorded]"
+    return f" · :gray[chat {chat}]" if chat else " · :gray[no chat recorded]"
 
 
 def show_approval(row: dict, with_chat: bool = False) -> None:
