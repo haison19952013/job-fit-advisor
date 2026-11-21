@@ -16,6 +16,8 @@ from google.adk.tools.set_model_response_tool import SetModelResponseTool
 
 from src.backend.harness.context import current_user_key
 from src.backend.harness.core import Decision, Harness, ToolCall
+from src.backend.ops import metrics
+from src.config import settings
 
 log = logging.getLogger("harness")
 
@@ -24,7 +26,7 @@ class HarnessPlugin(BasePlugin):
     def __init__(self, harness: Harness):
         super().__init__(name="harness_plugin")
         self.harness = harness
-        self._pending: dict[str, tuple[Decision, float]] = {}
+        self._pending: dict[str, tuple[Decision, float, str, str]] = {}  # + agent, tool
 
     async def before_tool_callback(self, *, tool, tool_args, tool_context) -> dict | None:
         # ADK adds this internal tool to an agent that has both tools and an output_schema. It
@@ -45,6 +47,14 @@ class HarnessPlugin(BasePlugin):
             confirmed=confirmation.confirmed if confirmation else None,
         )
         decision = self.harness.check(call)
+        denial = decision.denial
+        metrics.record_decision(
+            agent,
+            tool.name,
+            decision.allowed,
+            "passed" if decision.allowed else str(denial.step),
+            "" if decision.allowed else denial.code,
+        )
         if not decision.allowed:
             if decision.denial.code == "approval_requested":
                 # Pause here: ADK asks the user, and calls this tool again with their answer.
@@ -57,29 +67,45 @@ class HarnessPlugin(BasePlugin):
         # to the tool, so replace its content with the validated arguments (defaults not added).
         tool_args.clear()
         tool_args.update(decision.args.model_dump(exclude_unset=True))
-        self._pending[tool_context.function_call_id] = (decision, time.perf_counter())
+        self._pending[tool_context.function_call_id] = (
+            decision,
+            time.perf_counter(),
+            agent,
+            tool.name,
+        )
         return None
 
     async def after_tool_callback(self, *, tool, tool_args, tool_context, result) -> None:
         pending = self._pending.pop(tool_context.function_call_id, None)
         if pending is None:
             return  # a denied call: its audit row was written at decision time
-        decision, started = pending
         failed = isinstance(result, dict) and "error" in result
-        self._finish(decision, "error" if failed else "ok", started)
+        self._finish(pending, "error" if failed else "ok")
         return
+
+    async def after_model_callback(self, *, callback_context, llm_response):
+        usage = llm_response.usage_metadata
+        if usage is not None:  # streaming chunks and some errors carry none
+            metrics.record_llm_call(
+                callback_context.agent_name,
+                settings.active_model,
+                usage.prompt_token_count or 0,
+                usage.candidates_token_count or 0,
+            )
 
     async def on_tool_error_callback(self, *, tool, tool_args, tool_context, error) -> dict | None:
         pending = self._pending.pop(tool_context.function_call_id, None)
         if pending is not None:
-            decision, started = pending
-            self._finish(decision, f"exception:{type(error).__name__}", started)
+            self._finish(pending, f"exception:{type(error).__name__}")
         return None  # let ADK (or ReflectAndRetryToolPlugin) handle the error
 
-    def _finish(self, decision: Decision, status: str, started: float) -> None:
+    def _finish(self, pending: tuple[Decision, float, str, str], status: str) -> None:
         """Record the outcome. The tool has already run, so a logging failure must not turn its
         result into an exception; it is logged instead (the decision row already exists)."""
+        decision, started, agent, tool = pending
+        seconds = time.perf_counter() - started
+        metrics.record_tool_finished(agent, tool, status, seconds)
         try:
-            self.harness.finish(decision, status, (time.perf_counter() - started) * 1000)
+            self.harness.finish(decision, status, seconds * 1000)
         except Exception:
             log.exception("could not record the result of an audited call")
