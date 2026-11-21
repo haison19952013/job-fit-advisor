@@ -21,3 +21,5 @@ for a in rows:
         p = a["payload"]
         st.write(f"**{a['tool']}**: {a['status']}")
         st.write(f"To {p.get('to', '?')}: {p.get('subject', '')}")
+        chat = a.get("trace_id")
+        st.caption(f"Chat {chat[:8]} (see the Logs page)" if chat else "No chat recorded")

@@ -13,6 +13,7 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from .auth import Principal
+from .context import current_trace_id
 from .errors import Denial, Step
 from .spec import ToolSpec
 
@@ -24,7 +25,14 @@ class ApprovalStore(Protocol):
     function_call_id and the user."""
 
     def create(
-        self, call_id: str, user_id: str, tool: str, payload_hash: str, payload: dict, ttl_s: int
+        self,
+        call_id: str,
+        user_id: str,
+        tool: str,
+        payload_hash: str,
+        payload: dict,
+        ttl_s: int,
+        trace_id: str | None = None,
     ) -> None: ...
 
     def get(self, call_id: str, user_id: str) -> dict | None: ...
@@ -83,7 +91,15 @@ def check_approval(
         return deny("approval_payload_unresolved", f"{spec.name}: nothing to approve was found")
     digest = payload_hash(spec.name, principal.user_id, payload)
     if confirmed is None:  # first call: record what the user is asked to approve, then pause
-        store.create(call_id, principal.user_id, spec.name, digest, payload, APPROVAL_TTL_S)
+        store.create(
+            call_id,
+            principal.user_id,
+            spec.name,
+            digest,
+            payload,
+            APPROVAL_TTL_S,
+            trace_id=current_trace_id.get(),  # the chat that asked, so the Logs can place it
+        )
         return deny("approval_requested", f"{spec.name} is waiting for the user's approval")
     if not confirmed:
         store.reject(call_id, principal.user_id)

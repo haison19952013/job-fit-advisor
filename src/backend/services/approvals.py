@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS tool_approvals (
     payload_hash TEXT NOT NULL, payload TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     created_at REAL NOT NULL, expires_at REAL NOT NULL, decided_at REAL,
+    trace_id TEXT,
     PRIMARY KEY (id, user_id)
 );
 """
@@ -30,17 +31,36 @@ class SqliteApprovalStore:
         self._clock = clock
         with self._lock, self._conn:
             self._conn.executescript(_SCHEMA)
+            columns = {r["name"] for r in self._conn.execute("PRAGMA table_info(tool_approvals)")}
+            if "trace_id" not in columns:  # a database made before approvals knew their chat
+                self._conn.execute("ALTER TABLE tool_approvals ADD COLUMN trace_id TEXT")
 
     def create(
-        self, call_id: str, user_id: str, tool: str, payload_hash: str, payload: dict, ttl_s: int
+        self,
+        call_id: str,
+        user_id: str,
+        tool: str,
+        payload_hash: str,
+        payload: dict,
+        ttl_s: int,
+        trace_id: str | None = None,
     ) -> None:
         now = self._clock()
         with self._lock, self._conn:  # OR IGNORE: a retried first call must not reset the row
             self._conn.execute(
                 "INSERT OR IGNORE INTO tool_approvals "
-                "(id, user_id, tool, payload_hash, payload, created_at, expires_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (call_id, user_id, tool, payload_hash, json.dumps(payload), now, now + ttl_s),
+                "(id, user_id, tool, payload_hash, payload, created_at, expires_at, trace_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    call_id,
+                    user_id,
+                    tool,
+                    payload_hash,
+                    json.dumps(payload),
+                    now,
+                    now + ttl_s,
+                    trace_id,
+                ),
             )
 
     def get(self, call_id: str, user_id: str) -> dict | None:
@@ -69,12 +89,13 @@ class SqliteApprovalStore:
             )
         return cur.rowcount == 1
 
-    def list_for_user(self, user_id: str) -> list[dict]:
+    def list_for_user(self, user_id: str, trace_id: str | None = None) -> list[dict]:
+        """The user's approvals, newest first; `trace_id` keeps only those asked in one chat."""
+        sql, args = "SELECT * FROM tool_approvals WHERE user_id = ?", [user_id]
+        if trace_id is not None:
+            sql, args = sql + " AND trace_id = ?", [*args, trace_id]
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT * FROM tool_approvals WHERE user_id = ? ORDER BY created_at DESC",
-                (user_id,),
-            ).fetchall()
+            rows = self._conn.execute(sql + " ORDER BY created_at DESC", args).fetchall()
         return [self._row(r) for r in rows]
 
     def _row(self, row: sqlite3.Row) -> dict:

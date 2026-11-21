@@ -192,10 +192,36 @@ def test_the_logs_page_can_show_only_the_problems(logged_chat):
 
 
 def test_the_recent_calls_view_lists_the_users_own_calls(logged_chat):
-    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "3_Logs.py"), default_timeout=30).run()
-    at.segmented_control[0].set_value("Recent tool calls").run()
+    at = open_logs("All chats")
     assert not at.exception
-    assert "send_application_email" in page_text(at)
+    text = page_text(at)
+    assert "send_application_email" in text and f"chat {logged_chat[:8]}" in text
+
+
+def test_the_logs_page_shows_the_approval_inside_its_chat(logged_chat):
+    from src.backend.services.approvals import SqliteApprovalStore
+
+    store = SqliteApprovalStore(settings.app_db)
+    payload = {"to": "jobs@acme.test", "subject": "Application"}
+    store.create("c1", "alice", "send_application_email", "h", payload, 900, trace_id=logged_chat)
+    store.close()
+    text = page_text(open_logs(logged_chat))
+    assert "approval → send_application_email" in text and "waiting for your answer" in text
+    assert "jobs@acme.test" in text
+
+
+def test_the_logs_page_filters_by_day_and_always_shows_the_fixed_user(logged_chat):
+    import datetime
+
+    at = open_logs(logged_chat)
+    assert at.text_input[0].value == "alice" and at.text_input[0].disabled
+    assert "list_my_files" in page_text(at)
+    long_ago = datetime.date(2020, 1, 1)
+    at.date_input[0].set_value((long_ago, long_ago)).run()
+    assert "list_my_files" not in page_text(at) and "Nothing matches" in at.info[0].value
+    today = datetime.date.today()
+    at.date_input[0].set_value((today, today)).run()
+    assert "list_my_files" in page_text(at)
 
 
 def test_text_we_did_not_write_cannot_draw_a_link_or_colour_in_the_logs():

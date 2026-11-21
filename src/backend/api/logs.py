@@ -17,9 +17,11 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from src.backend.api.ai import AIRuntime, runtime
+from src.backend.api.approvals import item as approval_item
 from src.backend.api.files import current_user
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.trace import steps_of
+from src.backend.services.approvals import SqliteApprovalStore
 from src.config import settings
 
 router = APIRouter(prefix="/logs", tags=["logs"])
@@ -53,6 +55,7 @@ def _tool_call(row: dict) -> dict:
     return {
         "kind": "tool_call",
         "ts": row["ts"],
+        "session_id": row["trace_id"],  # the chat it ran in (None for older rows)
         "agent": row["agent_id"],
         # an unknown tool is audited under whatever name the model gave it: never show that raw
         "tool": row["tool"] if _TOOL_NAME.fullmatch(row["tool"]) else "(unknown tool)",
@@ -73,6 +76,14 @@ def _read_audit(read) -> tuple[list[dict], bool]:
         return [_tool_call(r) for r in rows], truncated
     finally:
         audit.close()
+
+
+def _read_approvals(user: str, session_id: str) -> list[dict]:
+    store = SqliteApprovalStore(settings.app_db)
+    try:
+        return [approval_item(r) for r in store.list_for_user(user, trace_id=session_id)]
+    finally:
+        store.close()
 
 
 async def _load(rt: AIRuntime, user: str, agent: str, session_id: str):
@@ -105,6 +116,7 @@ async def chats(request: Request) -> list[dict]:
         out.append(
             {
                 "session_id": session_id,
+                "user": user,
                 "agent": agent,
                 "last_update": _iso(updated),
                 "title": first[:TITLE_CHARS] or "(no message yet)",
@@ -122,10 +134,18 @@ async def chat_log(session_id: str, request: Request) -> dict:
         raise HTTPException(404, "chat not found")
     agent, session = await _find_chat(rt, user, session_id)
     calls, truncated = _read_audit(lambda a: a.for_trace(user, session_id, MAX_CALLS_PER_CHAT))
+    approvals = _read_approvals(user, session_id)
     timeline = sorted(
-        _messages(session) + calls, key=lambda item: datetime.fromisoformat(item["ts"])
+        _messages(session) + calls + approvals,
+        key=lambda item: datetime.fromisoformat(item["ts"]),
     )
-    return {"session_id": session_id, "agent": agent, "timeline": timeline, "truncated": truncated}
+    return {
+        "session_id": session_id,
+        "user": user,
+        "agent": agent,
+        "timeline": timeline,
+        "truncated": truncated,
+    }
 
 
 @router.get("/tool-calls")

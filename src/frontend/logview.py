@@ -5,7 +5,7 @@ The backend decides what each step's status is (src/backend/harness/trace.py); t
 
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 import streamlit as st
 
@@ -37,9 +37,25 @@ def clock(ts: str) -> str:
     return datetime.fromisoformat(ts).astimezone().strftime("%H:%M:%S")
 
 
-def is_problem(call: dict) -> bool:
-    """A call the harness refused or paused, or whose tool failed."""
-    return call["decision"] == "deny" or call["result"] not in (None, "ok")
+APPROVAL_COLORS = {"pending": "orange", "used": "green", "rejected": "red", "expired": "gray"}
+APPROVAL_TEXT = {
+    "pending": "waiting for your answer",
+    "used": "approved and used",
+    "rejected": "you said no",
+    "expired": "ran out of time",
+}
+
+
+def day(ts: str) -> date:
+    """The viewer's local calendar day of an ISO timestamp (what the date filter compares)."""
+    return datetime.fromisoformat(ts).astimezone().date()
+
+
+def is_problem(item: dict) -> bool:
+    """A call the harness refused or paused, whose tool failed, or an approval that was not used."""
+    if item["kind"] == "approval":
+        return item["status"] in ("rejected", "expired")
+    return item["decision"] == "deny" or item["result"] not in (None, "ok")
 
 
 def verdict(call: dict) -> str:
@@ -55,11 +71,30 @@ def verdict(call: dict) -> str:
     return ":green[allowed]"
 
 
-def show_tool_call(call: dict) -> None:
+def where(item: dict) -> str:
+    """Which chat an item belongs to, for the lists that mix chats."""
+    chat = item.get("session_id") or item.get("trace_id")
+    return f" · :gray[chat {chat[:8]}]" if chat else " · :gray[no chat recorded]"
+
+
+def show_approval(row: dict, with_chat: bool = False) -> None:
+    payload = row["payload"]
+    with st.container(border=True):
+        st.markdown(
+            f"**approval → {plain(row['tool'])}** · "
+            f":{APPROVAL_COLORS[row['status']]}[{APPROVAL_TEXT[row['status']]}]"
+            f" · :gray[{clock(row['ts'])}]" + (where(row) if with_chat else "")
+        )
+        st.caption(
+            f"To {plain(str(payload.get('to', '?')))}: {plain(str(payload.get('subject', '')))}"
+        )
+
+
+def show_tool_call(call: dict, with_chat: bool = False) -> None:
     with st.container(border=True):
         st.markdown(
             f"**{plain(call['agent'])} → {plain(call['tool'])}** · {verdict(call)}"
-            f" · :gray[{clock(call['ts'])}]"
+            f" · :gray[{clock(call['ts'])}]" + (where(call) if with_chat else "")
         )
         with st.container(horizontal=True):
             for number, step in enumerate(call["steps"], start=1):

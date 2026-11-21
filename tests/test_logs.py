@@ -186,3 +186,71 @@ def test_recent_tool_calls_never_include_another_users_rows(client):
     bob_times = {r["ts"] for r in harness.audit.rows(user_id="bob")}
     assert mine and {c["ts"] for c in mine} <= alice_times
     assert not ({c["ts"] for c in mine} & bob_times)
+
+
+def ask_approval(sid, user="alice", call_id=None, to="jobs@acme.test"):
+    """An approval row as the harness writes it when it pauses a send inside chat `sid`."""
+    from src.backend.services.approvals import SqliteApprovalStore
+    from src.config import settings
+
+    store = SqliteApprovalStore(settings.app_db)
+    store.create(
+        call_id or f"call-{sid}",
+        user,
+        "send_application_email",
+        "h",
+        {"to": to, "subject": "Hi"},
+        900,
+        trace_id=sid,
+    )
+    store.close()
+
+
+def test_an_approval_shows_up_in_the_chat_it_was_asked_in_and_nowhere_else(client):
+    mine, other = new_session(client), new_session(client)
+    ask_approval(mine)
+    ask_approval(other, to="other@acme.test")
+    items = log_of(client, mine).json()["timeline"]
+    approvals = [i for i in items if i["kind"] == "approval"]
+    assert [a["payload"]["to"] for a in approvals] == ["jobs@acme.test"]
+    assert approvals[0]["status"] == "pending" and approvals[0]["trace_id"] == mine
+    assert not [i for i in log_of(client, other).json()["timeline"] if "jobs@acme" in str(i)]
+
+
+def test_another_users_approval_in_my_chat_id_is_not_shown(client):
+    sid = new_session(client)
+    ask_approval(sid, user="bob", to="bob@x.test")
+    assert not [i for i in log_of(client, sid).json()["timeline"] if i["kind"] == "approval"]
+    assert [a["trace_id"] for a in client.get("/approvals", headers=BOB).json()] == [sid]
+
+
+def test_the_approvals_route_gives_each_row_a_time_and_its_chat(client):
+    sid = new_session(client)
+    ask_approval(sid)
+    rows = client.get("/approvals", headers=ALICE).json()
+    row = next(r for r in rows if r["trace_id"] == sid)
+    assert row["kind"] == "approval" and "T" in row["ts"]
+
+
+def test_an_old_approvals_table_gets_the_chat_column_when_it_is_opened(tmp_path):
+    import sqlite3
+
+    from src.backend.services.approvals import SqliteApprovalStore
+
+    path = str(tmp_path / "old.db")
+    old = sqlite3.connect(path)
+    old.execute(
+        "CREATE TABLE tool_approvals (id TEXT NOT NULL, user_id TEXT NOT NULL, tool TEXT NOT NULL,"
+        " payload_hash TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',"
+        " created_at REAL NOT NULL, expires_at REAL NOT NULL, decided_at REAL,"
+        " PRIMARY KEY (id, user_id))"
+    )
+    old.execute(
+        "INSERT INTO tool_approvals VALUES ('c', 'alice', 'send', 'h', '{}', 'pending', 1, 9e9, NULL)"
+    )
+    old.commit()
+    old.close()
+    store = SqliteApprovalStore(path)
+    assert store.list_for_user("alice")[0]["trace_id"] is None  # old rows have no chat
+    store.create("c2", "alice", "send", "h", {}, 900, trace_id="abc")
+    assert store.list_for_user("alice", trace_id="abc")[0]["id"] == "c2"
