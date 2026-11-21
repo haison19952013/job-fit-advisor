@@ -1,0 +1,68 @@
+{
+  "uid": "harness",
+  "title": "Harness",
+  "tags": ["harness"],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Tool calls allowed",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(harness_tool_calls_total{decision=\"allowed\"}[$__range])) or vector(0)" }],
+      "fieldConfig": { "defaults": { "decimals": 0, "color": { "mode": "fixed", "fixedColor": "green" } }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Tool calls denied",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(harness_tool_calls_total{decision=\"denied\"}[$__range])) or vector(0)" }],
+      "fieldConfig": { "defaults": { "decimals": 0, "color": { "mode": "fixed", "fixedColor": "red" } }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Model cost (USD)",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(llm_cost_usd_total[$__range])) or vector(0)" }],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 4 }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Model tokens",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(llm_tokens_total[$__range])) or vector(0)" }],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] }
+    },
+    {
+      "id": 5, "type": "barchart", "title": "Denials by harness step",
+      "description": "Which of the six steps stopped the call: validate, auth, scopes, rate_limit, audit.",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "sum by (step) (increase(harness_tool_calls_total{decision=\"denied\"}[$__range]))" }],
+      "options": { "xField": "step", "legend": { "showLegend": false } }
+    },
+    {
+      "id": 6, "type": "table", "title": "Denials by agent, tool and reason",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "sum by (agent, tool, step, code) (increase(harness_tool_calls_total{decision=\"denied\"}[$__range])) > 0" }],
+      "transformations": [{ "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "denials" } } }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Tool latency p95 (seconds)",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "legendFormat": "{{tool}}", "expr": "histogram_quantile(0.95, sum by (le, tool) (rate(harness_tool_seconds_bucket[1m])))" }],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Model tokens per agent",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "legendFormat": "{{agent}} {{direction}}", "expr": "sum by (agent, direction) (increase(llm_tokens_total[1m]))" }],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    }
+  ]
+}
