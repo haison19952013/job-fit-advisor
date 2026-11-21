@@ -7,6 +7,7 @@
 (The scoring pipeline's retry of a flaky model and a send that fails at the mail server are tested in
 test_pipeline_e2e.py and test_application_e2e.py.)
 """
+# ruff: noqa: F811  (the env fixture is imported from test_chat_e2e and used as an argument)
 
 from google.adk.models.base_llm import BaseLlm
 
@@ -16,7 +17,7 @@ from src.backend.tools.research_company_tool import ResearchTool
 from tests.test_chat_e2e import chat, env  # noqa: F401  (env is a fixture)
 
 
-def test_fi1_when_the_audit_log_is_down_no_tool_runs_and_the_chat_survives(env, monkeypatch):  # noqa: F811
+def test_fi1_when_the_audit_log_is_down_no_tool_runs_and_the_chat_survives(env, monkeypatch):
     store, harness = env
 
     def tool_ran(*a, **k):
@@ -39,7 +40,7 @@ class DownModel(BaseLlm):
 
 def test_fi2_when_the_research_model_is_down_the_chat_gets_an_error_and_carries_on(
     env, monkeypatch
-):  # noqa: F811
+):
     _store, harness = env
     research_tools.register_research_tools(harness.registry)
     out = chat(

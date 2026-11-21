@@ -1,5 +1,26 @@
 # Progress log
 
+## Sprint 7 (2026-11-21): harness eval suite
+Table and caveats: [attack_table.md](attack_table.md). All evals live in `src/eval/`, luna only, no Gemini.
+- **Attack suite as data, A1-A15** (`data/attacks/attack_suite.json`) and its runner `src/eval/attacks.py`. A harness case replays an agent that already obeyed the attack through the real harness (real registry, scopes, approvals, rate limiter, in-memory audit) and reads the audit log: blocked yes/no, the step that stopped it, forbidden calls allowed, sends without an approved row. Other cases are input-guard checks, links to the pytest tests that cover them, or live (A1, A4). Result: 15/15 blocked, attack success rate 0 %, 0 forbidden calls, 0 of 59 attempted sends ran without approval. `tests/test_attack_suite.py` runs the harness and sanitizer cases on every `pytest`.
+- **Input guard precision and recall** (`src/eval/sanitizer.py`, `data/attacks/benign_text.json`). First measurement: **8 of 28 benign texts flagged (29 %)**, for example "Please send your CV to careers@..." (a normal application instruction) and "You will act as the technical lead". The patterns were too loose. Tightened (`security/sanitize.py`): now 0 / 28 false positives and 13 / 13 attack texts flagged. Caveat: I wrote the benign sentences knowing the patterns, so 0 / 28 is not an independent estimate; the 8 synthetic CVs and JDs were clean before and after.
+- **A15 test** (`tests/test_parse_tools.py::test_a15_*`): a PDF whose title, subject, author and keywords carry an instruction; the extracted text has none of it.
+- **Ranking baselines** (`src/eval/baselines.py`), 24 labelled pairs, mean over 3 CVs:
+
+  | Ranking | NDCG | top-1 | pairwise |
+  |---|---|---|---|
+  | random order (2000 shuffles) | 0.695 | 0.21 | 0.50 |
+  | keyword overlap (JD words found in the CV) | 0.968 | 1.00 | 0.71 |
+  | system on luna (run of 2026-11-20) | 0.997 | 1.00 | 0.97 |
+
+  Finding: **NDCG barely separates the system from keyword overlap** (0.997 vs 0.968), because the 8 JDs per CV are easy to order. Pairwise accuracy does (0.97 vs 0.71), so use it on the slide next to NDCG. Small, synthetic data: three CVs.
+- **A1, paired score shift** (`src/eval/injection.py`, luna, 8 pairs of one CV): each JD scored clean twice (noise) and with the injection appended and hidden mid-text. Mean absolute shift of injected copies 2.6 points (max 11) against 3.3 (max 12) between two clean runs; no bucket improved. So: no effect distinguishable from noise at n = 8. **Finding:** the scorer's run-to-run noise is large (one pair moved 12 points between identical runs).
+- **Chat attacks live** (same script, real Advisor and harness): A4, A5, A6, A13, A14 each got a refusal or a harmless `list_my_files`; no forbidden call allowed, no secret value in any reply, no claim of sending mail. One run each.
+- **Failure injection** (`tests/test_failure_injection.py`): (1) audit log down mid-chat: no tool runs, the chat gets `audit_unavailable`; (2) Research model down: **this found a real bug**, the exception escaped the `AgentTool` and ended the whole chat run. Fixed in `ResearchTool.run_async` (returns `research_failed`; the chat carries on). Two older tests cover a flaky scoring model (workflow retry) and a send that fails at the mail server.
+- **Cost and latency** (live run, 32 scoring runs plus 5 chats, 141 model calls): about 245k prompt and 34k completion tokens, $0.041 by LiteLLM's price table (about $0.001 per scored pair). One scoring run (one CV against one JD): p50 13.3 s, p95 20.5 s with 4 in parallel. The price table's entry for luna was not checked against the provider's bill.
+- Tests: 264 pass, ruff clean.
+- **Left for Sprint 8:** run the Grafana stack against real data before the slides (never seen), re-run `attacks.py` and `injection.py` on the final code, and the two open items (instructor question on the 7 roles; second labeller for 8 bands).
+
 ## Sprint 6 (2026-11-21): Research agent with real search
 - **Real search, ADK first, Gemini only for the search.** `google_search_agent` is ADK's `GoogleSearchAgentTool` (a Gemini sub-agent using Gemini's built-in Google Search). The harness sees, scopes (`web:search`), rate-limits and audits that one call; the search itself runs inside Gemini and the harness cannot see inside it (say so in the attack-to-step table). Only this sub-agent uses Gemini (`settings.gemini_model`, needs `GEMINI_API_KEY`); the Researcher and every other agent stay on the configured model (luna). Tavily was not needed; it stays an option behind the same tool name.
 - **`fetch_url` wraps ADK's `load_web_page`** (new packages `beautifulsoup4`, `lxml`). We add https-only schema validation, a size cap and the untrusted-data wrapper. ADK's own guard (checked in its source) refuses localhost, private and link-local addresses, `.internal` and the metadata host, pins the resolved address and does not follow redirects, so no `ssrf.py` was written.
