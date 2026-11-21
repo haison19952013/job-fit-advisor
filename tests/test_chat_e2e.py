@@ -7,7 +7,6 @@ that it never sees document text, and that it cannot send email whatever the cha
 
 import asyncio
 import re
-import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -37,6 +36,7 @@ from src.backend.tools.parse_tools import register_parse_tools
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
 from tests.test_pipeline_e2e import RoleModel
 
+SESSION = "c" * 32  # the chat the test files are attached to
 CV = "cv_02_ml_engineer.txt"
 JDS = ["jd_02_northwind_junior_analyst.txt", "jd_03_northwind_staff_robotics.txt"]
 
@@ -70,9 +70,9 @@ def env(monkeypatch):
     set_store(store)
     monkeypatch.setattr(pipeline, "get_model", lambda: RoleModel())
     for user in (EVAL_USER, "someone-else"):
-        store.put_upload(user, CV, "cv", "my cv.txt")
+        store.put_upload(user, CV, "cv", "my cv.txt", SESSION)
         for j in JDS:
-            store.put_upload(user, j, "jd", j)
+            store.put_upload(user, j, "jd", j, SESSION)
     registry = ToolRegistry()
     register_chat_tools(registry)
     register_parse_tools(registry)
@@ -88,7 +88,7 @@ def env(monkeypatch):
     set_store(None)
 
 
-def chat(harness, steps) -> list[dict]:
+def chat(harness, steps, session_id: str = SESSION) -> list[dict]:
     """Run one chat turn; return every tool response in order."""
     agent = build_chat_agent(Script(steps=steps), make_score_jobs(harness))
     runner = InMemoryRunner(
@@ -97,7 +97,7 @@ def chat(harness, steps) -> list[dict]:
 
     async def go():
         s = await runner.session_service.create_session(
-            app_name="chat", user_id=EVAL_USER, session_id=uuid.uuid4().hex
+            app_name="chat", user_id=EVAL_USER, session_id=session_id
         )
         out = []
         with user_context(EVAL_KEY):
@@ -256,3 +256,62 @@ def test_uploads_are_recorded_per_user_with_a_clean_display_name():
     upload = get_store().get_upload("alice", r.json()["file_id"])
     assert upload["kind"] == "cv" and upload["name"] == "my _b_cv.txt"
     assert get_store().get_upload("bob", r.json()["file_id"]) is None
+
+
+def test_a_new_chat_sees_no_files_from_an_earlier_chat(env):
+    _, harness = env
+    other = "d" * 32
+    assert len(chat(harness, [("list_my_files", {})])[0]["files"]) == 1 + len(JDS)
+    assert chat(harness, [("list_my_files", {})], other)[0]["files"] == []
+    # naming a file from the other chat is refused the same way as a file that does not exist
+    assert (
+        chat(harness, [("score_jobs", {"cv_file": CV, "jd_files": JDS[:1]})], other)[0]["error"]
+        == "not_a_cv"
+    )
+    assert chat(harness, [("prepare_application", {"jd_file": JDS[0]})], other)[0] == {
+        "error": "not_scored",
+        "why": "score this job first",
+    }
+
+
+def test_the_upload_route_attaches_a_file_to_the_chat_it_names():
+    from src.backend.services.store import get_store
+
+    chat_id = "e" * 32
+    with TestClient(backend_app) as c:
+        r = c.post(
+            "/files",
+            params={"kind": "jd", "chat": chat_id},
+            headers={"X-API-Key": "alice-key"},
+            files={"file": ("job.txt", b"Backend engineer")},
+        )
+        bad = c.post(
+            "/files",
+            params={"kind": "jd", "chat": "../x"},
+            headers={"X-API-Key": "alice-key"},
+            files={"file": ("job.txt", b"Backend engineer")},
+        )
+    file_id = r.json()["file_id"]
+    assert get_store().get_upload("alice", file_id, chat_id) is not None
+    assert get_store().get_upload("alice", file_id, "f" * 32) is None
+    assert bad.status_code == 422
+
+
+def test_an_old_uploads_table_is_migrated_and_its_files_belong_to_no_chat(tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "old.db")
+    old = sqlite3.connect(path)
+    old.execute(
+        "CREATE TABLE uploads (user_id TEXT NOT NULL, file_id TEXT NOT NULL, kind TEXT NOT NULL,"
+        " name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " PRIMARY KEY (user_id, file_id))"
+    )
+    old.execute(
+        "INSERT INTO uploads (user_id, file_id, kind, name) VALUES ('u', 'a.txt', 'cv', 'a')"
+    )
+    old.commit()
+    old.close()
+    store = WorkStore(path)
+    assert store.get_upload("u", "a.txt") is not None  # the owner can still look it up
+    assert store.list_uploads("u", SESSION) == []  # but no chat sees it

@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE TABLE IF NOT EXISTS uploads (
     user_id TEXT NOT NULL, file_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    chat_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, file_id)
 );
 CREATE TABLE IF NOT EXISTS jobs (
@@ -71,6 +71,10 @@ class WorkStore:
         columns = {row[1] for row in self._conn.execute("PRAGMA table_info(documents)")}
         if "flags" not in columns:
             self._conn.execute("ALTER TABLE documents ADD COLUMN flags TEXT NOT NULL DEFAULT '[]'")
+            self._conn.commit()
+        columns = {row[1] for row in self._conn.execute("PRAGMA table_info(uploads)")}
+        if "chat_id" not in columns:  # old uploads belong to no chat, so no chat can see them
+            self._conn.execute("ALTER TABLE uploads ADD COLUMN chat_id TEXT NOT NULL DEFAULT ''")
             self._conn.commit()
 
     def put_document(
@@ -156,27 +160,32 @@ class WorkStore:
 
     # ---- the files a user uploaded (so an agent can only name files that really are theirs) -----
 
-    def put_upload(self, user_id: str, file_id: str, kind: str, name: str) -> None:
+    def put_upload(
+        self, user_id: str, file_id: str, kind: str, name: str, chat_id: str = ""
+    ) -> None:
         with self._lock, self._conn:
             self._conn.execute(
-                "INSERT OR REPLACE INTO uploads (user_id, file_id, kind, name) VALUES (?, ?, ?, ?)",
-                (user_id, file_id, kind, name),
+                "INSERT OR REPLACE INTO uploads (user_id, file_id, kind, name, chat_id) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_id, file_id, kind, name, chat_id),
             )
 
-    def get_upload(self, user_id: str, file_id: str) -> dict | None:
+    def get_upload(self, user_id: str, file_id: str, chat_id: str | None = None) -> dict | None:
+        """A user's upload; with `chat_id`, only if it was attached in that chat."""
         with self._lock:
             row = self._conn.execute(
-                "SELECT kind, name FROM uploads WHERE user_id = ? AND file_id = ?",
-                (user_id, file_id),
+                "SELECT kind, name FROM uploads WHERE user_id = ? AND file_id = ? "
+                "AND (? IS NULL OR chat_id = ?)",
+                (user_id, file_id, chat_id, chat_id),
             ).fetchone()
         return {"file_id": file_id, "kind": row[0], "name": row[1]} if row else None
 
-    def list_uploads(self, user_id: str, limit: int = 30) -> list[dict]:
+    def list_uploads(self, user_id: str, chat_id: str | None = None, limit: int = 30) -> list[dict]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT file_id, kind, name FROM uploads WHERE user_id = ? "
-                "ORDER BY created_at DESC, rowid DESC LIMIT ?",
-                (user_id, limit),
+                "AND (? IS NULL OR chat_id = ?) ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (user_id, chat_id, chat_id, limit),
             ).fetchall()
         return [{"file_id": r[0], "kind": r[1], "name": r[2]} for r in rows]
 

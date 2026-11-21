@@ -92,9 +92,11 @@ submission = st.chat_input(
 if submission:
     text, notes = submission.text or "", []
     try:
+        if state.chat_session is None:  # the files are attached to this chat, so it exists first
+            state.chat_session = client.new_chat()
         for f in submission.files or []:
             kind = kind_of(f.name, attach_as or "Auto")
-            client.upload(f.name, f.getvalue(), kind)
+            client.upload(f.name, f.getvalue(), kind, state.chat_session)
             notes.append(f"{'CV' if kind == 'cv' else 'job description'}: {f.name}")
         shown = (
             text + ("\n\n" if text and notes else "") + "".join(f"- attached {n}\n" for n in notes)
@@ -103,8 +105,6 @@ if submission:
         with st.chat_message("user"):
             st.markdown(state.messages[-1]["text"])
         sent = (text or "I attached files.") + "".join(f"\n[attached {n}]" for n in notes)
-        if state.chat_session is None:
-            state.chat_session = client.new_chat()
 
         steps: list[str] = []  # what the agent did, shown live and kept with the reply
         running: dict = {}

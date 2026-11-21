@@ -116,11 +116,11 @@ def chat_flow(args, headers, user) -> int:
 
     with TestClient(app) as raw:
         chat = BackendClient("http://test", InProcess(raw), headers["X-API-Key"], user)
-        chat.upload(args.cv, (CVS_DIR / args.cv).read_bytes(), "cv")
+        sid = chat.new_chat()  # files are attached to a chat, so it exists first
+        chat.upload(args.cv, (CVS_DIR / args.cv).read_bytes(), "cv", sid)
         names = args.jd or DEFAULT_JDS
         for name in names:
-            chat.upload(name, (JDS_DIR / name).read_bytes(), "jd")
-        sid = chat.new_chat()
+            chat.upload(name, (JDS_DIR / name).read_bytes(), "jd", sid)
         notes = f"[attached CV: {args.cv}]" + "".join(
             f"[attached job description: {n}]" for n in names
         )
