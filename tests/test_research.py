@@ -16,7 +16,8 @@ from google.genai import types
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
-from src.backend.agents.researcher.agent import ResearchTool, build_researcher
+from src.backend.agents.researcher.builder import build_researcher
+from src.backend.agents.researcher.tool import ResearchTool
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator
 from src.backend.harness.context import user_context

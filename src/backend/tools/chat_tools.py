@@ -5,7 +5,7 @@ never sends anything.
 - `score_jobs`: run the scoring pipeline (the ADK Workflow) on one CV and 1-10 JDs. Only files
   attached in this chat, of the right kind, are accepted. Returns the report id and the ranking
   (names and numbers), never document text: the chat page fetches the report itself.
-- `research_company`: the Research agent as an ADK AgentTool (agents/researcher/agent.py); only the
+- `research_company`: the Research agent as an ADK AgentTool (agents/researcher/tool.py); only the
   schema is declared here. It never sees the CV; its snapshot comes back wrapped as untrusted data.
 - `memory_read`: what the user scored before (names, scores and counts; no document text).
 - `get_report`: the report text for follow-up questions, wrapped as untrusted data (it quotes
