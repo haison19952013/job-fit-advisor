@@ -312,3 +312,5 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - Logs page: approvals now belong to a chat (`tool_approvals.trace_id`, added to old databases at startup) and appear in the chat timeline; one filter bar (session, created day, fixed user, problems only). Approvals made before this have no chat recorded.
 
 - Approvals tab removed: approvals are listed in the Logs page (inside their chat); answering still happens on the Chat page. `GET /approvals` stays as the API.
+
+- Chat turns survive leaving the page: `AIRuntime.start_turn` runs each turn as a background task read through a queue; one turn per chat (409); `turn_timeout_s` (240 s) ends a stuck turn; `GET /ai/sessions/{id}?agent=` gives `{running, events}`; the Chat page keeps `pending` and shows the answer when you come back. Live check: `e2e_live.py --chat --apply` on gpt-6-luna passes through the new path. Not tried: a real tab switch in a browser. Caveat: if the page is left during the Application agent's draft step (after the advisor finished), coming back starts that draft again.

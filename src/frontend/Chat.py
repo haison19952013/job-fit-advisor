@@ -18,6 +18,7 @@ client = BackendClient()
 state = st.session_state
 state.setdefault("messages", [])
 state.setdefault("chat_session", None)
+state.setdefault("pending", None)  # the chat whose latest message has no reply on the page yet
 
 GREETING = (
     "Hi! Attach your CV and one or more job descriptions (PDF or text) and tell me what you "
@@ -84,6 +85,69 @@ for index, message in enumerate(state.messages):
         if message.get("apply"):
             show_approval(message, index)
 
+
+def build_reply(turn: dict, steps: list[str], seconds: int | None, on_event=None) -> dict:
+    """The assistant message for an advisor reply: the report under it, and, when the advisor
+    prepared an application, the Application agent's draft waiting for approval."""
+    reply = {"role": "assistant", "text": turn["text"] or "(no answer)"}
+    if turn["report_id"]:
+        reply["report"] = client.get_report(turn["report_id"])
+    if turn["apply_jd"]:
+        started = client.start_apply(turn["apply_jd"], on_event=on_event)
+        request = started["confirmation"]
+        approval = next(
+            (a for a in client.list_approvals() if request and a["id"] == request["approval_id"]),
+            None,
+        )
+        reply["apply"] = {
+            **started,
+            "job": turn["apply_name"] or "this job",
+            "payload": approval["payload"] if approval else None,
+        }
+    if seconds is not None:
+        reply["seconds"], reply["steps"] = seconds, steps
+    return reply
+
+
+@st.fragment(run_every=3)
+def keep_waiting() -> None:
+    """The page was left while the advisor worked; the backend carried on. Check every few
+    seconds and rerun the page once the reply is there."""
+    st.markdown(":shimmer[Still working on your last message...]")
+    try:
+        if not client.last_turn(state.pending)["running"]:
+            st.rerun()
+    except Exception:  # noqa: BLE001 - the page body below reports a backend failure
+        st.rerun()
+
+
+def pick_up_pending() -> None:
+    """Show the answer to a message sent before the page was left (the backend finished it)."""
+    try:
+        last = client.last_turn(state.pending)
+        if last["running"]:
+            with st.chat_message("assistant"):
+                keep_waiting()
+            return
+        turn = last["reply"]
+        if not turn["text"] and not turn["report_id"]:
+            reply = {
+                "role": "assistant",
+                "text": "That message ended without an answer (the server may have restarted "
+                "or the turn took too long). Please ask again.",
+            }
+        else:
+            reply = build_reply(turn, [], None)
+    except Exception as e:  # noqa: BLE001 - show any backend failure in the chat
+        reply = {"role": "assistant", "text": f"Something went wrong: {e}"}
+    state.pending = None
+    state.messages.append(reply)
+    st.rerun()
+
+
+if state.pending:
+    pick_up_pending()
+
 attach_as = st.segmented_control(
     "Attached files are",
     ["Auto", "CV", "Job description"],
@@ -91,7 +155,11 @@ attach_as = st.segmented_control(
     help="Auto treats a file with cv, resume or curriculum in its name as your CV.",
 )
 submission = st.chat_input(
-    "Message the advisor", accept_file="multiple", file_type=["pdf", "txt"], submit_mode="disable"
+    "Message the advisor",
+    accept_file="multiple",
+    file_type=["pdf", "txt"],
+    submit_mode="disable",
+    disabled=bool(state.pending),
 )
 
 if submission:
@@ -110,6 +178,9 @@ if submission:
         with st.chat_message("user"):
             st.markdown(state.messages[-1]["text"])
         sent = (text or "I attached files.") + "".join(f"\n[attached {n}]" for n in notes)
+        # If the user leaves this page now, the backend still finishes the turn; `pending` is how
+        # the page finds the answer again (pick_up_pending).
+        state.pending = state.chat_session
 
         steps: list[str] = []  # what the agent did, shown live and kept with the reply
         running: dict = {}
@@ -127,25 +198,7 @@ if submission:
         with st.chat_message("assistant"):  # noqa: SIM117
             with st.status(":shimmer[Thinking]", type="compact") as status:
                 turn = client.chat_turn(state.chat_session, sent, on_event=on_event)
-                reply = {"role": "assistant", "text": turn["text"] or "(no answer)"}
-                if turn["report_id"]:
-                    reply["report"] = client.get_report(turn["report_id"])
-                if turn["apply_jd"]:
-                    started = client.start_apply(turn["apply_jd"], on_event=on_event)
-                    request = started["confirmation"]
-                    approval = next(
-                        (
-                            a
-                            for a in client.list_approvals()
-                            if request and a["id"] == request["approval_id"]
-                        ),
-                        None,
-                    )
-                    reply["apply"] = {
-                        **started,
-                        "job": turn["apply_name"] or "this job",
-                        "payload": approval["payload"] if approval else None,
-                    }
+                reply = build_reply(turn, steps, None, on_event=on_event)
                 for step in running.values():
                     step.update(state="complete")  # a paused approval has no result to wait for
                 reply["seconds"] = round(time.perf_counter() - began)
@@ -154,4 +207,5 @@ if submission:
         state.messages.append(reply)
     except Exception as e:  # noqa: BLE001 - show any backend failure in the chat
         state.messages.append({"role": "assistant", "text": f"Something went wrong: {e}"})
+    state.pending = None
     st.rerun()
