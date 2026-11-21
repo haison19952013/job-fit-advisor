@@ -12,7 +12,7 @@ from datetime import datetime
 import streamlit as st
 
 from src.frontend.client import BackendClient
-from src.frontend.logview import clock, day, is_problem, show_approval, show_tool_call
+from src.frontend.logview import day, is_problem, show_approval, show_tool_call
 
 ALL = "All chats"
 
@@ -40,13 +40,7 @@ try:
             "Session",
             options,
             index=options.index(current) if current in by_id else 0,
-            format_func=lambda i: (
-                i
-                if i == ALL
-                else f"{clock(by_id[i]['last_update'])} · {by_id[i]['agent']} · "
-                f"{by_id[i]['title']} · {i[:8]}"
-            ),
-            help="Type to search by id or by the first words of the chat.",
+            help="Type to search by session id.",
         )
         picked = middle.date_input("Created", value=(), help="Pick a day, or a first and last day.")
         right.text_input("User", value=user, disabled=True, help="You only see your own records.")
