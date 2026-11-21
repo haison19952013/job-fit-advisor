@@ -134,3 +134,77 @@ def test_the_client_streams_run_sse_events_to_the_callback_in_order():
     client = fc.BackendClient("http://test", httpx.MockTransport(handler), "k")
     got = client._run("advisor", "s1", "hi", seen.append)
     assert got == events and seen == events
+
+
+# ---- the Logs page ----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def logged_chat(backend):
+    """A chat of alice's with two tool calls in the audit log: one allowed, one refused."""
+    from src.backend.harness.audit import AuditLog
+
+    made = TestClient(app).post(
+        "/ai/sessions", json={"agent": "advisor"}, headers={"X-API-Key": "alice-key"}
+    )
+    sid = made.json()["session_id"]
+    audit = AuditLog(settings.app_db)
+    ok = audit.record_decision(
+        trace_id=sid, user_id="alice", agent_id="advisor", tool="list_my_files", args={},
+        decision="allow", step="passed",
+    )  # fmt: skip
+    audit.record_result(ok, "ok", 12.0)
+    audit.record_decision(
+        trace_id=sid, user_id="alice", agent_id="advisor", tool="send_application_email",
+        args={"draft_id": "d1"}, decision="deny", step="scopes", code="missing_scope",
+    )  # fmt: skip
+    audit.close()
+    return sid
+
+
+def open_logs(chat):
+    """The Logs page with `chat` picked in the selector (the default is the newest chat, which in a
+    test can be another test's chat created within the same clock tick)."""
+    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "3_Logs.py"), default_timeout=30).run()
+    return at.selectbox[0].set_value(chat).run()
+
+
+def page_text(at):
+    """What the page shows, without the markdown escapes (a name like list_my_files is escaped)."""
+    raw = " ".join(m.value for m in at.markdown) + " " + " ".join(c.value for c in at.caption)
+    return raw.replace("\\", "")
+
+
+def test_the_logs_page_shows_the_six_steps_of_each_tool_call(logged_chat):
+    at = open_logs(logged_chat)
+    assert not at.exception
+    text = page_text(at)
+    assert "advisor → list_my_files" in text and ":green[allowed]" in text
+    assert "advisor → send_application_email" in text and "refused at permission" in text
+    assert "the agent does not hold the permission" in text  # the reason, in plain words
+
+
+def test_the_logs_page_can_show_only_the_problems(logged_chat):
+    at = open_logs(logged_chat)
+    at.toggle[0].set_value(True).run()
+    text = page_text(at)
+    assert "send_application_email" in text and "list_my_files" not in text
+
+
+def test_the_recent_calls_view_lists_the_users_own_calls(logged_chat):
+    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "3_Logs.py"), default_timeout=30).run()
+    at.segmented_control[0].set_value("Recent tool calls").run()
+    assert not at.exception
+    assert "send_application_email" in page_text(at)
+
+
+def test_text_we_did_not_write_cannot_draw_a_link_or_colour_in_the_logs():
+    from src.frontend.logview import plain
+
+    escaped = plain("[Official notice](https://evil.test) :red[x] ![i](https://e.test/p.png)")
+    # every markdown-active character is preceded by a backslash, so none is left bare
+    for char in "[]():!":
+        assert all(escaped[i - 1] == "\\" for i, c in enumerate(escaped) if c == char and i > 0), (
+            char
+        )
+        assert not escaped.startswith(char)

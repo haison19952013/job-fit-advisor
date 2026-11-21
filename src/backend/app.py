@@ -3,6 +3,7 @@
   /ai/...                  chat with the agents (api/ai.py)
   /files, /reports/{id}    upload a CV or JD, fetch a finished report (api/files.py)
   /approvals               the caller's approval requests, read only (api/approvals.py)
+  /logs/...                the caller's chats and tool calls with the six harness steps (api/logs.py)
   /healthz, /metrics       public: liveness, and Prometheus counts (no user data)
 Anything else is 404. Sessions are kept in `settings.session_db` (ADK's SqliteSessionService).
 """
@@ -15,7 +16,7 @@ from google.adk.apps import App
 from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from src.backend.api import ai, approvals, files
+from src.backend.api import ai, approvals, files, logs
 from src.backend.api.middleware import ApiKeyAuthMiddleware
 from src.backend.harness.users import UserStore
 from src.config import settings
@@ -43,6 +44,7 @@ def create_app(apps: dict[str, App] | None = None) -> FastAPI:
     backend.include_router(ai.router)
     backend.include_router(files.router)
     backend.include_router(approvals.router)
+    backend.include_router(logs.router)
     # Every route except /healthz, /metrics and the docs needs a valid X-API-Key.
     backend.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).hash_map)
 

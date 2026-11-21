@@ -137,6 +137,26 @@ class AuditLog:
             )
             return [dict(r) for r in cur.fetchall()]
 
+    def for_trace(self, user_id: str, trace_id: str, limit: int = 1000) -> tuple[list[dict], bool]:
+        """One chat's rows for a user, oldest first. At most `limit` (the newest); the flag says
+        whether older rows were left out."""
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT * FROM audit WHERE user_id = ? AND trace_id = ? ORDER BY id DESC LIMIT ?",
+                (user_id, trace_id, limit + 1),
+            )
+            found = [dict(r) for r in cur.fetchall()]
+        return found[:limit][::-1], len(found) > limit
+
+    def recent(self, user_id: str, limit: int = 100) -> list[dict]:
+        """A user's latest rows, newest first, at most `limit` (never more than 500)."""
+        limit = max(1, min(int(limit), 500))
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT * FROM audit WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user_id, limit)
+            )
+            return [dict(r) for r in cur.fetchall()]
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()
