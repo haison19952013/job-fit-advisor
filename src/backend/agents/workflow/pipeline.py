@@ -22,6 +22,7 @@ from src.backend.agents.intake.agent import build_analyst
 from src.backend.agents.intake.output import IntakeError, parse_model_output
 from src.backend.agents.scorer.agent import build_scorer
 from src.backend.models.contracts import JobSpec
+from src.backend.services.memory import remember_score
 from src.backend.services.report import render_report
 from src.backend.services.store import get_store
 from src.config import settings
@@ -99,6 +100,7 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
         store.put_job(
             ctx.user_id, jd_id, spec
         )  # the validated fields the Application agent may see
+        remember_score(ctx.user_id, cv_id, jd_id)  # memory: numbers and a hash, never text
     except IntakeError as e:
         return {"jd": jd_file, "error": str(e)[:120]}
     except Exception as e:  # noqa: BLE001  (model/API failure after the step's retries)
