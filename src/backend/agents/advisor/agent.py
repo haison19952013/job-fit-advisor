@@ -9,7 +9,7 @@ from google.adk.plugins.reflect_retry_tool_plugin import ReflectAndRetryToolPlug
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
-from src.backend.agents.researcher.agent import research_tool
+from src.backend.agents.researcher.tool import research_tool
 from src.backend.harness.policy import build_harness
 from src.backend.harness.registry import ToolRegistry
 from src.backend.tools.chat_tools import make_score_jobs, register_chat_tools

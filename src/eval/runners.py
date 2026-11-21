@@ -14,9 +14,9 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents.intake.agent import Kind, build_analyst
+from src.backend.agents.intake.builder import Kind, build_analyst
 from src.backend.agents.intake.output import IntakeError, parse_model_output
-from src.backend.agents.scorer.agent import build_scorer
+from src.backend.agents.scorer.builder import build_scorer
 from src.backend.harness.context import user_context
 from src.backend.harness.core import Harness
 from src.backend.models.contracts import CandidateProfile, FitResult, JobSpec
