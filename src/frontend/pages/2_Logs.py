@@ -26,7 +26,15 @@ try:
 
     with st.container(border=True):
         left, middle, right = st.columns([3, 2, 2])
-        by_id = {c["session_id"]: c for c in chats}
+        toggles = st.columns(2)
+        with_approval = toggles[1].toggle("Only sessions with an approval")
+        only_problems = toggles[0].toggle(
+            "Only refused, paused or failed calls (and unused approvals)"
+        )
+        asked_in = {a["trace_id"] for a in client.list_approvals() if a["trace_id"]}
+        by_id = {
+            c["session_id"]: c for c in chats if not with_approval or c["session_id"] in asked_in
+        }
         current = st.session_state.get("chat_session")
         options = [ALL, *by_id]
         session = left.selectbox(
@@ -45,7 +53,6 @@ try:
         days = sorted({day(i["ts"]).isoformat() for i in items}, reverse=True)
         picked = middle.selectbox("Created", [ANY_DAY, *days], help="Only this day.")
         right.text_input("User", value=user, disabled=True, help="You only see your own records.")
-        only_problems = st.toggle("Only refused, paused or failed calls (and unused approvals)")
 
     if session == ALL:
         st.caption("All chats, newest first (the latest 200 tool calls).")

@@ -222,3 +222,17 @@ def test_text_we_did_not_write_cannot_draw_a_link_or_colour_in_the_logs():
             char
         )
         assert not escaped.startswith(char)
+
+
+def test_the_logs_page_can_list_only_sessions_that_have_an_approval(logged_chat):
+    from src.backend.services.approvals import SqliteApprovalStore
+
+    at = open_logs(logged_chat)
+    assert logged_chat in at.selectbox[0].options  # no approval yet, but listed
+    at.toggle[1].set_value(True).run()
+    assert logged_chat not in at.selectbox[0].options
+    store = SqliteApprovalStore(settings.app_db)
+    store.create("c9", "alice", "send_application_email", "h", {}, 900, trace_id=logged_chat)
+    store.close()
+    at.run()
+    assert logged_chat in at.selectbox[0].options
