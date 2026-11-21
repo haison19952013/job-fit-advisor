@@ -10,7 +10,7 @@ import re
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import PlainTextResponse
 
 from src.backend.harness.context import current_user_key
@@ -39,7 +39,11 @@ def current_user() -> str:
 
 
 @router.post("/files")
-async def upload_file(file: UploadFile, kind: Literal["cv", "jd"]) -> dict:
+async def upload_file(
+    file: UploadFile,
+    kind: Literal["cv", "jd"],
+    chat: str = Query("", pattern=r"^([0-9a-f]{32})?$"),
+) -> dict:
     user_id = current_user()
     suffix = (
         "." + (file.filename or "").rsplit(".", 1)[-1].lower()
@@ -61,7 +65,7 @@ async def upload_file(file: UploadFile, kind: Literal["cv", "jd"]) -> dict:
     folder = UPLOADS_DIR / user_id / kind  # a CV upload is not readable by parse_jd, and back
     folder.mkdir(parents=True, exist_ok=True)
     (folder / file_id).write_bytes(data)
-    get_store().put_upload(user_id, file_id, kind, _display_name(file.filename))
+    get_store().put_upload(user_id, file_id, kind, _display_name(file.filename), chat)
     return {"file_id": file_id, "kind": kind, "bytes": len(data)}
 
 

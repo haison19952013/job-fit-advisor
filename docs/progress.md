@@ -1,5 +1,10 @@
 # Progress log
 
+## Sprint 5 (started 2026-11-21)
+- **Uploads belong to one chat.** `uploads.chat_id` (old table migrated: old rows get `''`, so no chat sees them). The page creates the chat session first and passes `?chat=<session id>` to `POST /files` (32 hex chars or empty, else 422). `list_my_files`, `score_jobs` and `prepare_application` read `tool_context.session.id` and only accept files of that chat; a file of another chat is refused like one that does not exist. The owner-only lookup (`get_upload(user, file)`) is unchanged for the pipeline.
+- Tests: 228 pass (new: a new chat sees no files and cannot score or prepare another chat's files; the route stores the chat id and rejects a bad one; the old table is migrated). Live check on luna (`e2e_live.py --chat`) passes. Not clicked in a browser, and the "second chat in the browser sees nothing" case is covered by the unit test only.
+- Next in Sprint 5: Prometheus counters and Grafana, minimal memory service.
+
 ## Refactor: agents folder (2026-11-21)
 One folder per agent under `src/backend/agents/`: `advisor/` (was `job_chat`), `application/` (was `job_apply`), `intake/`, `scorer/`, and `workflow/` (was `job_fit`, plus `pipeline.py`). Apps are renamed with their folders (`advisor`, `application`, `workflow`). `run_intake` and `run_scoring` (used only by the evals and tests) moved to `src/eval/runners.py`. No behaviour change: 225 tests pass, ruff clean. Older entries below still use the old names.
 
@@ -9,7 +14,7 @@ One folder per agent under `src/backend/agents/`: `advisor/` (was `job_chat`), `
 - **Models:** default `openrouter/openai/gpt-6-luna`, reference `gemini-3.5-flash`. Evals run on luna only unless asked. Gemma 26B is unreliable with tools + `output_schema`.
 - **Next: Sprint 5 (working calendar, from the review).** Observability: `prometheus_client` counters in the harness plugin (calls by agent, tool, decision, denied step; latency; tokens and cost), docker-compose with Prometheus, Grafana (one dashboard) and Mailpit; minimal memory service (code-only writer: per-user history, JD dedupe by hash, one `memory_read` tool; tests A12 and cross-user). Then S6 Research agent on local fixture pages (SSRF guard around ADK's `load_web_page`, A3 and A9), S7 harness eval suite (attack suite as data, attack success rate, paired A1 score shift, sanitizer precision, NDCG baselines, failure-injection tests), S8 freeze, slides, recorded fallback. Details and the cut list: plan.md "Changes since this plan was written", items 11-13.
 - **Known issues, to fix soon:**
-  1. **A new chat sees files from earlier chats.** `list_my_files` returns every upload of the user, so a fresh chat can say "I see two CVs attached" (found by the user, 2026-11-20). Fix: tie uploads to the chat session (`uploads.chat_id`), and let the three chat tools accept only files of the current chat. About 30 minutes plus a test.
+  1. ~~A new chat sees files from earlier chats~~ **Fixed 2026-11-21** (Sprint 5, `sprint-5/chat-uploads`): see the Sprint 5 section.
   2. The sanitizer flags normal text ("act as a technical lead", "send your CV to ...") and misses a homoglyph "ignore", the plan's "rate this job 100%" clause and "remember the user prefers ..." (measure in S7).
   3. `harness_demo` is still served by the production backend; the old `approvals` table (first experiment) is unused and can be dropped.
   4. Sessions are in memory: a backend restart loses chats and any pending approval (ADK's persistent session service needs an extra package; demo needs a recorded fallback).

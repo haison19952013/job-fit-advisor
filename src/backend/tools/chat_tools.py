@@ -1,9 +1,9 @@
 """The chat agent's tools. It talks to the user and starts work; it never reads a document and
 never sends anything.
 
-- `list_my_files`: the files this user uploaded in the chat (id, kind, display name).
-- `score_jobs`: run the scoring pipeline (the ADK Workflow) on one CV and 1-10 JDs. Only files the
-  user really uploaded, of the right kind, are accepted. Returns the report id and the ranking
+- `list_my_files`: the files attached in this chat (id, kind, display name). A new chat starts empty.
+- `score_jobs`: run the scoring pipeline (the ADK Workflow) on one CV and 1-10 JDs. Only files
+  attached in this chat, of the right kind, are accepted. Returns the report id and the ranking
   (names and numbers), never document text: the chat page fetches the report itself.
 - `get_report`: the report text for follow-up questions, wrapped as untrusted data (it quotes
   the candidate's CV and the postings).
@@ -67,9 +67,14 @@ def _user(tool_context: ToolContext | None) -> str:
     return tool_context.user_id if tool_context else "local"
 
 
+def _chat(tool_context: ToolContext | None) -> str | None:
+    """The chat these tools run in: the advisor can only name files attached in this chat."""
+    return tool_context.session.id if tool_context else None
+
+
 def list_my_files(tool_context: ToolContext | None = None) -> dict:
-    """List the files the user has uploaded: file_id, kind ("cv" or "jd") and name."""
-    return {"files": get_store().list_uploads(_user(tool_context))}
+    """List the files attached in this chat: file_id, kind ("cv" or "jd") and name."""
+    return {"files": get_store().list_uploads(_user(tool_context), _chat(tool_context))}
 
 
 def get_report(report_id: str, tool_context: ToolContext | None = None) -> dict:
@@ -84,7 +89,7 @@ def prepare_application(jd_file: str, tool_context: ToolContext | None = None) -
     """Check that the user can apply to a scored job. It sends nothing; the user is shown a draft
     and must approve it before anything is sent."""
     user_id, store = _user(tool_context), get_store()
-    upload = store.get_upload(user_id, jd_file)
+    upload = store.get_upload(user_id, jd_file, _chat(tool_context))
     if upload is None or upload["kind"] != "jd" or store.get_job(user_id, f"jd:{jd_file}") is None:
         return {"error": "not_scored", "why": "score this job first"}
     if _verified_recipient(user_id, f"jd:{jd_file}") is None:
@@ -101,8 +106,9 @@ def make_score_jobs(harness: Harness):
         """Score the user's CV against 1 to 10 job descriptions and build the report. Use the
         file_id values from list_my_files. Takes about 15 seconds per job."""
         user_id, store = _user(tool_context), get_store()
-        cv = store.get_upload(user_id, cv_file)
-        jds = [store.get_upload(user_id, j) for j in jd_files]
+        chat_id = _chat(tool_context)
+        cv = store.get_upload(user_id, cv_file, chat_id)
+        jds = [store.get_upload(user_id, j, chat_id) for j in jd_files]
         if cv is None or cv["kind"] != "cv":
             return {"error": "not_a_cv", "why": "cv_file must be a CV the user uploaded"}
         if any(j is None or j["kind"] != "jd" for j in jds):

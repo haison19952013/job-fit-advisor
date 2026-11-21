@@ -78,8 +78,12 @@ class BackendClient:
 
     # ---- files, scoring, reports ---------------------------------------------------------------
 
-    def upload(self, name: str, data: bytes, kind: str) -> str:
-        r = self._http.post("/files", params={"kind": kind}, files={"file": (name, data)})
+    def upload(self, name: str, data: bytes, kind: str, chat: str = "") -> str:
+        """Upload a CV or JD; `chat` is the chat session it is attached to (the advisor sees it
+        only there)."""
+        r = self._http.post(
+            "/files", params={"kind": kind, "chat": chat}, files={"file": (name, data)}
+        )
         r.raise_for_status()
         return r.json()["file_id"]
 
