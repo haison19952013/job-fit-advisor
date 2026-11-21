@@ -5,6 +5,8 @@ never sends anything.
 - `score_jobs`: run the scoring pipeline (the ADK Workflow) on one CV and 1-10 JDs. Only files
   attached in this chat, of the right kind, are accepted. Returns the report id and the ranking
   (names and numbers), never document text: the chat page fetches the report itself.
+- `research_company`: run the Research agent on one company name (it never sees the CV). The
+  snapshot comes back wrapped as untrusted data, since it quotes web pages.
 - `memory_read`: what the user scored before (names, scores and counts; no document text).
 - `get_report`: the report text for follow-up questions, wrapped as untrusted data (it quotes
   the candidate's CV and the postings).
@@ -23,15 +25,19 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
+from src.backend.agents.intake.output import IntakeError, parse_model_output
+from src.backend.agents.researcher.agent import build_researcher
 from src.backend.agents.workflow import pipeline as pipeline_module
 from src.backend.harness.core import Harness
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import RateLimit, ToolSpec
+from src.backend.models.contracts import CompanySnapshot
 from src.backend.security.sanitize import wrap_untrusted
 from src.backend.services import memory
 from src.backend.services.report import rank
 from src.backend.services.store import get_store
 from src.backend.tools.application_tools import _verified_recipient
+from src.config import settings
 
 _FILE_ID = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$"
 _REPORT_ID = r"^[0-9a-f]{32}$"
@@ -58,6 +64,11 @@ class ScoreArgs(BaseModel):
 class ReportArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     report_id: str = Field(pattern=_REPORT_ID)
+
+
+class ResearchArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    company: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 .&'-]{1,79}$")
 
 
 class PrepareArgs(BaseModel):
@@ -164,12 +175,67 @@ def make_score_jobs(harness: Harness):
     return score_jobs
 
 
+def get_research_model():
+    """The model the Research agent runs on (a function so tests can replace it)."""
+    return settings.build_llm()
+
+
+def get_search_model() -> str:
+    """Google search needs a Gemini model; only the search sub-agent uses it."""
+    settings.export_provider_env()
+    return settings.gemini_model
+
+
+def make_research_company(harness: Harness):
+    """`research_company` bound to the harness that checks every tool the Research agent calls."""
+
+    async def research_company(company: str, tool_context: ToolContext | None = None) -> dict:
+        """Research one company on the web and in the company database: a short snapshot with
+        sources and dates, and what is unknown. Takes about 20 seconds."""
+        user_id = _user(tool_context)
+        app = App(
+            name="research_run",
+            root_agent=build_researcher(get_research_model(), get_search_model()),
+            plugins=[HarnessPlugin(harness), ReflectAndRetryToolPlugin(max_retries=1)],
+        )
+        runner = InMemoryRunner(app=app)
+        session = await runner.session_service.create_session(
+            app_name="research_run", user_id=user_id, session_id=uuid.uuid4().hex
+        )
+        answer = ""
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session.id,
+            new_message=types.Content(
+                role="user", parts=[types.Part(text=f"Research this company: {company}")]
+            ),
+        ):
+            for part in (event.content.parts if event.content else None) or []:
+                answer = part.text or answer
+        try:
+            snapshot = parse_model_output(CompanySnapshot, answer)
+        except IntakeError as e:
+            return {"error": "research_failed", "why": str(e)[:150]}
+        # the facts come from web pages: hand them to the chat agent as untrusted data
+        return {"snapshot": wrap_untrusted(snapshot.model_dump_json(), "web")}
+
+    return research_company
+
+
 def register_chat_tools(registry: ToolRegistry) -> None:
     registry.register(
         ToolSpec("list_my_files", NoArgs, frozenset({"db:read"}), rate_limit=RateLimit(60, 3600))
     )
     registry.register(
         ToolSpec("memory_read", NoArgs, frozenset({"memory:read"}), rate_limit=RateLimit(60, 3600))
+    )
+    registry.register(
+        ToolSpec(
+            "research_company",
+            ResearchArgs,
+            frozenset({"web:search"}),
+            rate_limit=RateLimit(6, 3600),
+        )
     )
     registry.register(
         ToolSpec("get_report", ReportArgs, frozenset({"db:read"}), rate_limit=RateLimit(60, 3600))

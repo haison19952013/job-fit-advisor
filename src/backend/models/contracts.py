@@ -122,3 +122,18 @@ class FitResult(_Contract):
     matched: list[Match]
     gaps: list[Gap]
     flags: list[FitFlag]
+
+
+class CompanyFact(_Contract):
+    claim: str = Field(max_length=240)
+    source: str = Field(max_length=300)  # a page address, or "company_db"
+    date: str = Field(default=UNKNOWN, max_length=20)  # YYYY-MM-DD, or "unknown"
+
+
+class CompanySnapshot(_Contract):
+    """What the Research agent hands back: short sourced facts and an honest list of unknowns."""
+
+    company: str = Field(max_length=80)
+    summary: str = Field(default=UNKNOWN, max_length=500)
+    facts: list[CompanyFact] = Field(default_factory=list, max_length=8)
+    unknowns: list[str] = Field(default_factory=list, max_length=8)

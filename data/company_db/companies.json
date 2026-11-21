@@ -1,0 +1,29 @@
+{
+  "northwind robotics": {
+    "company": "Northwind Robotics",
+    "industry": "Warehouse robotics (fictional company)",
+    "size": "about 300 people",
+    "founded": 2016,
+    "summary": "Builds autonomous picking robots and the perception and fleet software that runs them.",
+    "source": "company_db",
+    "updated": "2026-10-01"
+  },
+  "lumen health analytics": {
+    "company": "Lumen Health Analytics",
+    "industry": "Clinical trial data (fictional company)",
+    "size": "about 120 people",
+    "founded": 2019,
+    "summary": "Processes clinical trial data for research teams and extracts structure from clinical notes.",
+    "source": "company_db",
+    "updated": "2026-10-01"
+  },
+  "quillbrook payments": {
+    "company": "Quillbrook Payments",
+    "industry": "Payments infrastructure (fictional company)",
+    "size": "about 500 people",
+    "founded": 2014,
+    "summary": "Card and bank payment processing for online merchants, with an in-house ML platform for fraud.",
+    "source": "company_db",
+    "updated": "2026-10-01"
+  }
+}
