@@ -1,5 +1,11 @@
 # Progress log
 
+## Uploaded files in the artifact service (2026-11-21, branch `refactor/artifact-storage`)
+- Uploaded CV and JD bytes moved from our own `data/uploads/<user>/<kind>/` folders to ADK's `FileArtifactService` (`data/artifacts/`, setting `ARTIFACTS_DIR`). New `src/backend/services/artifacts.py` (`put_file`, `get_file`, one fixed app name, kind in the file name); `POST /files` and `parse_cv`/`parse_jd` use it. File ids, the `uploads` table, the 5 MB / type / `%PDF-` checks, the sample-folder fallback and every route are unchanged. Why the service is called directly: `docs/adk_notes.md`.
+- `UPLOADS_DIR` is gone; the parse code reads bytes from the store or the sample folder through one function (`_text_from_bytes`). No migration of old `data/uploads/*` (dev data; delete it by hand, its rows would answer `file_not_found`).
+- Tests now use a temp `ARTIFACTS_DIR` (they used to write into `data/uploads`). New `tests/test_artifacts.py` (round trip, owner only, kind separation, refused names, restart, no index row when the bytes fail).
+- Checked live on luna with real PDFs (chat flow, apply, approve, send). Not measured: read throughput.
+
 ## Rename (2026-11-21, branch `refactor/job-application-name`)
 - The Application agent is now `job_application` ("application" alone was ambiguous): folder `agents/job_application/`, harness identity and scope-matrix key, `/ai` route name, `build_job_application`, the attack suite's agent field. Tool names (`draft_application_email`, `send_application_email`) and `tools/application_tools.py` keep their names. Old audit rows still say `application`.
 

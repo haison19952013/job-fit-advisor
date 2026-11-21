@@ -225,11 +225,9 @@ def test_a_cv_upload_cannot_be_read_as_a_jd_and_back(tmp_path, monkeypatch):
     # uploads are stored per user AND per kind, so the cv:read / jd:read split holds for uploads too
     from types import SimpleNamespace
 
-    import src.backend.tools.parse_tools as pt
+    from src.backend.services.artifacts import put_file
 
-    (tmp_path / "alice" / "cv").mkdir(parents=True)
-    (tmp_path / "alice" / "cv" / "mine.txt").write_text("Jane Example, Python developer")
-    monkeypatch.setattr(pt, "UPLOADS_DIR", tmp_path)
+    asyncio.run(put_file("alice", "cv", "mine.txt", b"Jane Example, Python developer"))
     ctx = SimpleNamespace(user_id="alice")
     assert asyncio.run(parse_cv(file_id="mine.txt", tool_context=ctx))["doc_id"] == "cv:mine.txt"
     assert asyncio.run(parse_jd(file_id="mine.txt", tool_context=ctx))["error"] == "file_not_found"
