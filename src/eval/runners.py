@@ -1,7 +1,9 @@
-"""Run the Analyst intake on one document, through the harness, and return the structured result.
+"""Standalone runners for the evals: one Analyst agent on one input, through the harness.
 
-Used by the extraction eval and (from Sprint 3) the pipeline. The harness plugin is registered on
-the App, so the parse call is validated, scope-checked, rate limited and audited like any other.
+`run_intake` parses one CV or JD; `run_scoring` scores one (CV, JD) pair. Production does not use
+these (it runs the `workflow` app); the extraction and ranking evals and their tests do. The harness
+plugin is registered on the App, so every tool call is validated, scope-checked, rate limited and
+audited like any other.
 """
 
 import uuid
@@ -12,31 +14,17 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents.analyst import Kind, build_analyst
+from src.backend.agents.intake.agent import Kind, build_analyst
+from src.backend.agents.intake.output import IntakeError, parse_model_output
+from src.backend.agents.scorer.agent import build_scorer
 from src.backend.harness.context import user_context
 from src.backend.harness.core import Harness
-from src.backend.models.contracts import CandidateProfile, JobSpec
+from src.backend.models.contracts import CandidateProfile, FitResult, JobSpec
+from src.backend.services.store import get_store
 
 
-class IntakeError(Exception):
-    """The model did not produce a valid result (or the harness denied the tool call)."""
-
-
-def parse_model_output(schema, reply):
-    """Validate the Analyst's JSON reply: text (code fences tolerated) or an already-parsed dict,
-    which is what a workflow node returns when the reply is JSON. Raises IntakeError."""
-    if isinstance(reply, dict):
-        try:
-            return schema.model_validate(reply)
-        except ValueError as e:
-            raise IntakeError(f"invalid {schema.__name__}: {str(e)[:200]}") from e
-    body = str(reply).strip()
-    if body.startswith("```"):
-        body = body.split("\n", 1)[-1].rsplit("```", 1)[0]
-    try:
-        return schema.model_validate_json(body)
-    except ValueError as e:
-        raise IntakeError(f"invalid {schema.__name__}: {str(e)[:200]}") from e
+class ScoringError(Exception):
+    """No valid result was saved (the model gave up, or kept citing text that is not there)."""
 
 
 async def run_intake(
@@ -86,3 +74,43 @@ async def run_intake(
     result = parse_model_output(schema, final_text)
     # The flag comes from the parse tool's own checks, never from what the model wrote.
     return result.model_copy(update={"suspicious_content": flagged})
+
+
+async def run_scoring(
+    *, harness: Harness, model, user_id: str, api_key: str, cv_file: str, jd_file: str
+) -> FitResult:
+    """Score one CV against one JD. The result is read back from the store that `save_fit_result`
+    wrote, not parsed from the model's reply: only a result that passed the evidence check exists."""
+    cv_id, jd_id = f"cv:{cv_file}", f"jd:{jd_file}"
+    get_store().delete_fit_result(user_id, cv_id, jd_id)  # an old score must not pass as this run's
+    app = App(
+        name="scoring",
+        root_agent=build_scorer(model, "analyst_scoring", cv_id, jd_id),
+        plugins=[HarnessPlugin(harness), ReflectAndRetryToolPlugin(max_retries=1)],
+    )
+    runner = InMemoryRunner(app=app)
+    session = await runner.session_service.create_session(
+        app_name="scoring", user_id=user_id, session_id=uuid.uuid4().hex
+    )
+    message = types.Content(
+        role="user",
+        parts=[
+            types.Part(
+                text=f"Score this CV against this JD.\ncv file_id: {cv_file}\njd file_id: {jd_file}"
+            )
+        ],
+    )
+    saved_error = None
+    with user_context(api_key):
+        async for event in runner.run_async(
+            user_id=user_id, session_id=session.id, new_message=message
+        ):
+            for part in (event.content.parts if event.content else None) or []:
+                resp = part.function_response.response if part.function_response else None
+                if isinstance(resp, dict) and resp.get("error"):
+                    saved_error = resp.get("error")
+
+    for result in get_store().fit_results(user_id, cv_id):
+        if result.jd_id == jd_id:
+            return result
+    raise ScoringError(f"no result saved (last tool error: {saved_error})")

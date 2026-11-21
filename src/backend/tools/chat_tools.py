@@ -22,7 +22,7 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents import pipeline as pipeline_module
+from src.backend.agents.workflow import pipeline as pipeline_module
 from src.backend.harness.core import Harness
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import RateLimit, ToolSpec

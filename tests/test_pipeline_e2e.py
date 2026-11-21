@@ -13,7 +13,7 @@ from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
-from src.backend.agents import pipeline
+from src.backend.agents.workflow import pipeline
 from src.backend.app import app
 from src.paths import CVS_DIR, JDS_DIR
 
@@ -111,7 +111,7 @@ def upload(client, headers, path, kind):
 
 def run_pipeline(client, headers, user, state, session):
     r = client.post(
-        f"/apps/job_fit/users/{user}/sessions",
+        f"/apps/workflow/users/{user}/sessions",
         json={"session_id": session, "state": state},
         headers=headers,
     )
@@ -120,7 +120,7 @@ def run_pipeline(client, headers, user, state, session):
         "/run",
         headers=headers,
         json={
-            "app_name": "job_fit", "user_id": user, "session_id": session,
+            "app_name": "workflow", "user_id": user, "session_id": session,
             "new_message": {"role": "user", "parts": [{"text": "go"}]},
         },
     )  # fmt: skip
@@ -142,7 +142,7 @@ JDS = [
 
 
 def test_cv_and_three_jds_end_to_end_through_the_backend(client):
-    from src.backend.agents.job_fit.agent import harness
+    from src.backend.agents.workflow.agent import harness
 
     before = len(harness.audit.rows())  # the audit file is shared with other tests
     cv = upload(client, ALICE, CVS_DIR / "cv_02_ml_engineer.pdf", "cv")

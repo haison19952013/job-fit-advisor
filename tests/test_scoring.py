@@ -13,7 +13,6 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 from pydantic import Field
 
-from src.backend.agents.scoring import ScoringError, run_scoring
 from src.backend.models.contracts import FitAssessment, Gap, Match, ScoreSet
 from src.backend.security.evidence import validate_evidence
 from src.backend.services.fit_scoring import build_result
@@ -21,6 +20,7 @@ from src.backend.services.store import WorkStore, get_store, set_store
 from src.backend.tools.fit_tools import make_save_fit_result
 from src.backend.tools.parse_tools import parse_cv, parse_jd
 from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness
+from src.eval.runners import ScoringError, run_scoring
 
 CV_FILE, JD_FILE = "cv_03_backend_dev.txt", "jd_04_lumen_backend.txt"
 CV_ID, JD_ID = f"cv:{CV_FILE}", f"jd:{JD_FILE}"

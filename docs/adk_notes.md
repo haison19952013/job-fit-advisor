@@ -56,7 +56,7 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 - `on_tool_error_callback(self, *, tool, tool_args, tool_context, error)`.
 - Step 2 authenticates only the user (agent tokens were removed: the agent name comes from ADK and the harness is in-process). The user's API key reaches the plugin through a contextvar set by the pure-ASGI middleware (`src/backend/api/middleware.py`); BaseHTTPMiddleware is avoided so the contextvar propagates. Outside HTTP (evals) use `harness.context.user_context(key)`.
 - The middleware checks `X-API-Key`, the `/users/{id}` path segment and the `user_id` in the `/run` / `/run_sse` JSON body (buffered and replayed). `/healthz` and the docs are public. Websocket routes are covered by the key check only.
-- Gotcha: ADK imports `agents/job_fit` as a top-level module, so its module state is a separate copy from `src.backend.agents...` (see CLAUDE.md).
+- Gotcha: ADK imports `agents/workflow` (and each agent folder) as a top-level module, so its module state is a separate copy from `src.backend.agents...` (see CLAUDE.md).
 
 ## PDF parsing: opendataloader-pdf (Sprint 2)
 - `opendataloader-pdf==2.5.23` (needs Java; 17 present). `opendataloader_pdf.convert(input_path=[...], output_dir=..., format="text")` writes `<name>.txt`.

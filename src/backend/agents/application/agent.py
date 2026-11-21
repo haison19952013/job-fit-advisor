@@ -8,7 +8,7 @@ from google.adk.apps import App
 from google.adk.plugins.reflect_retry_tool_plugin import ReflectAndRetryToolPlugin
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.agents.application import build_application
+from src.backend.agents.application.builder import build_application
 from src.backend.harness.policy import build_harness
 from src.backend.harness.registry import ToolRegistry
 from src.backend.tools.application_tools import register_application_tools
@@ -21,7 +21,7 @@ harness = build_harness(registry, settings)
 root_agent = build_application(settings.build_llm())
 
 app = App(
-    name="job_apply",
+    name="application",
     root_agent=root_agent,
     plugins=[HarnessPlugin(harness), ReflectAndRetryToolPlugin(max_retries=1)],
 )

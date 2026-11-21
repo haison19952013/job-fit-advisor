@@ -9,7 +9,7 @@ import httpx
 BASE_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 API_KEY = os.environ.get("API_KEY", "")  # the backend refuses requests without a valid key
 USER_ID = os.environ.get("USER_ID", "demo-user")
-CHAT_APP, APPLY_APP = "job_chat", "job_apply"
+CHAT_APP, APPLY_APP = "advisor", "application"
 
 
 def _parts(events: list[dict]):
