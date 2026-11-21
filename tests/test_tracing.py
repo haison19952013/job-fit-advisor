@@ -35,15 +35,29 @@ def test_tracing_is_off_without_an_endpoint(monkeypatch):
 
 
 def test_turning_tracing_on_keeps_prompts_and_replies_out_of_spans(monkeypatch):
+    made = []
     monkeypatch.setattr(settings, "otlp_endpoint", "http://localhost:4318")
-    monkeypatch.setattr(tracing, "maybe_set_otel_providers", lambda: None)
-    for name in ("ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS", "OTEL_EXPORTER_OTLP_ENDPOINT"):
-        monkeypatch.delenv(name, raising=False)
-    tracing.setup_tracing()
-    assert os.environ["ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS"] == "false"
-    assert os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] == "http://localhost:4318"
-    for name in ("ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS", "OTEL_EXPORTER_OTLP_ENDPOINT"):
-        os.environ.pop(name, None)  # setup wrote them outside monkeypatch's reach
+    monkeypatch.setattr(tracing, "_started", False)
+    monkeypatch.setattr(tracing.trace, "set_tracer_provider", made.append)
+    monkeypatch.delenv("ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS", raising=False)
+    assert tracing.setup_tracing() is True
+    assert os.environ.pop("ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS") == "false"
+    assert len(made) == 1 and isinstance(made[0], TracerProvider)
+    assert tracing.setup_tracing() is True and len(made) == 1  # a second app does not redo it
+
+
+def test_monitoring_requests_are_not_traced_but_chat_requests_are():
+    from opentelemetry.sdk.trace.sampling import Decision
+
+    sampler = tracing.QuietPaths()
+
+    def decision(name, **attrs):
+        return sampler.should_sample(None, 1, name, None, attrs).decision
+
+    assert decision("GET /metrics") == Decision.DROP
+    assert decision("GET", **{"url.path": "/healthz"}) == Decision.DROP
+    assert decision("POST /ai/run", **{"url.path": "/ai/run"}) == Decision.RECORD_AND_SAMPLE
+    assert decision("execute_tool echo") == Decision.RECORD_AND_SAMPLE
 
 
 def test_the_spans_of_a_chat_carry_its_session_id_and_the_harness_decision(client, spans):
