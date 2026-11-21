@@ -45,7 +45,7 @@ def backend(tmp_path, monkeypatch):
 
 
 def test_the_chat_page_greets_and_waits_for_a_message(backend):
-    at = AppTest.from_file(str(FRONTEND_DIR / "app.py"), default_timeout=30).run()
+    at = AppTest.from_file(str(FRONTEND_DIR / "Chat.py"), default_timeout=30).run()
     assert not at.exception
     assert "Attach your CV" in at.chat_message[0].markdown[0].value
     assert at.session_state.chat_session is None  # no backend session until the first message

@@ -1,4 +1,4 @@
-"""Chat page: talk to the advisor, attach a CV and job descriptions, get the report and apply."""
+"""Chat page: talk to the advisor, attach a CV and job descriptions, get the report and apply."""  # noqa: N999 (Streamlit names the sidebar tab after this file)
 
 import re
 import time

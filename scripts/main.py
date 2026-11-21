@@ -105,7 +105,7 @@ def main() -> int:
                 "-m",
                 "streamlit",
                 "run",
-                str(ROOT / "src" / "frontend" / "app.py"),
+                str(ROOT / "src" / "frontend" / "Chat.py"),
                 "--server.port",
                 str(FRONTEND_PORT),
                 "--server.headless",
