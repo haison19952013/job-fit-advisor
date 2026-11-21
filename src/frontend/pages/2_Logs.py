@@ -14,17 +14,10 @@ import streamlit as st
 from src.frontend.client import BackendClient
 from src.frontend.logview import day, is_problem, show_approval, show_tool_call
 
-ALL = "All chats"
+ALL, ANY_DAY = "All chats", "Any day"
 
 st.title("Logs")
 client = BackendClient()
-
-
-def in_range(ts: str, picked: tuple) -> bool:
-    """Is this ISO timestamp on a picked day? One picked day means just that day; none, any day."""
-    if not picked:
-        return True
-    return picked[0] <= day(ts) <= picked[-1]
 
 
 try:
@@ -42,25 +35,28 @@ try:
             index=options.index(current) if current in by_id else 0,
             help="Type to search by session id.",
         )
-        picked = middle.date_input("Created", value=(), help="Pick a day, or a first and last day.")
+        if session == ALL:
+            items = client.recent_tool_calls(200) + client.list_approvals()
+            items.sort(key=lambda i: datetime.fromisoformat(i["ts"]), reverse=True)
+            log = {"truncated": False}
+        else:
+            log = client.chat_log(session)
+            items = log["timeline"]
+        days = sorted({day(i["ts"]).isoformat() for i in items}, reverse=True)
+        picked = middle.selectbox("Created", [ANY_DAY, *days], help="Only this day.")
         right.text_input("User", value=user, disabled=True, help="You only see your own records.")
         only_problems = st.toggle("Only refused, paused or failed calls (and unused approvals)")
 
     if session == ALL:
-        items = client.recent_tool_calls(200) + client.list_approvals()
-        items.sort(key=lambda i: datetime.fromisoformat(i["ts"]), reverse=True)
         st.caption("All chats, newest first (the latest 200 tool calls).")
-        log = {"truncated": False}
     else:
-        log = client.chat_log(session)
-        items = log["timeline"]
         st.caption(f"Chat `{session}` with `{by_id[session]['agent']}`, oldest first.")
     if log["truncated"]:
         st.caption("Only the newest tool calls of this chat are shown.")
 
     shown = 0
     for item in items:
-        if not in_range(item["ts"], picked):
+        if picked != ANY_DAY and day(item["ts"]).isoformat() != picked:
             continue
         if item["kind"] == "message":
             if not only_problems:
