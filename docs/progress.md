@@ -310,3 +310,5 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Chat progress display (2026-11-20, branch `fix/chat-progress`).** The page streams the turn (`/run_sse`, `BackendClient._run(on_event=...)`) and shows a "Thinking" block with one step per tool as it runs ("Checking your files", "Scoring your CV against the jobs (about 15 seconds per job)", "Reading the report", "Writing the draft email", "Waiting for your approval"); each step turns complete on its result, and the finished reply keeps a collapsed "Worked for N s" list. Checked live on luna: the stream delivers call and result events per tool. 225 tests pass.
 
 - Logs page: approvals now belong to a chat (`tool_approvals.trace_id`, added to old databases at startup) and appear in the chat timeline; one filter bar (session, created day, fixed user, problems only). Approvals made before this have no chat recorded.
+
+- Approvals tab removed: approvals are listed in the Logs page (inside their chat); answering still happens on the Chat page. `GET /approvals` stays as the API.
