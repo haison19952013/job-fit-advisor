@@ -11,7 +11,6 @@ safety filters (hidden, off-page and tiny text) stay on.
 """
 
 import asyncio
-import re
 import tempfile
 from pathlib import Path
 
@@ -21,8 +20,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import RateLimit, ToolSpec
 from src.backend.security.sanitize import MAX_CHARS, sanitize, wrap_untrusted
+from src.backend.services.artifacts import get_file
 from src.backend.services.store import get_store, pasted_doc_id
-from src.paths import CVS_DIR, JDS_DIR, UPLOADS_DIR
+from src.paths import CVS_DIR, JDS_DIR
 
 MAX_PASTED_CHARS = 30_000
 MAX_PDF_BYTES = 5 * 1024 * 1024
@@ -69,31 +69,43 @@ def _locate(bases: list[Path], file_id: str) -> Path | None:
     return None
 
 
+def _text_from_bytes(data: bytes, suffix: str) -> tuple[str | None, str | None]:
+    """Return (text, error_code) for a file's bytes; `suffix` is the file name's extension."""
+    if len(data) > MAX_PDF_BYTES:
+        return None, "file_too_large"
+    if suffix in (".txt", ".md"):
+        text = data.decode("utf-8", errors="replace")
+        return text.replace("\r\n", "\n").replace("\r", "\n"), None  # as read_text did
+    if suffix == ".pdf":
+        if data[:5] != b"%PDF-":  # do not trust the extension
+            return None, "not_a_pdf"
+        with tempfile.TemporaryDirectory() as tmp:  # the PDF reader needs a path, not bytes
+            path = Path(tmp) / "document.pdf"
+            path.write_bytes(data)
+            return _pdf_to_text(path), None
+    return None, "unsupported_type"
+
+
 def _read_file(bases: list[Path], file_id: str) -> tuple[str | None, str | None]:
-    """Return (text, error_code)."""
+    """Read a bundled sample file by name from one of `bases`. Return (text, error_code)."""
     path = _locate(bases, file_id)
     if path is None:
         return None, "file_not_found"
-    if path.stat().st_size > MAX_PDF_BYTES:
-        return None, "file_too_large"
-    suffix = path.suffix.lower()
-    if suffix in (".txt", ".md"):
-        return path.read_text(encoding="utf-8", errors="replace"), None
-    if suffix == ".pdf":
-        if path.read_bytes()[:5] != b"%PDF-":  # do not trust the extension
-            return None, "not_a_pdf"
-        return _pdf_to_text(path), None
-    return None, "unsupported_type"
+    return _text_from_bytes(path.read_bytes(), path.suffix.lower())
 
 
 async def _parse(
     kind: str, base: Path, file_id: str | None, text: str | None, user_id: str
 ) -> dict:
     if file_id is not None:
-        bases = [base]
-        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user_id):  # the user's own uploads come first
-            bases.insert(0, UPLOADS_DIR / user_id / kind)
-        raw, error = await asyncio.to_thread(_read_file, bases, file_id)
+        # The user's own upload of this kind first (the artifact store), then the sample folder.
+        data = await get_file(user_id, kind, file_id)
+        if data is not None:
+            raw, error = await asyncio.to_thread(
+                _text_from_bytes, data, Path(file_id).suffix.lower()
+            )
+        else:
+            raw, error = await asyncio.to_thread(_read_file, [base], file_id)
         if error:
             return {"error": error, "kind": kind}
         source, doc_id = f"file:{file_id}", f"{kind}:{file_id}"

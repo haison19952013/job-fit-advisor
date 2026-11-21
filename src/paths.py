@@ -13,9 +13,7 @@ FRONTEND_DIR = SRC_DIR / "frontend"
 DATA_DIR = ROOT / "data"
 CVS_DIR = DATA_DIR / "cvs"  # CV files the parse tool may read (by file name only)
 JDS_DIR = DATA_DIR / "jds"
-UPLOADS_DIR = (
-    DATA_DIR / "uploads"
-)  # per-user uploaded files: uploads/<user_id>/<file_id>; gitignored
+ARTIFACTS_DIR = DATA_DIR / "artifacts"  # uploaded CV/JD bytes (ADK FileArtifactService); gitignored
 OUTBOX_DIR = DATA_DIR / "outbox"  # sent mail when no SMTP host is set; gitignored
 USERS_FILE = DATA_DIR / "users.json"  # who may call the backend (hashed API keys); gitignored
 SESSIONS_DB = DATA_DIR / "sessions.db"  # chat sessions (ADK SqliteSessionService); gitignored

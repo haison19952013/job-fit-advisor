@@ -1,5 +1,12 @@
 # ADK notes (pinned: google-adk 2.14.1)
 
+## Uploaded files in ADK's artifact service (2026-11-21, branch `refactor/artifact-storage`)
+- `FileArtifactService(settings.artifacts_dir)` keeps the bytes of every uploaded CV/JD (`data/artifacts/apps/job_fit_files/users/<user>/artifacts/<kind>/<file_id>/versions/0/`, plus a `metadata.json`). `save_artifact` and `load_artifact` are called by `POST /files` and by `parse_cv`/`parse_jd` (`services/artifacts.py`: `put_file`, `get_file`).
+- Why the service is called directly and not through `tool_context.load_artifact`: artifacts are keyed by `app_name`, and the chat (`advisor`) and the scoring run (`scoring_run`, its own `InMemoryRunner`) are different apps with different session ids. One fixed app name (`job_fit_files`), `session_id=None` and the `user:` filename prefix (this user's file, in any chat) give one store for both. Reads still happen only inside harness-checked tools.
+- Names carry the kind (`user:cv/<id>`, `user:jd/<id>`), so a CV is not readable as a JD. The `user:` prefix is also what makes `InMemoryArtifactService` accept `session_id=None` (it refuses it without the prefix).
+- Not adopted: the built-in `load_artifacts` tool (the model would read documents outside the harness, unsanitised, and the advisor would see CV text) and `SaveFilesAsArtifactsPlugin` (saves under the session id and bypasses our size, type and kind checks).
+- Verified live with real PDFs through `/files` (luna): upload, score, report, apply, approve. Longest path under `data/artifacts` in that run was 147 characters with a short user id (Windows limit 260; a 64-character user id would add about 55, plus the repo path).
+
 ## Our own API instead of `get_fast_api_app` (2026-11-21, branch `refactor/own-api`)
 - Why: `get_fast_api_app` brought about 40 routes we never chose (artifact upload and read with no size or kind check, `/run_live` websocket, session delete and rewind, `/list-apps`), kept sessions in memory, built its own `RunConfig`, and made ADK's loader re-import each agent folder (a second copy of the harness). Nothing in the repo showed it as a performance bottleneck; the reason is clarity and a smaller attack surface.
 - What we wrote (`src/backend/api/ai.py`, about 150 lines): one `Runner(app=..., session_service=...)` per served app, `runner.run_async(user_id, session_id, new_message, run_config)`, events dumped as ADK does (`model_dump(exclude_none=True, by_alias=True, mode="json")`), SSE frames `data: <json>`, 404 when the session is not the caller's. Read from ADK `cli/api_server.py` (`/run`, `/run_sse`) and checked against our tests.
@@ -61,7 +68,7 @@ Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 | Forged or tampered function calls in session history | ADK `ToolCallIntegrityPlugin` (HMAC-stamps calls) | no; evaluate for Sprint 7 hardening |
 | Fixed-order multi-step pipeline, fan-out over a list, per-step retry and timeout, early exit by route, resume | ADK `Workflow` graph (`google.adk.workflow`: `Workflow`, `node`, `RetryConfig`, `START`) | no (`agents/pipeline.py` is a graph of three small functions) |
 | HTTP serving of agent runs, sessions in a SQLite file | ADK `Runner` + `SqliteSessionService` behind our own small routes (`api/ai.py`); ADK's server was dropped | only the routes and the run settings |
-| Store uploaded file bytes | ADK artifact service (`FileArtifactService`): evaluated 2026-11-21, not adopted yet | the `uploads` table (owner, chat, kind) stays ours |
+| Store uploaded file bytes | ADK artifact service (`FileArtifactService`, adopted 2026-11-21, `services/artifacts.py`) | the `uploads` table (owner, chat, kind, display name) stays ours; ADK has no index by chat |
 | Auth per agent, scopes, per-user binding, rate limit, append-only redacted audit log, approval tokens bound to payload, idempotent writes, domain rules (SSRF, recipient == apply_email) | nothing in ADK | **yes**, this is the Tool Harness |
 
 Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each retry passes through the harness again (rate limit counts it, the audit log records it). That is the intended behavior.

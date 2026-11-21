@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.paths import ENV_FILE, SESSIONS_DB, USERS_FILE
+from src.paths import ARTIFACTS_DIR, ENV_FILE, SESSIONS_DB, USERS_FILE
 
 Provider = Literal["gemini", "openrouter"]
 
@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     app_db: str = "app.db"
     # Chat history lives in its own file so ADK's session schema never touches app.db.
     session_db: str = str(SESSIONS_DB)
+    # Uploaded CV and JD files are kept here by ADK's artifact service (see services/artifacts.py).
+    artifacts_dir: Path = ARTIFACTS_DIR
     # Outgoing mail: with SMTP_HOST set (a mail catcher such as Mailpit on localhost:1025) the
     # message is sent there; with it empty it is written as an .eml file under data/outbox.
     smtp_host: str = ""

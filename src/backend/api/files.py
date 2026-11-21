@@ -15,9 +15,9 @@ from fastapi.responses import PlainTextResponse
 
 from src.backend.harness.context import current_user_key
 from src.backend.harness.users import UserStore
+from src.backend.services.artifacts import put_file
 from src.backend.services.store import get_store
 from src.config import settings
-from src.paths import UPLOADS_DIR
 
 router = APIRouter(tags=["files"])
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -62,9 +62,9 @@ async def upload_file(
     if suffix == ".txt" and b"\x00" in data:
         raise HTTPException(415, "not a text file")
     file_id = f"{uuid.uuid4().hex}{suffix}"
-    folder = UPLOADS_DIR / user_id / kind  # a CV upload is not readable by parse_jd, and back
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / file_id).write_bytes(data)
+    # The bytes go to ADK's artifact service, under the kind (a CV is not readable by parse_jd,
+    # and back); the index row comes last, so a listed file always has its bytes.
+    await put_file(user_id, kind, file_id, data)
     get_store().put_upload(user_id, file_id, kind, _display_name(file.filename), chat)
     return {"file_id": file_id, "kind": kind, "bytes": len(data)}
 

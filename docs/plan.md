@@ -32,6 +32,7 @@ The plan below is kept as written. Where the build differs, this list wins; deta
     - **Cut:** live search API, the preferences page and scoring weights, tailoring tips, reminders and calendar, edit-before-approve, PDF export, the LLM judge, most of C1-C14 (keep about 5), a second-model attack run, Docker for the app itself, OTel collector and Jaeger.
     - **Sprint 6 plan items that changed:** no search API (so section 8.4's choice is moot); evals use the audit log, not `adk eval` (it needs the heavy `[eval]` extra and fails to import here).
 15. **Own API (2026-11-21).** The backend no longer uses ADK's `get_fast_api_app`: `src/backend/app.py` is a small FastAPI app with `/ai/sessions`, `/ai/run`, `/ai/run/stream`, `/ai/confirm`, `/files`, `/reports/{id}`, `/approvals`, `/healthz`, `/metrics`; the user comes only from the API key; chats are stored in `data/sessions.db`; a turn has a model-call budget. See `docs/adk_notes.md`.
+16. **Uploaded files (2026-11-21).** The bytes of uploaded CVs and JDs are kept by ADK's artifact service (`FileArtifactService`, `data/artifacts/`), not in `data/uploads/`; the `uploads` table stays as the index (owner, chat, kind, name). See `docs/adk_notes.md`.
 14. **Still open.** Whether the 7 named agent roles must be separate agents (ask the instructor); confirmation of the cuts in item 13. The search API question is gone with the live search.
 
 ---
