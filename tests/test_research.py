@@ -17,7 +17,6 @@ from google.genai import types
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
 from src.backend.agents.researcher.builder import build_researcher
-from src.backend.agents.researcher.tool import ResearchTool
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator
 from src.backend.harness.context import user_context
@@ -31,6 +30,7 @@ from src.backend.tools.application_tools import register_application_tools
 from src.backend.tools.chat_tools import register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
 from src.backend.tools.parse_tools import register_parse_tools
+from src.backend.tools.research_company_tool import ResearchTool
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
 from tests.test_chat_e2e import Script
 
