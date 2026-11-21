@@ -200,15 +200,13 @@ def test_the_logs_page_shows_the_approval_inside_its_chat(logged_chat):
     assert "jobs@acme.test" in text
 
 
-def test_the_logs_page_filters_by_day_and_always_shows_the_fixed_user(logged_chat):
-    import datetime
-
+def test_the_logs_page_filters_by_time_and_always_shows_the_fixed_user(logged_chat):
     at = open_logs(logged_chat)
     assert at.text_input[0].value == "alice" and at.text_input[0].disabled
     assert "list_my_files" in page_text(at)
-    today = datetime.date.today().isoformat()
-    assert at.selectbox[1].options == ["Any day", today]  # only days that have something
-    at.selectbox[1].set_value(today).run()
+    stamps = at.selectbox[1].options
+    assert stamps[0] == "Any time" and all(len(x) == 16 for x in stamps[1:])  # YYYY-MM-DD HH:MM
+    at.selectbox[1].set_value(stamps[1]).run()  # the newest record's minute: still shown
     assert "list_my_files" in page_text(at)
 
 

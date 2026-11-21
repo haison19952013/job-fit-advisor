@@ -12,9 +12,9 @@ from datetime import datetime
 import streamlit as st
 
 from src.frontend.client import BackendClient
-from src.frontend.logview import day, is_problem, show_approval, show_tool_call
+from src.frontend.logview import is_problem, minute, show_approval, show_tool_call
 
-ALL, ANY_DAY = "All chats", "Any day"
+ALL, ANY_TIME = "All chats", "Any time"
 
 st.title("Logs")
 client = BackendClient()
@@ -50,8 +50,10 @@ try:
         else:
             log = client.chat_log(session)
             items = log["timeline"]
-        days = sorted({day(i["ts"]).isoformat() for i in items}, reverse=True)
-        picked = middle.selectbox("Created", [ANY_DAY, *days], help="Only this day.")
+        times = sorted({minute(i["ts"]) for i in items}, reverse=True)
+        picked = middle.selectbox(
+            "Created", [ANY_TIME, *times], help="Show records from this date and time on."
+        )
         right.text_input("User", value=user, disabled=True, help="You only see your own records.")
 
     if session == ALL:
@@ -63,7 +65,7 @@ try:
 
     shown = 0
     for item in items:
-        if picked != ANY_DAY and day(item["ts"]).isoformat() != picked:
+        if picked != ANY_TIME and minute(item["ts"]) < picked:
             continue
         if item["kind"] == "message":
             if not only_problems:
