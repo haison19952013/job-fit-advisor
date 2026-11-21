@@ -5,7 +5,7 @@ The backend decides what each step's status is (src/backend/harness/trace.py); t
 
 import json
 import re
-from datetime import date, datetime
+from datetime import datetime
 
 import streamlit as st
 
@@ -46,9 +46,10 @@ APPROVAL_TEXT = {
 }
 
 
-def day(ts: str) -> date:
-    """The viewer's local calendar day of an ISO timestamp (what the date filter compares)."""
-    return datetime.fromisoformat(ts).astimezone().date()
+def minute(ts: str) -> str:
+    """An ISO timestamp as the viewer's local 'YYYY-MM-DD HH:MM' (what the Created filter offers).
+    ISO text of the same length sorts in time order, so two of these compare as strings."""
+    return datetime.fromisoformat(ts).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def is_problem(item: dict) -> bool:
