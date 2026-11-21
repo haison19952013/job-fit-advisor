@@ -5,6 +5,7 @@ never sends anything.
 - `score_jobs`: run the scoring pipeline (the ADK Workflow) on one CV and 1-10 JDs. Only files
   attached in this chat, of the right kind, are accepted. Returns the report id and the ranking
   (names and numbers), never document text: the chat page fetches the report itself.
+- `memory_read`: what the user scored before (names, scores and counts; no document text).
 - `get_report`: the report text for follow-up questions, wrapped as untrusted data (it quotes
   the candidate's CV and the postings).
 - `prepare_application`: confirm a scored job can be applied to. It sends nothing: the page then
@@ -27,6 +28,7 @@ from src.backend.harness.core import Harness
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import RateLimit, ToolSpec
 from src.backend.security.sanitize import wrap_untrusted
+from src.backend.services import memory
 from src.backend.services.report import rank
 from src.backend.services.store import get_store
 from src.backend.tools.application_tools import _verified_recipient
@@ -75,6 +77,11 @@ def _chat(tool_context: ToolContext | None) -> str | None:
 def list_my_files(tool_context: ToolContext | None = None) -> dict:
     """List the files attached in this chat: file_id, kind ("cv" or "jd") and name."""
     return {"files": get_store().list_uploads(_user(tool_context), _chat(tool_context))}
+
+
+def memory_read(tool_context: ToolContext | None = None) -> dict:
+    """What the user scored before: job name, overall score, fit, and how many times it was scored."""
+    return {"history": memory.history(_user(tool_context))}
 
 
 def get_report(report_id: str, tool_context: ToolContext | None = None) -> dict:
@@ -160,6 +167,9 @@ def make_score_jobs(harness: Harness):
 def register_chat_tools(registry: ToolRegistry) -> None:
     registry.register(
         ToolSpec("list_my_files", NoArgs, frozenset({"db:read"}), rate_limit=RateLimit(60, 3600))
+    )
+    registry.register(
+        ToolSpec("memory_read", NoArgs, frozenset({"memory:read"}), rate_limit=RateLimit(60, 3600))
     )
     registry.register(
         ToolSpec("get_report", ReportArgs, frozenset({"db:read"}), rate_limit=RateLimit(60, 3600))

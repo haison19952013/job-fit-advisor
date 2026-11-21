@@ -34,6 +34,12 @@ CREATE TABLE IF NOT EXISTS uploads (
     chat_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, file_id)
 );
+CREATE TABLE IF NOT EXISTS memory_history (
+    user_id TEXT NOT NULL, jd_hash TEXT NOT NULL, label TEXT NOT NULL,
+    overall INTEGER NOT NULL, bucket TEXT NOT NULL, times INTEGER NOT NULL DEFAULT 1,
+    last_scored TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, jd_hash)
+);
 CREATE TABLE IF NOT EXISTS jobs (
     user_id TEXT NOT NULL, jd_id TEXT NOT NULL, spec TEXT NOT NULL,
     PRIMARY KEY (user_id, jd_id)
@@ -188,6 +194,28 @@ class WorkStore:
                 (user_id, chat_id, chat_id, limit),
             ).fetchall()
         return [{"file_id": r[0], "kind": r[1], "name": r[2]} for r in rows]
+
+    # ---- memory (written only by services/memory.py: numbers, a hash and a file name) ----------
+
+    def put_memory(self, user_id: str, jd_hash: str, label: str, overall: int, bucket: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO memory_history (user_id, jd_hash, label, overall, bucket) "
+                "VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, jd_hash) DO UPDATE SET "
+                "label = excluded.label, overall = excluded.overall, bucket = excluded.bucket, "
+                "times = times + 1, last_scored = CURRENT_TIMESTAMP",
+                (user_id, jd_hash, label, overall, bucket),
+            )
+
+    def get_memory(self, user_id: str, limit: int = 30) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT label, overall, bucket, times, last_scored FROM memory_history "
+                "WHERE user_id = ? ORDER BY last_scored DESC, rowid DESC LIMIT ?",
+                (user_id, limit),
+            ).fetchall()
+        keys = ("job", "overall", "bucket", "times_scored", "last_scored")
+        return [dict(zip(keys, r, strict=True)) for r in rows]
 
     # ---- the validated job (what the Application agent may see) --------------------------------
 

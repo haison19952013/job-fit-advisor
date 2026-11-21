@@ -124,7 +124,11 @@ def chat_flow(args, headers, user) -> int:
         notes = f"[attached CV: {args.cv}]" + "".join(
             f"[attached job description: {n}]" for n in names
         )
-        steps = [f"Please score these jobs for me. {notes}", "Which job is the best fit and why?"]
+        steps = [
+            f"Please score these jobs for me. {notes}",
+            "Which job is the best fit and why?",
+            "What jobs have I scored before, and how many times each?",
+        ]
         if args.apply:
             steps.append("Apply to the best job.")
         for text in steps:

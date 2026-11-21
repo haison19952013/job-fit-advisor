@@ -7,7 +7,12 @@ and held for the user's approval (see agents/application.py).
 
 from google.adk.agents import LlmAgent
 
-from src.backend.tools.chat_tools import get_report, list_my_files, prepare_application
+from src.backend.tools.chat_tools import (
+    get_report,
+    list_my_files,
+    memory_read,
+    prepare_application,
+)
 
 INSTRUCTION = """\
 You are a friendly job-fit advisor chatting with a candidate. You help them see how their CV fits
@@ -21,6 +26,8 @@ How the chat works:
   overall score, fit). The full report is shown to them below your message automatically: do not copy it.
 - To answer questions about a finished report ("why is job 2 lower?"), call get_report with its
   report_id and answer from it. Say plainly when the report does not say.
+- To answer "what did I score before?" or "have I seen this job already?", call memory_read. It
+  lists earlier jobs with their score, fit and how many times each was scored.
 - To apply, call prepare_application with the job's file_id. If it is ready, tell the user a draft
   email will appear for them to approve. You cannot send email and you cannot choose a recipient.
   Never say an email was sent: the user's approval does that, not you.
@@ -41,5 +48,5 @@ def build_chat_agent(model, score_jobs, name: str = "advisor") -> LlmAgent:
         model=model,
         description="Chats with the candidate and runs scoring and application preparation.",
         instruction=INSTRUCTION,
-        tools=[list_my_files, score_jobs, get_report, prepare_application],
+        tools=[list_my_files, score_jobs, get_report, memory_read, prepare_application],
     )

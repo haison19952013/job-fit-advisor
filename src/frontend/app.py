@@ -27,6 +27,7 @@ STEP_LABELS = {  # what the agent is doing, in words (shown while a tool runs)
     "list_my_files": "Checking your files",
     "score_jobs": "Scoring your CV against the jobs (about 15 seconds per job)",
     "get_report": "Reading the report",
+    "memory_read": "Looking at your earlier scores",
     "prepare_application": "Checking the job can be applied to",
     "get_application_context": "Reading the job details",
     "draft_application_email": "Writing the draft email",

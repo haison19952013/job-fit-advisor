@@ -17,7 +17,7 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     # the chat agent: talks to the user and runs the scoring pipeline. It reads no document text,
     # holds no email scope (it only *prepares* an application; the Application agent sends, after
     # approval), and cannot write memory.
-    "advisor": frozenset({"db:read", "fit:write", "approval:request"}),
+    "advisor": frozenset({"db:read", "fit:write", "approval:request", "memory:read"}),
     "analyst": frozenset(
         {"cv:read", "jd:read", "db:read", "fit:write", "report:write", "memory:read"}
     ),
