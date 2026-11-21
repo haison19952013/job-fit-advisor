@@ -1,0 +1,26 @@
+# Local observability stack. The app itself runs on the host (uv run python scripts/main.py).
+#   docker compose -f src/ops/compose.yaml up -d
+# Grafana http://localhost:3000 (dashboard "Harness"), Prometheus http://localhost:9090,
+# Mailpit http://localhost:8025 (set SMTP_HOST=localhost, SMTP_PORT=1025 in .env to catch the mail).
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]  # reach the backend on the host
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"  # local demo only: the dashboard opens without a login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["1025:1025", "8025:8025"]
