@@ -47,7 +47,7 @@ _FILE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
 MAX_STATE_FILES = 20
 
 
-class AiRuntime:
+class AIRuntime:
     """The served apps, one Runner each, over one shared session store."""
 
     def __init__(self, apps: dict[str, App], sessions: BaseSessionService):
@@ -85,7 +85,7 @@ class AiRuntime:
             yield event.model_dump(exclude_none=True, by_alias=True, mode="json")
 
 
-def runtime(request: Request) -> AiRuntime:
+def runtime(request: Request) -> AIRuntime:
     return request.app.state.ai
 
 

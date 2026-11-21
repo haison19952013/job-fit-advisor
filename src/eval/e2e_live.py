@@ -20,7 +20,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from src.backend.agents.workflow.agent import app as workflow_app
-from src.backend.app import create_app, served_apps
+from src.backend.app import create_app, get_AI_apps
 from src.config import settings
 from src.paths import CVS_DIR, DATA_DIR, JDS_DIR
 
@@ -183,7 +183,7 @@ def main() -> int:
         return chat_flow(args, headers)
 
     # the pipeline is not served in production (the chat agent starts it); this mode serves it too
-    with TestClient(create_app({**served_apps(), "workflow": workflow_app})) as client:
+    with TestClient(create_app({**get_AI_apps(), "workflow": workflow_app})) as client:
 
         def upload(path, kind):
             r = client.post(
