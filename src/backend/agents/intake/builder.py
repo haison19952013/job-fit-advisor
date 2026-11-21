@@ -9,7 +9,7 @@ from typing import Literal
 
 from google.adk.agents import LlmAgent
 
-from src.backend.models.contracts import CandidateProfile, JobSpec
+from src.backend.schemas.contracts import CandidateProfile, JobSpec
 from src.backend.tools.parse_tools import parse_cv, parse_jd
 
 Kind = Literal["cv", "jd"]

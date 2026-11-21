@@ -10,7 +10,7 @@ planted in a document: the model cannot score on something the document does not
 import re
 import unicodedata
 
-from src.backend.models.contracts import Dimension, FitAssessment
+from src.backend.schemas.contracts import Dimension, FitAssessment
 
 _DIMENSIONS: tuple[Dimension, ...] = ("skills", "experience", "education")
 

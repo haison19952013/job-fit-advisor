@@ -12,7 +12,7 @@ import sqlite3
 import threading
 import uuid
 
-from src.backend.models.contracts import FitResult, JobSpec
+from src.backend.schemas.contracts import FitResult, JobSpec
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (

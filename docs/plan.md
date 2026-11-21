@@ -536,7 +536,7 @@ job-fit-advisor/
     services/               # memory_service.py, approval_service.py
     harness/                # registry.py, validate.py, auth.py, scopes.py, ratelimit.py, audit.py, execute.py, approvals.py, ssrf.py
     tools/                  # parse_cv.py, parse_jd.py, web.py, company_db.py, fit.py, report.py, email.py, calendar.py, memory.py
-    models/                 # pydantic contracts, SQLModel tables
+    models/                 # (now schemas/) pydantic contracts, SQLModel tables
     security/               # sanitize.py, delimiters.py, injection_flags.py, scam_flags.py
     ops/                    # metrics.py, tracing.py, cost.py
     tests/                  # test_harness_steps.py, test_api.py

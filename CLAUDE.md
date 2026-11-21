@@ -40,7 +40,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 
 ## Layout
 `src/` is the installed package (editable, via hatchling), so **all imports use the `src.` prefix**: `src.backend.api.approvals`, `src.eval...`, `src.paths`, `src.config`.
-- `src/backend/` (agents, adk_plugins, api, services, harness, tools, models, security, ops), `src/frontend/`, `src/eval/`, `src/ops/`, `src/paths.py`, `src/config.py`
+- `src/backend/` (agents, adk_plugins, api, services, harness, tools, schemas, security, ops), `src/frontend/`, `src/eval/`, `src/ops/`, `src/paths.py`, `src/config.py`
 - `src/backend/agents/`: one folder per LLM agent (`advisor`, `job_application`, `intake`, `scorer`, `researcher`): `builder.py` holds the instruction and the `build_*` function, and `agent.py` exists only where there is an ADK app (advisor, job_application, workflow); plus `workflow/` for the deterministic Workflow (its nodes, `agent.py`). Each served App is named after its folder. Eval-only runners are in `src/eval/runners.py`.
 - `src/eval/`: `attacks.py` (the attack suite in `data/attacks/attack_suite.json` through the real harness, read from the audit log; `uv run python src/eval/attacks.py`), `injection.py` (live: A1 paired score shift, chat attacks), `sanitizer.py` (input-guard precision/recall), `baselines.py` (random and keyword rankings), `ranking.py`, `extraction.py`, `e2e_live.py`. Results table: `docs/attack_table.md`.
 - `tests/` (pytest, repo root), `scripts/` (launcher `main.py`)

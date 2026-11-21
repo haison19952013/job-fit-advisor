@@ -8,7 +8,7 @@ rendered report.
 
 import re
 
-from src.backend.models.contracts import FitResult, JobSpec
+from src.backend.schemas.contracts import FitResult, JobSpec
 
 BUCKET_LABEL = {"strong_fit": "Strong fit", "stretch": "Stretch", "poor_fit": "Poor fit"}
 FLAG_TEXT = {

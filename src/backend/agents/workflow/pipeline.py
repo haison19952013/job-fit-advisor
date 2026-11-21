@@ -21,7 +21,7 @@ from google.adk.workflow import START, RetryConfig, Workflow, node
 from src.backend.agents.intake.builder import build_analyst
 from src.backend.agents.intake.output import IntakeError, parse_model_output
 from src.backend.agents.scorer.builder import build_scorer
-from src.backend.models.contracts import JobSpec
+from src.backend.schemas.contracts import JobSpec
 from src.backend.services.memory import remember_score
 from src.backend.services.report import render_report
 from src.backend.services.store import get_store

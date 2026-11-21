@@ -11,7 +11,7 @@ from google.genai import types
 from pydantic import Field
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
-from src.backend.models.contracts import CandidateProfile
+from src.backend.schemas.contracts import CandidateProfile
 from src.eval.extraction import (
     EVAL_KEY,
     EVAL_USER,

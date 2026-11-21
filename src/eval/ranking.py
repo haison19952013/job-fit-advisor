@@ -19,7 +19,7 @@ import time
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from src.backend.models.contracts import FitResult
+from src.backend.schemas.contracts import FitResult
 from src.backend.services.report import rank
 from src.config import settings
 from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness, use_memory_store

@@ -19,7 +19,7 @@ from src.backend.agents.intake.output import IntakeError, parse_model_output
 from src.backend.agents.scorer.builder import build_scorer
 from src.backend.harness.context import user_context
 from src.backend.harness.core import Harness
-from src.backend.models.contracts import CandidateProfile, FitResult, JobSpec
+from src.backend.schemas.contracts import CandidateProfile, FitResult, JobSpec
 from src.backend.services.store import get_store
 
 
