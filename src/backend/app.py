@@ -21,7 +21,7 @@ from src.backend.harness.users import UserStore
 from src.config import settings
 
 
-def served_apps() -> dict[str, App]:
+def get_AI_apps() -> dict[str, App]:
     """The agents this backend serves, by the name clients use in /ai routes."""
     from src.backend.agents.advisor.agent import app as advisor
     from src.backend.agents.job_application.agent import app as job_application
@@ -30,7 +30,7 @@ def served_apps() -> dict[str, App]:
 
 
 def create_app(apps: dict[str, App] | None = None) -> FastAPI:
-    """Build the backend. Tests pass their own apps; production passes none (see served_apps)."""
+    """Build the backend. Tests pass their own apps; production passes none (see get_AI_apps)."""
     sessions = SqliteSessionService(settings.session_db)
 
     @asynccontextmanager
@@ -39,7 +39,7 @@ def create_app(apps: dict[str, App] | None = None) -> FastAPI:
         await sessions.close()
 
     backend = FastAPI(title="Candidate Job-Fit Advisor", lifespan=lifespan)
-    backend.state.ai = ai.AiRuntime(served_apps() if apps is None else apps, sessions)
+    backend.state.ai = ai.AIRuntime(get_AI_apps() if apps is None else apps, sessions)
     backend.include_router(ai.router)
     backend.include_router(files.router)
     backend.include_router(approvals.router)
