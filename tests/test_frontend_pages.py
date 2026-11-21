@@ -206,11 +206,9 @@ def test_the_logs_page_filters_by_day_and_always_shows_the_fixed_user(logged_cha
     at = open_logs(logged_chat)
     assert at.text_input[0].value == "alice" and at.text_input[0].disabled
     assert "list_my_files" in page_text(at)
-    long_ago = datetime.date(2020, 1, 1)
-    at.date_input[0].set_value((long_ago, long_ago)).run()
-    assert "list_my_files" not in page_text(at) and "Nothing matches" in at.info[0].value
-    today = datetime.date.today()
-    at.date_input[0].set_value((today, today)).run()
+    today = datetime.date.today().isoformat()
+    assert at.selectbox[1].options == ["Any day", today]  # only days that have something
+    at.selectbox[1].set_value(today).run()
     assert "list_my_files" in page_text(at)
 
 
