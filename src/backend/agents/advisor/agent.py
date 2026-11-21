@@ -9,9 +9,10 @@ from google.adk.plugins.reflect_retry_tool_plugin import ReflectAndRetryToolPlug
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
+from src.backend.agents.researcher.agent import research_tool
 from src.backend.harness.policy import build_harness
 from src.backend.harness.registry import ToolRegistry
-from src.backend.tools.chat_tools import make_research_company, make_score_jobs, register_chat_tools
+from src.backend.tools.chat_tools import make_score_jobs, register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
 from src.backend.tools.parse_tools import register_parse_tools
 from src.backend.tools.research_tools import register_research_tools
@@ -24,8 +25,17 @@ register_parse_tools(registry)  # the pipeline steps that score_jobs starts use 
 register_fit_tools(registry)
 harness = build_harness(registry, settings)
 
+
+def search_model() -> str:
+    """Google search needs a Gemini model; only the search sub-agent uses it."""
+    settings.export_provider_env()
+    return settings.gemini_model
+
+
 root_agent = build_chat_agent(
-    settings.build_llm(), make_score_jobs(harness), make_research_company(harness)
+    settings.build_llm(),
+    make_score_jobs(harness),
+    research_tool(settings.build_llm(), search_model()),
 )
 
 app = App(

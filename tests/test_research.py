@@ -16,6 +16,7 @@ from google.genai import types
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
+from src.backend.agents.researcher.agent import ResearchTool, build_researcher
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator
 from src.backend.harness.context import user_context
@@ -26,7 +27,7 @@ from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.store import WorkStore, set_store
 from src.backend.tools import research_tools
 from src.backend.tools.application_tools import register_application_tools
-from src.backend.tools.chat_tools import make_research_company, register_chat_tools
+from src.backend.tools.chat_tools import register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
 from src.backend.tools.parse_tools import register_parse_tools
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
@@ -176,14 +177,10 @@ def test_company_name_must_look_like_a_name(harness):
 
 
 def test_research_company_runs_the_researcher_under_its_own_identity(harness, monkeypatch):
-    from src.backend.tools import chat_tools
-
-    monkeypatch.setattr(chat_tools, "get_research_model", lambda: FakeResearcher())
-    monkeypatch.setattr(chat_tools, "get_search_model", lambda: "gemini-test")
     agent = build_chat_agent(
-        Script(steps=[("research_company", {"company": "Northwind Robotics"})]),
+        Script(steps=[("research_company", {"request": "Northwind Robotics"})]),
         lambda: None,
-        make_research_company(harness),
+        ResearchTool(build_researcher(FakeResearcher(), "gemini-test")),
     )
     runner = InMemoryRunner(
         app=App(name="chat", root_agent=agent, plugins=[HarnessPlugin(harness)])
