@@ -1,12 +1,20 @@
 # ADK notes (pinned: google-adk 2.14.1)
 
+## Our own API instead of `get_fast_api_app` (2026-11-21, branch `refactor/own-api`)
+- Why: `get_fast_api_app` brought about 40 routes we never chose (artifact upload and read with no size or kind check, `/run_live` websocket, session delete and rewind, `/list-apps`), kept sessions in memory, built its own `RunConfig`, and made ADK's loader re-import each agent folder (a second copy of the harness). Nothing in the repo showed it as a performance bottleneck; the reason is clarity and a smaller attack surface.
+- What we wrote (`src/backend/api/ai.py`, about 150 lines): one `Runner(app=..., session_service=...)` per served app, `runner.run_async(user_id, session_id, new_message, run_config)`, events dumped as ADK does (`model_dump(exclude_none=True, by_alias=True, mode="json")`), SSE frames `data: <json>`, 404 when the session is not the caller's. Read from ADK `cli/api_server.py` (`/run`, `/run_sse`) and checked against our tests.
+- What we left out on purpose: ADK's credential redaction (`_redact_credential_secrets`; no tool here puts auth configs in events), the `__adk_internal_` metadata filter (`public_event`), abort on client disconnect, the `/run_live` websocket, the eval and debug routes.
+- Sessions: `google.adk.sessions.sqlite_session_service.SqliteSessionService(path)` (needs only `aiosqlite`; this is what `adk web` uses, one file per agent). `DatabaseSessionService` needs SQLAlchemy, which is not installed (an optional ADK extra), so it is not used. A pending approval (`adk_request_confirmation`) answered after a restart works: `tests/test_ai_api.py::test_an_approval_waiting_before_a_restart_can_be_answered_after_it` (scripted model).
+- `RunConfig.max_llm_calls` (ADK default 500) is set per turn from `settings.max_llm_calls_per_turn` (30). `tool_thread_pool_config` is now possible in `api/ai.py` but not enabled (the parse tools already use `asyncio.to_thread`).
+- The older sections below describe `get_fast_api_app` and `/run`; they are history.
+
 Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 
 ## Approval with ADK confirmation (verified 2026-11-20, Sprint 4)
 - A plugin's `before_tool_callback` sees `tool_context.tool_confirmation`: `None` on the first call, `.confirmed` True/False on the resume; `function_call_id` and `invocation_id` are the same on both calls. The tool needs no `require_confirmation` flag: the plugin calls `tool_context.request_confirmation(hint=..., payload=...)`, sets `tool_context.actions.skip_summarization = True` and returns a denial; ADK emits an `adk_request_confirmation` function call and the run ends.
-- The user answers with a function response part: `{name: "adk_request_confirmation", id: <that call's id>, response: {confirmed: true}}` sent to `/run` (same session). ADK re-runs the original call, with `tool_confirmation` set. A used confirmation is dropped, so replaying it does nothing (ADK `_confirmation.py`).
+- The user answers with a function response part: `{name: "adk_request_confirmation", id: <that call's id>, response: {confirmed: true}}` sent to `/ai/confirm` (our route builds this response from three fields; earlier it went to ADK's `/run`). ADK re-runs the original call, with `tool_confirmation` set. A used confirmation is dropped, so replaying it does nothing (ADK `_confirmation.py`).
 - `after_tool_callback` still runs for a call the plugin denied or paused, so a pending map keyed by call id does not leak.
-- Works inside a Workflow sub-branch and under `/run` (same code path). Not verified: a `parallel_worker` node, restart recovery (sessions are in memory).
+- Works inside a Workflow sub-branch and under `/run` (same code path). Restart recovery is now tested (sessions are in `data/sessions.db`). Not verified: a `parallel_worker` node.
 - ADK does not give: expiry, binding to the content, a pending list, an audit row, or one-use across sessions: those are the `tool_approvals` row and harness step 3.
 
 ## AgentTool: when to use it (checked in ADK 2.14.1 source, 2026-11-21)
@@ -52,6 +60,8 @@ Verified in `experiment/adk-plugin`; test: `tests/test_e2e_harness.py`.
 | OpenTelemetry tracing | ADK built-in export, `AutoTracingPlugin` | only extra span attributes (Sprint 5) |
 | Forged or tampered function calls in session history | ADK `ToolCallIntegrityPlugin` (HMAC-stamps calls) | no; evaluate for Sprint 7 hardening |
 | Fixed-order multi-step pipeline, fan-out over a list, per-step retry and timeout, early exit by route, resume | ADK `Workflow` graph (`google.adk.workflow`: `Workflow`, `node`, `RetryConfig`, `START`) | no (`agents/pipeline.py` is a graph of three small functions) |
+| HTTP serving of agent runs, sessions in a SQLite file | ADK `Runner` + `SqliteSessionService` behind our own small routes (`api/ai.py`); ADK's server was dropped | only the routes and the run settings |
+| Store uploaded file bytes | ADK artifact service (`FileArtifactService`): evaluated 2026-11-21, not adopted yet | the `uploads` table (owner, chat, kind) stays ours |
 | Auth per agent, scopes, per-user binding, rate limit, append-only redacted audit log, approval tokens bound to payload, idempotent writes, domain rules (SSRF, recipient == apply_email) | nothing in ADK | **yes**, this is the Tool Harness |
 
 Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each retry passes through the harness again (rate limit counts it, the audit log records it). That is the intended behavior.
@@ -60,8 +70,7 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 - `HarnessPlugin(BasePlugin)`: `before_tool_callback` builds a `ToolCall` from `tool_context` (`agent_name`, `user_id`, `invocation_id` as the request id, `function_call_id`) and returns `denial.to_dict()` to block; allowed calls are remembered by `function_call_id` so `after_tool_callback` / `on_tool_error_callback` can fill in the audit row's result and latency. A denied call also reaches `after_tool_callback`, with no pending decision, so it is skipped there.
 - `on_tool_error_callback(self, *, tool, tool_args, tool_context, error)`.
 - Step 2 authenticates only the user (agent tokens were removed: the agent name comes from ADK and the harness is in-process). The user's API key reaches the plugin through a contextvar set by the pure-ASGI middleware (`src/backend/api/middleware.py`); BaseHTTPMiddleware is avoided so the contextvar propagates. Outside HTTP (evals) use `harness.context.user_context(key)`.
-- The middleware checks `X-API-Key`, the `/users/{id}` path segment and the `user_id` in the `/run` / `/run_sse` JSON body (buffered and replayed). `/healthz` and the docs are public. Websocket routes are covered by the key check only.
-- Gotcha: ADK imports `agents/workflow` (and each agent folder) as a top-level module, so its module state is a separate copy from `src.backend.agents...` (see CLAUDE.md).
+- The middleware checks `X-API-Key` only; routes take the user from the key (`files.current_user()`), so no route has a user id to check. `/healthz`, `/metrics` and the docs are public.
 
 ## PDF parsing: opendataloader-pdf (Sprint 2)
 - `opendataloader-pdf==2.5.23` (needs Java; 17 present). `opendataloader_pdf.convert(input_path=[...], output_dir=..., format="text")` writes `<name>.txt`.
@@ -71,7 +80,7 @@ Note: `ReflectAndRetryToolPlugin` re-calls the tool through the model, so each r
 
 ## Sync vs async tools (verified in ADK 2.14.1)
 - `FunctionTool` runs a plain `def` tool inline on the event loop (`google/adk/utils/_sync_runner.py`), so a slow sync tool blocks the whole server.
-- Opt-in fix: `RunConfig(tool_thread_pool_config=ToolThreadPoolConfig())`. `get_fast_api_app()` builds its own `RunConfig` for `/run` and nothing exposes this option, so we cannot enable it without our own run route.
+- Opt-in fix: `RunConfig(tool_thread_pool_config=ToolThreadPoolConfig())`. `get_fast_api_app()` builds its own `RunConfig` for `/run` and nothing exposes this option, so we could not enable it with ADK's server. Our own run route (`api/ai.py`) can; it is not enabled yet.
 - So blocking work (PDF -> text via Java) uses `async def` + `asyncio.to_thread`. Revisit if ADK exposes the option on the server.
 
 ## Tools + output_schema (Sprint 2 day 3, ADK 2.14.1)

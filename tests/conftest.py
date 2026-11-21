@@ -1,8 +1,7 @@
 """Test environment, set before anything from `src` is imported.
 
-- The audit log uses a temp file (not ":memory:"): ADK's agent loader imports the agent package as
-  its own top-level module, so the app and a test that imports `src.backend.agents...` get two
-  copies of the harness. A shared file lets both see the same audit rows.
+- The databases (app, sessions) are temp files, so tests never touch real data. Several apps and
+  tests can open the same file and see the same audit rows.
 - Two users (alice, bob) exist in a temp users file so the auth middleware can be tested.
 """
 
@@ -39,4 +38,5 @@ _tmp = Path(tempfile.mkdtemp(prefix="jfa-tests-"))
     )
 )
 os.environ["APP_DB"] = str(_tmp / "app.db")
+os.environ["SESSION_DB"] = str(_tmp / "sessions.db")
 os.environ["USERS_FILE"] = str(_tmp / "users.json")

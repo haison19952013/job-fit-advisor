@@ -18,6 +18,7 @@ UPLOADS_DIR = (
 )  # per-user uploaded files: uploads/<user_id>/<file_id>; gitignored
 OUTBOX_DIR = DATA_DIR / "outbox"  # sent mail when no SMTP host is set; gitignored
 USERS_FILE = DATA_DIR / "users.json"  # who may call the backend (hashed API keys); gitignored
+SESSIONS_DB = DATA_DIR / "sessions.db"  # chat sessions (ADK SqliteSessionService); gitignored
 EVAL_DIR = SRC_DIR / "eval"
 SECURITY_TESTS_DIR = ROOT / "security_tests"
 OPS_DIR = SRC_DIR / "ops"

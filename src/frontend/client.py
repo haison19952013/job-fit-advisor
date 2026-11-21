@@ -2,14 +2,12 @@
 
 import json
 import os
-import uuid
 
 import httpx
 
 BASE_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 API_KEY = os.environ.get("API_KEY", "")  # the backend refuses requests without a valid key
-USER_ID = os.environ.get("USER_ID", "demo-user")
-CHAT_APP, APPLY_APP = "advisor", "application"
+CHAT_AGENT, APPLY_AGENT = "advisor", "application"  # the `agent` field of the /ai routes
 
 
 def _parts(events: list[dict]):
@@ -66,9 +64,8 @@ class BackendClient:
         base_url: str = BASE_URL,
         transport: httpx.BaseTransport | None = None,
         api_key: str = API_KEY,
-        user_id: str = USER_ID,
     ):
-        self.user_id = user_id
+        # No user id is sent anywhere: the backend knows the user from the API key.
         self._http = httpx.Client(
             base_url=base_url,
             timeout=300,
@@ -87,36 +84,27 @@ class BackendClient:
         r.raise_for_status()
         return r.json()["file_id"]
 
-    def _session_and_run(
-        self, app: str, state: dict, message: str, on_event=None
-    ) -> tuple[str, list[dict]]:
-        sid = uuid.uuid4().hex
-        self._http.post(
-            f"/apps/{app}/users/{self.user_id}/sessions", json={"session_id": sid, "state": state}
-        ).raise_for_status()
-        return sid, self._run(
-            app, sid, {"role": "user", "parts": [{"text": message}]}, on_event=on_event
-        )
+    def _new_session(self, agent: str, state: dict) -> str:
+        r = self._http.post("/ai/sessions", json={"agent": agent, "state": state})
+        r.raise_for_status()
+        return r.json()["session_id"]
 
-    def _run(self, app: str, session_id: str, new_message: dict, on_event=None) -> list[dict]:
-        """Run one turn. With `on_event`, the events are streamed (/run_sse) and handed to it as
-        they happen, so the page can show which tool is running; without it, one /run call."""
-        body = {
-            "app_name": app,
-            "user_id": self.user_id,
-            "session_id": session_id,
-            "new_message": new_message,
-        }
+    def _run(self, agent: str, session_id: str, message: str, on_event=None) -> list[dict]:
+        """Run one turn. With `on_event`, the events are streamed (/ai/run/stream) and handed to
+        it as they happen, so the page can show which tool is running; without it, one /ai/run."""
+        body = {"agent": agent, "session_id": session_id, "message": message}
         if on_event is None:
-            r = self._http.post("/run", json=body)
+            r = self._http.post("/ai/run", json=body)
             r.raise_for_status()
             return r.json()
         events = []
-        with self._http.stream("POST", "/run_sse", json={**body, "streaming": False}) as r:
+        with self._http.stream("POST", "/ai/run/stream", json=body) as r:
             r.raise_for_status()
             for line in r.iter_lines():
                 if line.startswith("data:"):
                     event = json.loads(line[5:])
+                    if "error" in event:  # the backend failed after the stream had started
+                        raise RuntimeError(f"the backend failed this turn ({event['error']})")
                     events.append(event)
                     on_event(event)
         return events
@@ -125,19 +113,13 @@ class BackendClient:
 
     def new_chat(self) -> str:
         """Start a chat session with the advisor. Returns the session id."""
-        sid = uuid.uuid4().hex
-        self._http.post(
-            f"/apps/{CHAT_APP}/users/{self.user_id}/sessions", json={"session_id": sid, "state": {}}
-        ).raise_for_status()
-        return sid
+        return self._new_session(CHAT_AGENT, {})
 
     def chat_turn(self, session_id: str, text: str, on_event=None) -> dict:
         """Send one chat message. Returns {"text", "report_id", "apply_jd", "apply_name"}: the advisor's reply,
         the id of a report it just built (to show under the reply), and the job file it prepared an
         application for (the page then starts the Application agent for it)."""
-        events = self._run(
-            CHAT_APP, session_id, {"role": "user", "parts": [{"text": text}]}, on_event=on_event
-        )
+        events = self._run(CHAT_AGENT, session_id, text, on_event=on_event)
         results = tool_results(events)
         prepared = results.get("prepare_application", {})
         return {
@@ -157,9 +139,8 @@ class BackendClient:
     def start_apply(self, jd_file: str, on_event=None) -> dict:
         """Let the Application agent draft and try to send. Returns {"session_id", "text",
         "confirmation"}: a confirmation means it is waiting for the user's yes or no."""
-        sid, events = self._session_and_run(
-            APPLY_APP, {"jd_file": jd_file}, "apply to this job", on_event=on_event
-        )
+        sid = self._new_session(APPLY_AGENT, {"jd_file": jd_file})
+        events = self._run(APPLY_AGENT, sid, "apply to this job", on_event=on_event)
         return {
             "session_id": sid,
             "text": last_text(events),
@@ -167,15 +148,17 @@ class BackendClient:
         }
 
     def answer_approval(self, session_id: str, call_id: str, confirmed: bool) -> str:
-        part = {
-            "functionResponse": {
-                "name": "adk_request_confirmation",
-                "id": call_id,
-                "response": {"confirmed": confirmed},
-            }
-        }
-        events = self._run(APPLY_APP, session_id, {"role": "user", "parts": [part]})
-        return last_text(events)
+        r = self._http.post(
+            "/ai/confirm",
+            json={
+                "agent": APPLY_AGENT,
+                "session_id": session_id,
+                "call_id": call_id,
+                "confirmed": confirmed,
+            },
+        )
+        r.raise_for_status()
+        return last_text(r.json())
 
     def list_approvals(self) -> list[dict]:
         r = self._http.get("/approvals")

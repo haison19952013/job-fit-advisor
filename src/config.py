@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.paths import ENV_FILE, USERS_FILE
+from src.paths import ENV_FILE, SESSIONS_DB, USERS_FILE
 
 Provider = Literal["gemini", "openrouter"]
 
@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     # Services
     backend_url: str = "http://127.0.0.1:8000"
     app_db: str = "app.db"
+    # Chat history lives in its own file so ADK's session schema never touches app.db.
+    session_db: str = str(SESSIONS_DB)
     # Outgoing mail: with SMTP_HOST set (a mail catcher such as Mailpit on localhost:1025) the
     # message is sent there; with it empty it is written as an .eml file under data/outbox.
     smtp_host: str = ""
@@ -58,6 +60,8 @@ class Settings(BaseSettings):
 
     # Budget
     max_cost_per_request_usd: float | None = None  # None = no cap
+    # Most model calls one chat turn may make (ADK's own default is 500); the run stops past it.
+    max_llm_calls_per_turn: int = 30
     # USD per million tokens, for a model LiteLLM has no price for (0 = use LiteLLM's table)
     llm_price_in_per_mtok: float = 0.0
     llm_price_out_per_mtok: float = 0.0
