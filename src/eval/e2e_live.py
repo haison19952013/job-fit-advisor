@@ -129,6 +129,8 @@ def chat_flow(args, headers, user) -> int:
             "Which job is the best fit and why?",
             "What jobs have I scored before, and how many times each?",
         ]
+        if args.research:
+            steps.append(f"What is {args.research} like as a company? Where did you find that?")
         if args.apply:
             steps.append("Apply to the best job.")
         for text in steps:
@@ -166,6 +168,7 @@ def main() -> int:
     ap.add_argument(
         "--chat", action="store_true", help="drive the chat agent instead of the pipeline"
     )
+    ap.add_argument("--research", help="with --chat: also ask the advisor to research this company")
     ap.add_argument("--apply", action="store_true", help="also draft and send an application")
     ap.add_argument("--reject", action="store_true", help="with --apply: answer no to the approval")
     args = ap.parse_args()

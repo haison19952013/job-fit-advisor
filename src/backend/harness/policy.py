@@ -16,15 +16,18 @@ from .users import UserStore
 AGENT_SCOPES: dict[str, frozenset[str]] = {
     # the chat agent: talks to the user and runs the scoring pipeline. It reads no document text,
     # holds no email scope (it only *prepares* an application; the Application agent sends, after
-    # approval), and cannot write memory.
-    "advisor": frozenset({"db:read", "fit:write", "approval:request", "memory:read"}),
+    # approval), and cannot write memory. `web:search` only lets it *start* the Research agent
+    # (research_company); it holds no web tool of its own and fetches nothing.
+    "advisor": frozenset({"db:read", "fit:write", "approval:request", "memory:read", "web:search"}),
     "analyst": frozenset(
         {"cv:read", "jd:read", "db:read", "fit:write", "report:write", "memory:read"}
     ),
     # pipeline steps (agents/workflow/pipeline.py): one agent per step, so each holds only what it needs
     "analyst_intake": frozenset({"cv:read", "jd:read"}),
     "analyst_scoring": frozenset({"cv:read", "jd:read", "fit:write"}),
-    "researcher": frozenset({"web:read", "web:search", "db:read", "db:write"}),
+    # research: the web and the company database (a research source, so web:read). No db scope:
+    # db:read would also let it list the user's uploaded files.
+    "researcher": frozenset({"web:read", "web:search"}),
     "application": frozenset(
         {"email:draft", "email:send", "calendar:write", "memory:read", "approval:request"}
     ),
