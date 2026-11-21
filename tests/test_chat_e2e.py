@@ -89,9 +89,9 @@ def env(monkeypatch):
     set_store(None)
 
 
-def chat(harness, steps, session_id: str = SESSION) -> list[dict]:
+def chat(harness, steps, session_id: str = SESSION, research=None) -> list[dict]:
     """Run one chat turn; return every tool response in order."""
-    agent = build_chat_agent(Script(steps=steps), make_score_jobs(harness))
+    agent = build_chat_agent(Script(steps=steps), make_score_jobs(harness), research)
     runner = InMemoryRunner(
         app=App(name="chat", root_agent=agent, plugins=[HarnessPlugin(harness)])
     )
