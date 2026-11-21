@@ -234,3 +234,39 @@ def test_the_logs_page_can_list_only_sessions_that_have_an_approval(logged_chat)
     store.close()
     at.run()
     assert logged_chat in at.selectbox[0].options
+
+
+# ---- leaving the Chat page while the advisor works --------------------------------------------
+
+
+def chat_with_pending(monkeypatch, last_turn):
+    monkeypatch.setattr(fc.BackendClient, "last_turn", lambda self, session_id: last_turn)
+    at = AppTest.from_file(str(FRONTEND_DIR / "Chat.py"), default_timeout=30)
+    at.session_state["messages"] = [{"role": "user", "text": "score these"}]
+    at.session_state["chat_session"] = at.session_state["pending"] = "s" * 32
+    return at.run()
+
+
+def reply(text="Ranked: Acme first.", report_id=None):
+    return {"text": text, "report_id": report_id, "apply_jd": None, "apply_name": None}
+
+
+def test_the_chat_page_shows_the_answer_that_finished_while_the_user_was_away(backend, monkeypatch):
+    at = chat_with_pending(monkeypatch, {"running": False, "reply": reply()})
+    assert not at.exception
+    assert any("Ranked: Acme first." in m.value for m in at.markdown)
+    assert at.session_state.pending is None  # the message has its answer now
+
+
+def test_the_chat_page_waits_when_the_advisor_is_still_working(backend, monkeypatch):
+    at = chat_with_pending(monkeypatch, {"running": True, "reply": reply("")})
+    assert not at.exception
+    assert any("Still working" in m.value for m in at.markdown)
+    assert at.session_state.pending == "s" * 32
+    assert at.chat_input[0].disabled  # no second message while one is being answered
+
+
+def test_the_chat_page_says_so_when_the_turn_ended_without_an_answer(backend, monkeypatch):
+    at = chat_with_pending(monkeypatch, {"running": False, "reply": reply("")})
+    assert any("ended without an answer" in m.value for m in at.markdown)
+    assert at.session_state.pending is None

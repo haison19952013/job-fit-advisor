@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     max_cost_per_request_usd: float | None = None  # None = no cap
     # Most model calls one chat turn may make (ADK's own default is 500); the run stops past it.
     max_llm_calls_per_turn: int = 30
+    # Longest a whole chat turn may run, in seconds. A model that never answers ends the turn with
+    # an error instead of leaving the chat silent.
+    turn_timeout_s: float = 240
     # USD per million tokens, for a model LiteLLM has no price for (0 = use LiteLLM's table)
     llm_price_in_per_mtok: float = 0.0
     llm_price_out_per_mtok: float = 0.0
