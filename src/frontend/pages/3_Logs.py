@@ -1,56 +1,85 @@
-"""Logs page: what you and the agents said, and what the tool harness decided on every tool call.
+"""Logs page: what you and the agents said, what the tool harness decided on every tool call, and
+the approvals you were asked for, each placed in the chat it belongs to.
 
-Each tool call shows the six harness steps (arguments, who is calling, permission, rate limit, audit
-log, running the tool): which passed, and where a refused call was stopped. Only your own chats and
-calls are listed.
+Filters at the top: session, user and creation date. The user is the API key's user and cannot be
+changed (the backend only ever returns your own records), so that field is shown, not editable.
+Each tool call shows the six harness steps (arguments, who is calling, permission, rate limit,
+audit log, running the tool): which passed, and where a refused call was stopped.
 """
+
+from datetime import datetime
 
 import streamlit as st
 
 from src.frontend.client import BackendClient
-from src.frontend.logview import clock, is_problem, show_tool_call
+from src.frontend.logview import clock, day, is_problem, show_approval, show_tool_call
+
+ALL = "All chats"
 
 st.title("Logs")
-st.caption("What was said, and what the tool harness decided on every tool call.")
 client = BackendClient()
 
-view = st.segmented_control("View", ["By chat", "Recent tool calls"], default="By chat")
-only_problems = st.toggle("Only refused, paused or failed calls")
+
+def in_range(ts: str, picked: tuple) -> bool:
+    """Is this ISO timestamp on a picked day? One picked day means just that day; none, any day."""
+    if not picked:
+        return True
+    return picked[0] <= day(ts) <= picked[-1]
+
 
 try:
-    if view == "Recent tool calls":
-        calls = client.recent_tool_calls()
-        if only_problems:
-            calls = [c for c in calls if is_problem(c)]
-        if not calls:
-            st.info("No tool calls to show.")
-        for call in calls:
-            show_tool_call(call)
-    else:
-        chats = client.list_chats()
-        if not chats:
-            st.info("No chats yet. Start one on the Chat page.")
-            st.stop()
+    chats = client.list_chats()
+    user = chats[0]["user"] if chats else ""
+
+    with st.container(border=True):
+        left, middle, right = st.columns([3, 2, 2])
         by_id = {c["session_id"]: c for c in chats}
-        ids = list(by_id)
         current = st.session_state.get("chat_session")
-        choice = st.selectbox(
-            "Chat",
-            ids,
-            index=ids.index(current) if current in ids else 0,
+        options = [ALL, *by_id]
+        session = left.selectbox(
+            "Session",
+            options,
+            index=options.index(current) if current in by_id else 0,
             format_func=lambda i: (
-                f"{by_id[i]['title']} · {by_id[i]['agent']} · {clock(by_id[i]['last_update'])} · {i[:6]}"
+                i
+                if i == ALL
+                else f"{clock(by_id[i]['last_update'])} · {by_id[i]['agent']} · "
+                f"{by_id[i]['title']} · {i[:8]}"
             ),
+            help="Type to search by id or by the first words of the chat.",
         )
-        log = client.chat_log(choice)
-        if log["truncated"]:
-            st.caption("Only the newest tool calls of this chat are shown.")
-        for item in log["timeline"]:
-            if item["kind"] == "message":
-                if not only_problems:
-                    with st.chat_message(item["role"]):
-                        st.text(item["text"])  # a record: shown as written, not as markdown
-            elif not only_problems or is_problem(item):
-                show_tool_call(item)
+        picked = middle.date_input("Created", value=(), help="Pick a day, or a first and last day.")
+        right.text_input("User", value=user, disabled=True, help="You only see your own records.")
+        only_problems = st.toggle("Only refused, paused or failed calls (and unused approvals)")
+
+    if session == ALL:
+        items = client.recent_tool_calls(200) + client.list_approvals()
+        items.sort(key=lambda i: datetime.fromisoformat(i["ts"]), reverse=True)
+        st.caption("All chats, newest first (the latest 200 tool calls).")
+        log = {"truncated": False}
+    else:
+        log = client.chat_log(session)
+        items = log["timeline"]
+        st.caption(f"Chat `{session}` with `{by_id[session]['agent']}`, oldest first.")
+    if log["truncated"]:
+        st.caption("Only the newest tool calls of this chat are shown.")
+
+    shown = 0
+    for item in items:
+        if not in_range(item["ts"], picked):
+            continue
+        if item["kind"] == "message":
+            if not only_problems:
+                shown += 1
+                with st.chat_message(item["role"]):
+                    st.text(item["text"])  # a record: shown as written, not as markdown
+        elif not only_problems or is_problem(item):
+            shown += 1
+            if item["kind"] == "approval":
+                show_approval(item, with_chat=session == ALL)
+            else:
+                show_tool_call(item, with_chat=session == ALL)
+    if not shown:
+        st.info("Nothing matches these filters.")
 except Exception as e:  # noqa: BLE001
     st.error(f"Backend call failed: {e}")
