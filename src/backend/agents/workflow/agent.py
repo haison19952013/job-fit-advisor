@@ -1,7 +1,7 @@
 """The job-fit app: the deterministic pipeline as root, with the harness plugin on the App.
 
 The Analyst steps run inside the pipeline (see agents/workflow/pipeline.py); every tool call they make goes
-through the one HarnessPlugin. The scripted harness demo lives in agents/harness_demo.
+through the one HarnessPlugin. The scripted harness demo is test code (tests/demo_agents/harness_demo).
 """
 
 from google.adk.apps import App

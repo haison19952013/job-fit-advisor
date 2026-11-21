@@ -4,17 +4,34 @@ Uses the scripted FakeLlm (no API key). In one turn the "analyst" agent emits: a
 an echo with a smuggled extra argument, and send_application_email (a scope it does not hold).
 """
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
+from google.adk.cli.fast_api import get_fast_api_app
 
-from src.backend.agents.harness_demo.agent import harness
-from src.backend.app import app
+from src.backend.api import approvals
+from src.backend.api.middleware import ApiKeyAuthMiddleware
+from src.backend.harness.users import UserStore
+from src.config import settings
+from tests.demo_agents.harness_demo.agent import harness
 
 ALICE = {"X-API-Key": "alice-key"}
+DEMO_AGENTS = str(Path(__file__).parent / "demo_agents")
 
 
 @pytest.fixture
 def client():
+    # A backend that serves only the scripted demo app (it is test code, not part of production),
+    # with the same auth middleware as src/backend/app.py.
+    app = get_fast_api_app(agents_dir=DEMO_AGENTS, web=False, use_local_storage=False)
+    app.include_router(approvals.router)
+    app.add_middleware(ApiKeyAuthMiddleware, users=UserStore(settings.users_file).hash_map)
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        return {"status": "ok"}
+
     with TestClient(app) as c:
         yield c
 
@@ -68,7 +85,7 @@ def test_agent_is_allowed_and_denied_at_the_right_step_through_run(client):
 
 
 def test_denied_tool_never_executes(client, monkeypatch):
-    import src.backend.tools.demo_tools as t
+    import tests.demo_agents.harness_demo.tools as t
 
     sent = []
     monkeypatch.setattr(t, "send_application_email", lambda draft_id: sent.append(draft_id))
