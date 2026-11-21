@@ -8,8 +8,8 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Lint/format: `uv run ruff check . && uv run ruff format .`
 - **Setup once:** `uv run python scripts/add_user.py demo-user` creates a user in `data/users.json` (hashed key, gitignored) and prints the API key once; put `USER_ID` and `API_KEY` in `.env` (see `sample.env`). The backend refuses every request without a valid `X-API-Key` (401), and a key used for another user's id (403).
 - **Run everything:** `uv run python scripts/main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
-- Backend (port 8000): `uv run python src/backend/app.py` (our own FastAPI app, `create_app()` in `src/backend/app.py`; frontend entry is `src/frontend/app.py`)
-- Frontend (port 8501): `uv run streamlit run src/frontend/app.py` (needs the backend running; set `BACKEND_URL` to override)
+- Backend (port 8000): `uv run python src/backend/app.py` (our own FastAPI app, `create_app()` in `src/backend/app.py`; frontend entry is `src/frontend/Chat.py`)
+- Frontend (port 8501): `uv run streamlit run src/frontend/Chat.py` (needs the backend running; set `BACKEND_URL` to override)
 - Frontend imports: The project is installed editable as `src`, so `from src.frontend.client import ...` and `from src.backend...` work everywhere. If imports break, run `uv sync`. Still check UI changes with a real `streamlit run`, not only pytest.
 - Add deps with `uv add <pkg>`; never edit the lockfile by hand. `google-adk` is **pinned exactly** (see `pyproject.toml`).
 
