@@ -1,8 +1,8 @@
 {
   "llm_provider": "gemini",
   "gemini_model": "gemini-3.5-flash",
-  "openrouter_model": "openrouter/~deepseek/deepseek-flash-latest",
-  "openrouter_reasoning": false,
+  "openrouter_model": "openrouter/openai/gpt-6-luna",
+  "openrouter_reasoning": true,
 
   "users_file": "data/users.json",
   "user_id": "demo-user",
@@ -11,7 +11,7 @@
   "session_db": "data/sessions.db",
   "artifacts_dir": "data/artifacts",
 
-  "smtp_host": "",
+  "smtp_host": "localhost",
   "smtp_port": 1025,
   "mail_from": "advisor@jobfit.test",
 
@@ -22,6 +22,6 @@
   "otlp_endpoint": "",
   "qdrant_url": "http://localhost:6333",
   "embed_model": "BAAI/bge-small-en-v1.5",
-  "llm_price_in_per_mtok": 0.0,
-  "llm_price_out_per_mtok": 0.0
+  "llm_price_in_per_mtok": 0.1,
+  "llm_price_out_per_mtok": 0.5
 }

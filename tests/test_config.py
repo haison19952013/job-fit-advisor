@@ -47,7 +47,7 @@ def test_values_come_from_settings_json_when_nothing_overrides(tmp_path):
     )
     assert s.active_model == "from-json" and s.turn_timeout_s == 9
     assert s.max_cost_per_request_usd is None  # null in the file: no cap
-    assert s.gemini_api_key is None and s.api_key is None  # secrets are not in the file
+    assert s.gemini_api_key is None and s.user_api_key is None  # secrets are not in the file
 
 
 def test_relative_paths_are_resolved_against_the_repo_root(tmp_path):
@@ -84,7 +84,7 @@ def test_a_missing_setting_can_still_come_from_the_environment(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize(
-    "key", ["openrouter_api_key", "api_key", "my_secret", "db_password", "auth_token"]
+    "key", ["openrouter_api_key", "user_api_key", "my_secret", "db_password", "auth_token"]
 )
 def test_a_secret_in_settings_json_is_refused(tmp_path, key):
     with pytest.raises(ValueError, match="look like secrets"):
@@ -92,10 +92,10 @@ def test_a_secret_in_settings_json_is_refused(tmp_path, key):
 
 
 def test_secrets_come_from_env_and_are_never_printed(tmp_path):
-    s = _settings(tmp_path, "GEMINI_API_KEY=sekret123\nAPI_KEY=k-456\nSOMETHING_ELSE=1\n")
+    s = _settings(tmp_path, "GEMINI_API_KEY=sekret123\nUSER_API_KEY=k-456\nSOMETHING_ELSE=1\n")
     assert "sekret123" not in repr(s) and "sekret123" not in str(s)
     assert s.gemini_api_key.get_secret_value() == "sekret123"
-    assert s.api_key.get_secret_value() == "k-456"
+    assert s.user_api_key.get_secret_value() == "k-456"
 
 
 def test_provider_switch_selects_model_and_key(tmp_path):
@@ -117,14 +117,16 @@ def test_invalid_provider_rejected(tmp_path):
 def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
     from google.adk.models.lite_llm import LiteLlm
 
-    s = _settings(tmp_path)
+    s = _settings(tmp_path, file_json={**COMMITTED, "openrouter_reasoning": False})
     assert s.build_llm("gemini") == s.gemini_model
     llm = s.build_llm("openrouter")
     assert isinstance(llm, LiteLlm) and llm.model == s.openrouter_model
-    # reasoning is disabled by default so replies stay clean JSON
+    # with reasoning off, the request says so, so replies stay clean JSON
     assert llm._additional_args["extra_body"] == {"reasoning": {"enabled": False}}
-    on = _settings(tmp_path, "OPENROUTER_REASONING=true\n").build_llm("openrouter")
-    assert "extra_body" not in on._additional_args
+    on = _settings(
+        tmp_path, "OPENROUTER_REASONING=true\n", {**COMMITTED, "openrouter_reasoning": False}
+    )
+    assert "extra_body" not in on.build_llm("openrouter")._additional_args
 
 
 def test_gemini_key_accepts_google_api_key_alias(tmp_path):
