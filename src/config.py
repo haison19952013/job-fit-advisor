@@ -209,7 +209,7 @@ class Settings(BaseSettings):
         "empty = tracing off."
     )
     qdrant_url: str = Field(
-        description="Qdrant for long-term memory (src/ops/compose.yaml); empty = the feature is off."
+        description="Qdrant for long-term memory (src/deployment/compose.yaml); empty = the feature is off."
     )
     embed_model: str = Field(
         description="Local fastembed model for long-term memory (downloads on first use; about "

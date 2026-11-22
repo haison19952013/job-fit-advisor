@@ -1,7 +1,7 @@
 """Traces (AgentOps): ADK already records OpenTelemetry spans for every agent run, model call and
 tool call, with start time and duration. This turns the export on and keeps it safe and readable.
 
-Off unless `OTLP_ENDPOINT` is set (for example http://localhost:4318: Tempo in src/ops/compose.yaml,
+Off unless `OTLP_ENDPOINT` is set (for example http://localhost:4318: Tempo in src/deployment/compose.yaml,
 read in Grafana). Then:
   - spans are sent to that endpoint over OTLP/HTTP (the provider is built here, in `make_provider`);
   - message content is switched OFF in the spans. ADK puts prompts, replies and tool arguments in
