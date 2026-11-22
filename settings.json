@@ -1,0 +1,27 @@
+{
+  "llm_provider": "gemini",
+  "gemini_model": "gemini-3.5-flash",
+  "openrouter_model": "openrouter/~deepseek/deepseek-flash-latest",
+  "openrouter_reasoning": false,
+
+  "users_file": "data/users.json",
+  "user_id": "demo-user",
+  "backend_url": "http://127.0.0.1:8000",
+  "app_db": "app.db",
+  "session_db": "data/sessions.db",
+  "artifacts_dir": "data/artifacts",
+
+  "smtp_host": "",
+  "smtp_port": 1025,
+  "mail_from": "advisor@jobfit.test",
+
+  "max_cost_per_request_usd": null,
+  "max_llm_calls_per_turn": 30,
+  "turn_timeout_s": 240,
+
+  "otlp_endpoint": "",
+  "qdrant_url": "http://localhost:6333",
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "llm_price_in_per_mtok": 0.0,
+  "llm_price_out_per_mtok": 0.0
+}

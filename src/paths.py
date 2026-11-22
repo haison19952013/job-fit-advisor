@@ -13,13 +13,11 @@ FRONTEND_DIR = SRC_DIR / "frontend"
 DATA_DIR = ROOT / "data"
 CVS_DIR = DATA_DIR / "cvs"  # CV files the parse tool may read (by file name only)
 JDS_DIR = DATA_DIR / "jds"
-ARTIFACTS_DIR = DATA_DIR / "artifacts"  # uploaded CV/JD bytes (ADK FileArtifactService); gitignored
 OUTBOX_DIR = DATA_DIR / "outbox"  # sent mail when no SMTP host is set; gitignored
-USERS_FILE = DATA_DIR / "users.json"  # who may call the backend (hashed API keys); gitignored
-SESSIONS_DB = DATA_DIR / "sessions.db"  # chat sessions (ADK SqliteSessionService); gitignored
 EVAL_DIR = SRC_DIR / "eval"
 SECURITY_TESTS_DIR = ROOT / "security_tests"
 OPS_DIR = SRC_DIR / "ops"
 DOCS_DIR = ROOT / "docs"
 
-ENV_FILE = ROOT / ".env"
+ENV_FILE = ROOT / ".env"  # secrets only
+SETTINGS_FILE = ROOT / "settings.json"  # every other setting (committed)

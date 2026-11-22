@@ -6,7 +6,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Install: `uv sync` (also installs this project editable as the package `src`, so `src.backend...` imports work from any directory)
 - Tests: `uv run pytest` (tests live in `tests/`)
 - Lint/format: `uv run ruff check . && uv run ruff format .`
-- **Setup once:** `uv run python scripts/add_user.py demo-user` creates a user in `data/users.json` (hashed key, gitignored) and prints the API key once; put `USER_ID` and `API_KEY` in `.env` (see `sample.env`). The backend refuses every request without a valid `X-API-Key` (401), and a key used for another user's id (403).
+- **Setup once:** `uv run python scripts/add_user.py demo-user` creates a user in `data/users.json` (hashed key, gitignored) and prints the API key once; put `API_KEY` in `.env` and the `user_id` in `settings.json` (see `sample.env`). The backend refuses every request without a valid `X-API-Key` (401), and a key used for another user's id (403).
 - **Run everything:** `uv run python scripts/main.py` starts backend (:8000) then Streamlit (:8501) as two separate processes; Ctrl+C stops both. Or run them individually:
 - Backend (port 8000): `uv run python src/backend/app.py` (our own FastAPI app, `create_app()` in `src/backend/app.py`; frontend entry is `src/frontend/Chat.py`)
 - Frontend (port 8501): `uv run streamlit run src/frontend/Chat.py` (needs the backend running; set `BACKEND_URL` to override)
@@ -34,7 +34,7 @@ Candidate Job-Fit Advisor: a multi-agent system (Google ADK) where a candidate u
 - Never cut: the 6-step harness, code-enforced approval, the attack-to-step table, the Grafana dashboard.
 
 ## Config and paths
-- `src/config.py` (`from src.config import settings`) holds all settings as a typed `settings` object. Precedence: real env var > `.env` > default in `config.py`. Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting there with a default and list it in `sample.env`.
+- `src/config.py` (`from src.config import settings`) holds all settings as a typed `settings` object. **`settings.json` (repo root, committed) is the source of truth for every non-secret value; there are no defaults in code, and a missing setting stops start-up and names it.** `.env` holds only secrets (`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `SEARCH_API_KEY`, `API_KEY`); a secret-looking key in `settings.json` is refused. Precedence: real env var > `.env` > `settings.json` (a one-off override such as the luna eval is an env var, no file edit). Secrets are `SecretStr` (never print `.get_secret_value()`). Add a new setting as a field with `Field(description=...)` (no default) **and** a key in `settings.json` (a test fails if they drift); only a secret goes in `sample.env`. `uv run python -m src.config` lists every setting, its value (secrets as set/not set) and where it came from.
 - `src/paths.py` (`from src.paths import ROOT, ...`) holds project paths (`ROOT`, `AGENTS_DIR`, `DATA_DIR`, `ENV_FILE`, ...). Import from it; do not build paths ad hoc.
 - ADK and LiteLLM read provider keys from `os.environ`, so call `settings.export_provider_env()` before creating a model.
 - Frontend code must not import `config.py` or `src.paths` (separate process; `src/frontend/` is its own import root). It reads `BACKEND_URL` from the environment.
@@ -62,4 +62,4 @@ This differs from plan.md section 13 by the added `src/`; its folder names other
 - Vertical slice first, harness before agents, instrument early.
 - Pin and verify ADK API signatures against the pinned version; record them in `docs/adk_notes.md`.
 - Each sprint ends with something runnable, at least one test, and a short note in `docs/progress.md`. If behind, cut from the list in plan.md section 14 rather than borrowing days.
-- Secrets go in `.env` (gitignored); keep `sample.env` current (the template; named so it is not caught by the `.env*` permission rule).
+- Only secrets go in `.env` (gitignored); keep `sample.env` current (the template; named so it is not caught by the `.env*` permission rule). Everything else is in `settings.json`.
