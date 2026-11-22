@@ -40,7 +40,8 @@
     "audit_arg_max_chars": 200,
     "smtp_timeout_s": 10,
     "qdrant_timeout_s": 10,
-    "import_probe_timeout_s": 120
+    "import_probe_timeout_s": 120,
+    "readiness_timeout_s": 180
   },
 
   "rate_limits": {

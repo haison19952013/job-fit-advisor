@@ -1,11 +1,17 @@
 """Start the backend (:8000) and the Streamlit frontend (:8501) with one command.
 
-    uv run python scripts/main.py        (a shim for this module)
+    uv run python scripts/main.py                 (a shim for this module)
+    uv run python scripts/main.py --smoke         (also use the stack once: memory, a chat, a tool call)
+    uv run python scripts/main.py --no-preflight  (skip the readiness checks)
+
+Before starting it checks settings, the user, the model key and the Docker services; before printing
+the URLs it waits for the backend's /readyz (src/deployment/preflight.py).
 
 They stay separate processes that meet only over HTTP (plan section 12.2). Ctrl+C stops both;
 if either one exits on its own, the other is stopped too.
 """
 
+import argparse
 import os
 import subprocess
 import sys
@@ -17,7 +23,8 @@ from pathlib import Path
 ROOT = (
     Path(__file__).resolve().parents[2]
 )  # cwd for children, so relative paths like app.db land in the repo
-BACKEND_URL = "http://127.0.0.1:8000"
+BACKEND_PORT = 8000
+BACKEND_URL = f"http://127.0.0.1:{BACKEND_PORT}"
 FRONTEND_PORT = 8501
 
 
@@ -90,13 +97,52 @@ def stop(procs: list[subprocess.Popen]) -> None:
             pump.join(timeout=5)
 
 
-def main() -> int:
+def preflight_before_start() -> bool:
+    """The checks that need nothing running. False (after printing why) when a required one fails."""
+    from src.deployment import checks, preflight
+
+    settings, problem = preflight.load_settings()
+    if settings is None:
+        return preflight.report("Preflight", [problem])
+    return preflight.report(
+        "Preflight (before start)", checks.static_checks(settings, (BACKEND_PORT, FRONTEND_PORT))
+    )
+
+
+def preflight_ready(backend: subprocess.Popen, smoke: bool) -> bool:
+    """Wait for the backend's /readyz, print it, and with `smoke` also use it once."""
+    from src.config import settings
+    from src.deployment import preflight
+
+    print("Waiting for the backend to be ready (memory loads its model in the background)...")
+    results = preflight.wait_ready(
+        BACKEND_URL, settings.limits.readiness_timeout_s, alive=lambda: backend.poll() is None
+    )
+    ok = preflight.report("Backend", results)
+    if smoke and ok:
+        from src.deployment.smoke import smoke_checks
+
+        ok = preflight.report("Smoke test", smoke_checks(settings, BACKEND_URL))
+    return ok
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--smoke", action="store_true", help="after start-up, run the smoke test")
+    parser.add_argument("--no-preflight", action="store_true", help="skip every readiness check")
+    args = parser.parse_args(argv)
+    if not args.no_preflight and not preflight_before_start():
+        print("Not starting: fix the FAIL lines above (or use --no-preflight).", file=sys.stderr)
+        return 1
     procs: list[subprocess.Popen] = []
     try:
         backend = spawn("backend", [sys.executable, str(ROOT / "src" / "backend" / "app.py")])
         procs.append(backend)
         if not wait_healthy(f"{BACKEND_URL}/healthz", proc=backend):
             print("Backend failed to start.", file=sys.stderr)
+            return 1
+        if not args.no_preflight and not preflight_ready(backend, args.smoke):
+            print("Not starting the frontend: the backend is not ready.", file=sys.stderr)
             return 1
 
         frontend = spawn(

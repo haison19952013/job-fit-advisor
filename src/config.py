@@ -88,6 +88,9 @@ class Limits(BaseModel):
     import_probe_timeout_s: float = Field(
         description="Time allowed for the child-process check that qdrant/fastembed load (seconds)."
     )
+    readiness_timeout_s: float = Field(
+        description="How long the launcher waits for the backend to report ready (seconds)."
+    )
 
 
 class RateLimitSetting(BaseModel):

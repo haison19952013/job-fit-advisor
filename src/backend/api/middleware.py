@@ -15,7 +15,7 @@ from src.backend.harness.context import current_user_key
 from src.backend.harness.users import hash_key
 
 # /metrics is scraped by Prometheus without a key; it holds only counts by agent, tool and step.
-PUBLIC_PATHS = {"/healthz", "/metrics", "/docs", "/openapi.json", "/redoc"}
+PUBLIC_PATHS = {"/healthz", "/readyz", "/metrics", "/docs", "/openapi.json", "/redoc"}
 
 
 class ApiKeyAuthMiddleware:

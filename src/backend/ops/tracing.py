@@ -34,7 +34,7 @@ from src.config import settings
 log = logging.getLogger(__name__)
 SESSION_ATTRIBUTE = "chat.session_id"
 SERVICE_NAME = "job-fit-advisor"
-UNTRACED_PATHS = ("/metrics", "/healthz")
+UNTRACED_PATHS = ("/metrics", "/healthz", "/readyz")
 
 
 class ChatSessionProcessor(SpanProcessor):
