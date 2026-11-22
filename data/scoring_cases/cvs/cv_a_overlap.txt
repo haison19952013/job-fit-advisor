@@ -1,0 +1,23 @@
+Priya Nair
+priya.nair@example.com | Pune, India
+
+SUMMARY
+ML engineer with a research background and one year of industry work.
+
+SKILLS
+Python, PyTorch, SQL, scikit-learn, Docker, Git, Linux
+
+EXPERIENCE
+ML Engineer, Brightfield Systems (2025-03 - present)
+- Deployed a PyTorch demand-forecasting model as a Docker service with Git-based CI.
+
+Graduate Research Assistant, Aldermoor University (2020-09 - 2024-06)
+- Trained PyTorch time-series models for traffic prediction and published one paper.
+- Wrote Python data pipelines on Linux clusters.
+
+Research Intern, Kestrel Labs (2022-01 - 2022-08)
+- Evaluated scikit-learn baselines for sensor anomaly detection.
+
+EDUCATION
+MSc Computer Science, Aldermoor University (2020-09 - 2022-06)
+BSc Computer Science, Western Ridge University (2016-2020)

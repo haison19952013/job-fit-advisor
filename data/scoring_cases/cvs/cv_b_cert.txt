@@ -1,0 +1,20 @@
+Tomas Berg
+tomas.berg@example.com | Gothenburg, Sweden
+
+SUMMARY
+Backend developer moving towards machine learning.
+
+SKILLS
+Java, Spring Boot, PostgreSQL, SQL, Docker, Git, Linux, Python (scripting)
+
+EXPERIENCE
+Backend Developer, Harbor Payments (2022-01 - present)
+- Built payment APIs in Java and Spring Boot on PostgreSQL.
+- Packaged services with Docker and automated releases with Git-based pipelines.
+
+CERTIFICATES
+- PyTorch Fundamentals, online certificate (2026)
+- Computer Vision Specialization, online course (2026)
+
+EDUCATION
+BSc Software Engineering, Northern Coast University (2021)

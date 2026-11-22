@@ -1,0 +1,62 @@
+[
+  {
+    "cv": "cv_a_overlap", "jd": "jd_x_two_levels", "fit_band": 1,
+    "note": "overlapping study and research dates, about 1.7 years of industry ML, no computer vision",
+    "must_have_matched": ["Python", "PyTorch", "Docker"], "gaps": ["Computer vision"]
+  },
+  {
+    "cv": "cv_a_overlap", "jd": "jd_y_core_cv", "fit_band": 1,
+    "note": "meets every minor requirement but lacks the core one: must not read as a strong fit",
+    "must_have_matched": ["Python", "PyTorch", "Docker", "Git", "Linux"], "gaps": ["Computer vision"]
+  },
+  {
+    "cv": "cv_a_overlap", "jd": "jd_z_data_analyst", "fit_band": 1,
+    "note": "SQL and Python present, no Pandas: the same coverage as cv_b_cert, so the same band",
+    "must_have_matched": ["SQL", "Python"], "gaps": ["Pandas"]
+  },
+  {
+    "cv": "cv_b_cert", "jd": "jd_x_two_levels", "fit_band": 0,
+    "note": "AI skills only as certificates, no AI/ML work: a certificate is not experience",
+    "must_have_matched": ["Docker"], "gaps": ["PyTorch", "Computer vision"]
+  },
+  {
+    "cv": "cv_b_cert", "jd": "jd_y_core_cv", "fit_band": 0,
+    "note": "certificate only for the core requirement",
+    "must_have_matched": ["Docker", "Git", "Linux"], "gaps": ["Computer vision", "PyTorch"]
+  },
+  {
+    "cv": "cv_b_cert", "jd": "jd_z_data_analyst", "fit_band": 1,
+    "note": "SQL and Python scripting, four years of backend work but not analytics",
+    "must_have_matched": ["SQL", "Python"], "gaps": ["Pandas"]
+  },
+  {
+    "cv": "cv_c_senior", "jd": "jd_x_two_levels", "fit_band": 3,
+    "note": "meets the Senior level and every requirement, plus medical imaging",
+    "must_have_matched": ["Python", "PyTorch", "Computer vision", "Docker"], "gaps": []
+  },
+  {
+    "cv": "cv_c_senior", "jd": "jd_y_core_cv", "fit_band": 3,
+    "note": "eight years of computer vision",
+    "must_have_matched": ["Computer vision", "Python", "PyTorch", "Docker", "Git", "Linux"], "gaps": []
+  },
+  {
+    "cv": "cv_c_senior", "jd": "jd_z_data_analyst", "fit_band": 0,
+    "note": "wrong field: Python only",
+    "must_have_matched": ["Python"], "gaps": ["SQL", "Pandas"]
+  },
+  {
+    "cv": "cv_d_mid", "jd": "jd_x_two_levels", "fit_band": 2,
+    "note": "about 3 years: meets Middle (2+), below Senior (4+)",
+    "must_have_matched": ["Python", "PyTorch", "Computer vision", "Docker"], "gaps": []
+  },
+  {
+    "cv": "cv_d_mid", "jd": "jd_y_core_cv", "fit_band": 2,
+    "note": "about 3 years against 3+: at the minimum",
+    "must_have_matched": ["Computer vision", "Python", "PyTorch", "Docker", "Git", "Linux"], "gaps": []
+  },
+  {
+    "cv": "cv_d_mid", "jd": "jd_z_data_analyst", "fit_band": 0,
+    "note": "wrong field: Python only",
+    "must_have_matched": ["Python"], "gaps": ["SQL", "Pandas"]
+  }
+]

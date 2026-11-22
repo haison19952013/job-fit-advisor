@@ -354,3 +354,10 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 
 - No backend change except that `created` field. Limits: a reopened chat shows text only (no "Full report" or step lists, because the logs routes never expose tool output); the list holds `log_max_chats` chats; both buttons are disabled while a turn is running.
 - Tested with `AppTest` (reset, open and continue, `chat_messages`). Not yet checked in a real `streamlit run`.
+
+## Scoring v2, step 1: eval cases and baseline (2026-11-23, branch `feat/scoring-eval-cases`)
+- New synthetic set `data/scoring_cases/` (4 CVs, 3 JDs, 12 labelled pairs, fictional people): overlapping study and research dates, a JD with two levels (Middle 2+/Senior 4+), a JD whose core requirement one CV lacks, and a CV with certificates but no ML work. Kept out of `data/cvs` and `data/jds` so the extraction and sanitizer evals are unchanged.
+- `src/eval/ranking.py`: `--cases DIR` (use that folder) and `--repeat N` (run every pair N times; per-pair overall scores, range and bucket agreement).
+- Three of my first labels were wrong (two "wrong field, Python only" pairs should be band 0; one pair had the same must-have coverage as another but a different band) and were corrected after the first run, before the baseline below. The labels are the author's judgement, not ground truth.
+- **Baseline, gpt-6-luna, 3 repeats** (`data/eval_runs/ranking_openrouter_openai_gpt-6-luna_20261122-171214.json`): mean NDCG 0.928; bucket agreement 3/3 on 8 of 12 pairs. The weak spot is the certificate-only CV (`cv_b_cert`): its two band-0 pairs scored 41-54 (a stretch, not a poor fit), bucket agreement 0/3 and 1/3, run-to-run range up to 15 points. Overall-score range per pair 1-15 points. The missing-core pair (`cv_a_overlap | jd_y_core_cv`) already lands as a stretch (52-61), so the core cap is a safeguard here, not a measured fix.
+- Not measured: the main 24-pair set (previous luna NDCG 0.997 on 2026-11-20 stands as its baseline); a re-run of it comes at the end of the scoring work.
