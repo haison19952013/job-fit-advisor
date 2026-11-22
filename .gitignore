@@ -43,6 +43,7 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/
+.archify/
 tool_calls.jsonl
 data/uploads/
 data/artifacts/
