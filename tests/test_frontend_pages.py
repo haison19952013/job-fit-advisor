@@ -289,6 +289,56 @@ def test_the_chat_page_says_so_when_the_turn_ended_without_an_answer(backend, mo
     assert at.session_state.pending is None
 
 
+# ---- new session and earlier chats --------------------------------------------------------------
+
+
+def test_new_session_clears_the_page_and_the_next_message_starts_a_chat(backend):
+    at = AppTest.from_file(str(FRONTEND_DIR / "Chat.py"), default_timeout=30)
+    at.session_state["messages"] = [{"role": "user", "text": "hello"}]
+    at.session_state["chat_session"] = "s" * 32
+    at.run()
+    next(b for b in at.sidebar.button if b.label == "New session").click().run()
+    assert not at.exception
+    assert at.session_state.chat_session is None
+    assert "Attach your CV" in at.chat_message[0].markdown[0].value  # the greeting again
+
+
+def test_an_earlier_chat_can_be_opened_and_continued(backend, monkeypatch):
+    chat = fc.BackendClient().new_chat()
+    monkeypatch.setattr(
+        fc.BackendClient,
+        "chat_messages",
+        lambda self, sid: [{"role": "user", "text": "score my CV"}],
+    )
+    at = AppTest.from_file(str(FRONTEND_DIR / "Chat.py"), default_timeout=30).run()
+    assert not at.exception
+    opened = [b for b in at.sidebar.button if b.key == f"chat-{chat}"]
+    assert opened  # the chat is listed
+    opened[0].click().run()
+    assert not at.exception
+    assert at.session_state.chat_session == chat
+    assert any("score my CV" in m.value for m in at.markdown)
+
+
+def test_chat_messages_keep_only_the_words():
+    timeline = {
+        "timeline": [
+            {"kind": "message", "role": "user", "text": "hi"},
+            {"kind": "tool_call", "tool": "score_jobs"},
+            {"kind": "message", "role": "assistant", "text": "hello"},
+        ]
+    }
+
+    class Stub(fc.BackendClient):
+        def chat_log(self, session_id):
+            return timeline
+
+    assert Stub().chat_messages("x") == [
+        {"role": "user", "text": "hi"},
+        {"role": "assistant", "text": "hello"},
+    ]
+
+
 # ---- the Memory page ----------------------------------------------------------------------------
 
 

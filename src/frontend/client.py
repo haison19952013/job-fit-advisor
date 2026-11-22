@@ -201,6 +201,14 @@ class BackendClient:
         r.raise_for_status()
         return r.json()
 
+    def chat_messages(self, session_id: str) -> list[dict]:
+        """What was said in a chat, to show it again: [{"role", "text"}] (text only; reports and
+        tool output are not kept in this view)."""
+        timeline = self.chat_log(session_id)["timeline"]
+        return [
+            {"role": i["role"], "text": i["text"]} for i in timeline if i.get("kind") == "message"
+        ]
+
     def recent_tool_calls(self, limit: int = 100) -> list[dict]:
         r = self._http.get("/logs/tool-calls", params={"limit": limit})
         r.raise_for_status()
