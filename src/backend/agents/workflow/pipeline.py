@@ -27,9 +27,6 @@ from src.backend.services.report import render_report
 from src.backend.services.store import get_store
 from src.config import settings
 
-MAX_JDS = 10
-CONCURRENCY = 3
-STEP_TIMEOUT_S = 180
 # An API error (rate limit, 5xx, network) retries the step once; a model that answers badly does not.
 STEP_RETRY = RetryConfig(max_attempts=2, initial_delay=2.0, jitter=0.0)
 
@@ -44,8 +41,8 @@ def _check_input(cv_file, jd_files) -> str | None:
         return "session state needs cv_file (a file id)"
     if not isinstance(jd_files, list) or not jd_files:
         return "session state needs jd_files (a non-empty list of file ids)"
-    if len(jd_files) > MAX_JDS:
-        return f"at most {MAX_JDS} job descriptions per request"
+    if len(jd_files) > settings.limits.max_jds:
+        return f"at most {settings.limits.max_jds} job descriptions per request"
     if not all(isinstance(j, str) and j for j in jd_files) or len(set(jd_files)) != len(jd_files):
         return "jd_files must be unique, non-empty file ids"
     return None
@@ -65,7 +62,9 @@ async def reject(node_input: str):
 
 
 def _step(agent):
-    return node(agent, rerun_on_resume=True, timeout=STEP_TIMEOUT_S, retry_config=STEP_RETRY)
+    return node(
+        agent, rerun_on_resume=True, timeout=settings.limits.step_timeout_s, retry_config=STEP_RETRY
+    )
 
 
 async def score_one_jd(ctx: Context, node_input: str) -> dict:
@@ -109,7 +108,10 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
 
 
 score_each_jd = node(
-    score_one_jd, rerun_on_resume=True, parallel_worker=True, max_parallel_workers=CONCURRENCY
+    score_one_jd,
+    rerun_on_resume=True,
+    parallel_worker=True,
+    max_parallel_workers=settings.limits.concurrency,
 )
 
 

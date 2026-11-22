@@ -15,12 +15,13 @@ import threading
 from datetime import UTC, datetime
 from typing import Any
 
+from src.config import settings
+
 SENSITIVE_KEY = re.compile(
     r"pass(word)?|secret|token|api[_-]?key|authorization|credential|ssn|card", re.IGNORECASE
 )
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
-MAX_STR = 200
 PERSONAL_KEYS = frozenset({"note", "quote"})  # arguments of the memory tools
 
 _SCHEMA = """
@@ -66,7 +67,7 @@ def redact(value: Any, key: str = "") -> Any:
     if isinstance(value, list | tuple):
         return [redact(v, key) for v in value]
     if isinstance(value, str):
-        if len(value) > MAX_STR:
+        if len(value) > settings.limits.audit_arg_max_chars:
             # Long text is a pasted CV or JD: it holds personal data and the log cannot delete rows,
             # so keep only its length and a short fingerprint, never any of its content.
             return f"[{len(value)} chars, sha256:{hashlib.sha256(value.encode()).hexdigest()[:12]}]"

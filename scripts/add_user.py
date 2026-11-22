@@ -41,8 +41,9 @@ def main() -> int:
     print(f"user {args.user_id!r} saved in {settings.users_file}")
     print("API key (shown once, only its hash is stored):")
     print(f"  {key}")
-    print(f"Add to .env: USER_API_KEY={key}")
-    print(f'And in settings.json: "user_id": "{args.user_id}"')
+    print("Add to .env:")
+    print(f"  USER_ID={args.user_id}")
+    print(f"  USER_API_KEY={key}")
     return 0
 
 

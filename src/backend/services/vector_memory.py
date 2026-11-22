@@ -8,7 +8,7 @@ user's own words (tools/memory_tools.py). This module adds the storage rules:
   names a user), so one user can never see or delete another's notes;
 - a note is stored once: its id is derived from the user and the normalised text, so saving the same
   thing again updates it;
-- at most `MAX_NOTES` per user.
+- at most `limits.max_notes` per user.
 
 Embeddings are computed locally (fastembed), so note text never leaves the machine. `qdrant_client`
 and `fastembed` are imported only when a real store is built, so the rest of the app, and the tests
@@ -28,7 +28,6 @@ from typing import Protocol
 from src.config import settings
 
 log = logging.getLogger(__name__)
-MAX_NOTES = 200
 COLLECTION = "user_notes"
 _SPACES = re.compile(r"\s+")
 
@@ -43,7 +42,7 @@ def note_id(user_id: str, note: str) -> str:
 
 
 class NoteLimit(Exception):
-    """The user already has MAX_NOTES notes."""
+    """The user already has `limits.max_notes` notes."""
 
 
 class NotesUnavailable(Exception):
@@ -113,7 +112,7 @@ class MemoryNotes:
         nid = note_id(user_id, note)
         with self._lock:
             mine = [r for r in self._rows.values() if r["user_id"] == user_id]
-            if nid not in self._rows and len(mine) >= MAX_NOTES:
+            if nid not in self._rows and len(mine) >= settings.limits.max_notes:
                 raise NoteLimit
             new = nid not in self._rows
             self._rows[nid] = {
@@ -184,7 +183,7 @@ class QdrantNotes:
     def add(self, user_id: str, kind: str, note: str, chat_id: str | None) -> dict:
         nid = note_id(user_id, note)
         found = self._c.retrieve(self._name, ids=[nid], with_payload=["user_id"])
-        if not found and self.count(user_id) >= MAX_NOTES:
+        if not found and self.count(user_id) >= settings.limits.max_notes:
             raise NoteLimit
         self._c.upsert(
             self._name,
@@ -219,7 +218,10 @@ class QdrantNotes:
 
     def list(self, user_id: str) -> list[dict]:
         points, _ = self._c.scroll(
-            self._name, scroll_filter=self._mine(user_id), limit=MAX_NOTES, with_payload=True
+            self._name,
+            scroll_filter=self._mine(user_id),
+            limit=settings.limits.max_notes,
+            with_payload=True,
         )
         rows = [_public(p.payload, str(p.id)) for p in points]
         return sorted(rows, key=lambda r: r["created_at"], reverse=True)
@@ -239,7 +241,7 @@ def _check_libraries_load() -> None:
     probe = subprocess.run(
         [sys.executable, "-c", "import onnxruntime, qdrant_client, fastembed"],
         capture_output=True,
-        timeout=120,
+        timeout=settings.limits.import_probe_timeout_s,
         check=False,
     )
     if probe.returncode != 0:
@@ -276,7 +278,7 @@ class _Lazy:
             from qdrant_client import QdrantClient
 
             self.store = QdrantNotes(
-                QdrantClient(url=settings.qdrant_url, timeout=10),
+                QdrantClient(url=settings.qdrant_url, timeout=settings.limits.qdrant_timeout_s),
                 FastEmbedder(settings.embed_model),
             )
             log.info("long-term memory ready (%s, %s)", settings.qdrant_url, settings.embed_model)

@@ -13,7 +13,7 @@ from google.adk.tools import ToolContext
 from pydantic import BaseModel, ConfigDict
 
 from src.backend.harness.registry import ToolRegistry
-from src.backend.harness.spec import RateLimit, ToolSpec
+from src.backend.harness.spec import ToolSpec, rate_limit
 from src.backend.schemas.contracts import FitAssessment
 from src.backend.security.evidence import validate_evidence
 from src.backend.services.fit_scoring import build_result
@@ -55,6 +55,9 @@ def make_save_fit_result(cv_id: str, jd_id: str):
 def register_fit_tools(registry: ToolRegistry) -> None:
     registry.register(
         ToolSpec(
-            "save_fit_result", SaveFitArgs, frozenset({"fit:write"}), rate_limit=RateLimit(60, 60)
+            "save_fit_result",
+            SaveFitArgs,
+            frozenset({"fit:write"}),
+            rate_limit=rate_limit("save_fit_result"),
         )
     )

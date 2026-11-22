@@ -25,6 +25,7 @@ from src.backend.harness.registry import ToolRegistry
 from src.backend.services import vector_memory as vm
 from src.backend.tools.chat_tools import make_score_jobs, register_chat_tools
 from src.backend.tools.memory_tools import register_memory_tools
+from src.config import settings
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
 from tests.test_chat_e2e import Script
 
@@ -218,7 +219,7 @@ def test_a_user_cannot_delete_another_users_note(notes):
 
 
 def test_the_note_cap_is_enforced(notes, monkeypatch):
-    monkeypatch.setattr(vm, "MAX_NOTES", 3)
+    monkeypatch.setattr(settings.limits, "max_notes", 3)
     for i in range(3):
         notes.add("alice", "background", f"fact {i}", None)
     with pytest.raises(vm.NoteLimit):

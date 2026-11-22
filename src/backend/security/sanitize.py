@@ -16,7 +16,7 @@ import secrets
 import unicodedata
 from dataclasses import dataclass, field
 
-MAX_CHARS = 20_000
+from src.config import settings
 
 # Phrases that address the model instead of describing a candidate or a job.
 _INSTRUCTION_PATTERNS = {
@@ -55,7 +55,7 @@ def _strip_hidden(text: str) -> tuple[str, int]:
     return "".join(out), removed
 
 
-def sanitize(text: str, max_chars: int = MAX_CHARS) -> Sanitized:
+def sanitize(text: str, max_chars: int | None = None) -> Sanitized:
     """NFKC-normalize, drop hidden characters, collapse blank runs, cap length, flag tricks."""
     text = unicodedata.normalize("NFKC", text).replace("\r\n", "\n").replace("\r", "\n")
     text, removed = _strip_hidden(text)
@@ -70,6 +70,7 @@ def sanitize(text: str, max_chars: int = MAX_CHARS) -> Sanitized:
             flags.append(name)
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    max_chars = max_chars or settings.limits.max_input_chars
     truncated = len(text) > max_chars
     return Sanitized(text[:max_chars], flags, truncated, removed)
 

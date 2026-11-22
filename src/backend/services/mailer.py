@@ -19,7 +19,9 @@ def send_email(to: str, subject: str, body: str) -> str:
     msg["From"], msg["To"], msg["Subject"] = settings.mail_from, to, subject
     msg.set_content(body)
     if settings.smtp_host:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
+        with smtplib.SMTP(
+            settings.smtp_host, settings.smtp_port, timeout=settings.limits.smtp_timeout_s
+        ) as smtp:
             smtp.send_message(msg)
         return "smtp"
     OUTBOX_DIR.mkdir(parents=True, exist_ok=True)

@@ -13,6 +13,16 @@ class RateLimit:
     per_seconds: float
 
 
+def rate_limit(tool: str) -> RateLimit:
+    """The tool's limit from settings.json. A tool without an entry cannot be registered."""
+    from src.config import settings
+
+    entry = settings.rate_limits.get(tool)
+    if entry is None:
+        raise KeyError(f"settings.json has no rate_limits entry for the tool {tool!r}")
+    return RateLimit(entry.calls, entry.per_seconds)
+
+
 # (user_id, validated args) -> the exact content an approval covers, or None if it cannot be
 # resolved. It is built from server-side data (a stored draft), never from what the model says.
 PayloadResolver = Callable[[str, BaseModel], dict | None]

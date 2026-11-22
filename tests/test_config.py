@@ -149,7 +149,9 @@ def test_export_provider_env_does_not_overwrite(tmp_path, monkeypatch):
 
 
 def secret_fields() -> set[str]:
-    return {n for n, f in Settings.model_fields.items() if "SecretStr" in str(f.annotation)}
+    """Settings that come from .env or the environment only, never from settings.json."""
+    secrets = {n for n, f in Settings.model_fields.items() if "SecretStr" in str(f.annotation)}
+    return secrets | set(config.ENV_ONLY)
 
 
 def test_the_committed_settings_json_has_exactly_the_non_secret_settings():
@@ -184,3 +186,80 @@ def test_the_listing_shows_secrets_only_as_set_or_not_set(tmp_path, monkeypatch)
     assert "gemini_api_key" in text and "'set'" in text
     assert "Model provider" in text  # the description of each setting is listed too
     assert isinstance(config.Settings().gemini_api_key, SecretStr)
+
+
+# ---- limits and rate limits ---------------------------------------------------------------------
+
+
+def test_settings_json_limits_match_the_limits_model_exactly():
+    from src.config import Limits
+
+    assert set(COMMITTED["limits"]) == set(Limits.model_fields)
+
+
+def test_every_registered_tool_has_a_rate_limit_and_no_entry_is_stale():
+    from src.backend.harness.registry import ToolRegistry
+    from src.backend.tools.application_tools import register_application_tools
+    from src.backend.tools.chat_tools import register_chat_tools
+    from src.backend.tools.fit_tools import register_fit_tools
+    from src.backend.tools.memory_tools import register_memory_tools
+    from src.backend.tools.parse_tools import register_parse_tools
+    from src.backend.tools.research_tools import register_research_tools
+
+    registry = ToolRegistry()
+    for register in (
+        register_chat_tools,
+        register_application_tools,
+        register_memory_tools,
+        register_parse_tools,
+        register_fit_tools,
+        register_research_tools,
+    ):
+        register(registry)
+    assert all(registry.get(n).rate_limit is not None for n in registry.names())
+    assert set(COMMITTED["rate_limits"]) == set(registry.names())
+
+
+def test_a_registered_tool_gets_its_limit_from_settings(monkeypatch):
+    from src.backend.harness.spec import rate_limit
+    from src.config import RateLimitSetting
+
+    monkeypatch.setitem(
+        config.settings.rate_limits, "score_jobs", RateLimitSetting(calls=2, per_seconds=30)
+    )
+    assert (rate_limit("score_jobs").calls, rate_limit("score_jobs").per_seconds) == (2, 30)
+    with pytest.raises(KeyError, match="no rate_limits entry"):
+        rate_limit("no_such_tool")
+
+
+def test_a_missing_limit_fails_and_is_named(tmp_path, monkeypatch):
+    broken = {
+        **COMMITTED,
+        "limits": {k: v for k, v in COMMITTED["limits"].items() if k != "max_jds"},
+    }
+    monkeypatch.setattr(config, "Settings", _class(tmp_path, file_json=broken))
+    with pytest.raises(RuntimeError, match="limits"):
+        config.load_settings()
+
+
+def test_one_limit_can_be_overridden_from_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIMITS__MAX_JDS", "2")
+    s = _settings(tmp_path)
+    assert s.limits.max_jds == 2
+    assert s.limits.concurrency == COMMITTED["limits"]["concurrency"]  # the rest is untouched
+    assert sources_of(_class(tmp_path), s)["limits.max_jds"] == "environment"
+    assert sources_of(_class(tmp_path), s)["limits.concurrency"] == "settings.json"
+
+
+def test_a_secret_name_nested_in_settings_json_is_refused(tmp_path):
+    with pytest.raises(ValueError, match=r"limits\.api_key"):
+        _settings(
+            tmp_path, file_json={**COMMITTED, "limits": {**COMMITTED["limits"], "api_key": "x"}}
+        )
+
+
+def test_user_id_comes_from_env_and_is_refused_in_settings_json(tmp_path):
+    assert _settings(tmp_path, "USER_ID=demo-user\n").user_id == "demo-user"
+    assert _settings(tmp_path).user_id is None
+    with pytest.raises(ValueError, match="user_id belongs in .env"):
+        _settings(tmp_path, file_json={**COMMITTED, "user_id": "demo-user"})

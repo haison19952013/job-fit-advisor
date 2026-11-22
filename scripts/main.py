@@ -71,8 +71,9 @@ def frontend_env() -> dict[str, str]:
             "Create a user with: uv run python scripts/add_user.py demo-user",
             file=sys.stderr,
         )
-        return {"USER_ID": settings.user_id}
-    return {"USER_ID": settings.user_id, "USER_API_KEY": settings.user_api_key.get_secret_value()}
+        return {"USER_ID": settings.user_id} if settings.user_id else {}
+    env = {"USER_API_KEY": settings.user_api_key.get_secret_value()}
+    return {"USER_ID": settings.user_id, **env} if settings.user_id else env
 
 
 def stop(procs: list[subprocess.Popen]) -> None:
