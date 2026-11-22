@@ -2,6 +2,7 @@
 
 import re
 import time
+from datetime import datetime
 
 import streamlit as st
 
@@ -179,6 +180,12 @@ def open_chat(session_id: str) -> None:
             state.messages.append({"role": "assistant", "text": f"Something went wrong: {e}"})
 
 
+RECENT_CHATS = 10
+CHAT_LIST_STYLE = (  # chat names on the left, as in a list
+    "<style>.st-key-chatlist button { justify-content: flex-start; }</style>"
+)
+
+
 def show_sidebar() -> None:
     with st.sidebar:
         st.button(
@@ -194,18 +201,22 @@ def show_sidebar() -> None:
             chats = []
         if chats:
             st.caption("Recent chats")
-        for chat in chats:
-            current = chat["session_id"] == state.chat_session
-            st.button(
-                chat["title"],
-                key=f"chat-{chat['session_id']}",
-                help=chat["last_update"][:16].replace("T", " "),
-                type="primary" if current else "tertiary",
-                on_click=open_chat,
-                args=(chat["session_id"],),
-                disabled=bool(state.pending) or current,
-                width="stretch",
-            )
+        st.html(CHAT_LIST_STYLE)
+        with st.container(key="chatlist"):
+            for chat in chats[:RECENT_CHATS]:
+                current = chat["session_id"] == state.chat_session
+                created = datetime.fromisoformat(chat["created"]).astimezone()  # local time
+                st.button(
+                    created.strftime("%d %b, %H:%M"),  # a chat is named by when it was created
+                    key=f"chat-{chat['session_id']}",
+                    help=chat["title"],  # the first words, on hover
+                    icon=":material/chat_bubble:" if current else ":material/chat_bubble_outline:",
+                    type="secondary" if current else "tertiary",
+                    on_click=open_chat,
+                    args=(chat["session_id"],),
+                    disabled=bool(state.pending) or current,
+                    width="stretch",
+                )
 
 
 if state.pending:
