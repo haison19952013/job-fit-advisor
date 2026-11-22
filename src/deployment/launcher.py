@@ -1,8 +1,8 @@
 """Start the backend (:8000) and the Streamlit frontend (:8501) with one command.
 
-    uv run python scripts/main.py                 (a shim for this module)
-    uv run python scripts/main.py --smoke         (also use the stack once: memory, a chat, a tool call)
-    uv run python scripts/main.py --no-preflight  (skip the readiness checks)
+    uv run python scripts/deploy.py                 (a shim for this module)
+    uv run python scripts/deploy.py --smoke         (also use the stack once: memory, a chat, a tool call)
+    uv run python scripts/deploy.py --no-preflight  (skip the readiness checks)
 
 Before starting it checks settings, the user, the model key and the Docker services; before printing
 the URLs it waits for the backend's /readyz (src/deployment/preflight.py).

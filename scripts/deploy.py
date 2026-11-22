@@ -1,6 +1,6 @@
 """Shim: the launcher lives in src/deployment/launcher.py.
 
-uv run python scripts/main.py
+uv run python scripts/deploy.py
 """
 
 import sys
