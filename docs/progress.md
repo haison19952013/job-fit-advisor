@@ -349,3 +349,8 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Built:** in `api/ai.py::_drive`, a typed message whose turn ends on an error event with no text and no tool call (`empty_error`) is run again, up to `limits.empty_turn_retries` (3) times, all inside the one `turn_timeout_s`. Never for an approval answer, never after a tool ran (that would do the work twice). The frontend shows "The model returned no answer (CODE)" if every attempt fails (`client.model_error`, `Chat.build_reply`).
 - **Tests:** `tests/test_turn_background.py` (5 scripted cases), `test_frontend_pages.py`. 421 passed, ruff clean.
 - **Not done / caveats:** each retry adds the user's message to the chat history again (as a manual "why ?" would). A block after a tool or sub-agent has run is not retried; it shows the error text. No audit row or metric for an empty turn (only a log warning). Not tried against real Gemini.
+
+## New session button and earlier chats (2026-11-22, branch `feat/new-session-button`)
+
+- No backend change except that `created` field. Limits: a reopened chat shows text only (no "Full report" or step lists, because the logs routes never expose tool output); the list holds `log_max_chats` chats; both buttons are disabled while a turn is running.
+- Tested with `AppTest` (reset, open and continue, `chat_messages`). Not yet checked in a real `streamlit run`.

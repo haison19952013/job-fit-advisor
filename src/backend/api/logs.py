@@ -116,6 +116,7 @@ async def chats(request: Request) -> list[dict]:
                 "session_id": session_id,
                 "user": user,
                 "agent": agent,
+                "created": _iso(session.events[0].timestamp if session.events else updated),
                 "last_update": _iso(updated),
                 "title": first[:TITLE_CHARS] or "(no message yet)",
             }

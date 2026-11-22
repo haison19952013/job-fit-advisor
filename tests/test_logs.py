@@ -117,6 +117,7 @@ def test_another_users_chat_is_not_found_and_not_listed(client):
     assert sid in [c["session_id"] for c in mine]
     assert sid not in [c["session_id"] for c in client.get("/logs/chats", headers=BOB).json()]
     assert all(c["title"] for c in mine)
+    assert all(c["created"] <= c["last_update"] for c in mine)  # when the chat began
 
 
 def test_a_bad_chat_id_is_not_found(client):

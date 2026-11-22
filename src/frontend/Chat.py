@@ -2,6 +2,7 @@
 
 import re
 import time
+from datetime import datetime
 
 import streamlit as st
 
@@ -154,8 +155,73 @@ def pick_up_pending() -> None:
     st.rerun()
 
 
+def new_session() -> None:
+    """Leave this chat (it stays in the backend and on the Logs page) and start a fresh one on the
+    next message."""
+    state.messages, state.chat_session, state.pending = [], None, None
+
+
+def open_chat(session_id: str) -> None:
+    """Show an earlier chat again and carry on in it. A turn still running is picked up as after
+    leaving the page; a paused approval request comes back as its card."""
+    try:
+        messages = client.chat_messages(session_id)
+        last = client.last_turn(session_id)
+    except Exception as e:  # noqa: BLE001 - show any backend failure in the chat
+        state.messages = [{"role": "assistant", "text": f"Could not open that chat: {e}"}]
+        state.chat_session = state.pending = None
+        return
+    state.messages, state.chat_session = messages, session_id
+    state.pending = session_id if last["running"] else None
+    if last["reply"]["confirmation"] and not last["running"]:
+        try:
+            state.messages.append(build_reply(last["reply"], session_id, [], None))
+        except Exception as e:  # noqa: BLE001
+            state.messages.append({"role": "assistant", "text": f"Something went wrong: {e}"})
+
+
+RECENT_CHATS = 10
+CHAT_LIST_STYLE = (  # chat names on the left, as in a list
+    "<style>.st-key-chatlist button { justify-content: flex-start; }</style>"
+)
+
+
+def show_sidebar() -> None:
+    with st.sidebar:
+        st.button(
+            "New session",
+            icon=":material/add:",
+            on_click=new_session,
+            disabled=bool(state.pending),
+            width="stretch",
+        )
+        try:
+            chats = [c for c in client.list_chats() if c["agent"] == "advisor"]
+        except Exception:  # noqa: BLE001 - the page itself reports a backend failure
+            chats = []
+        if chats:
+            st.caption("Recent chats")
+        st.html(CHAT_LIST_STYLE)
+        with st.container(key="chatlist"):
+            for chat in chats[:RECENT_CHATS]:
+                current = chat["session_id"] == state.chat_session
+                created = datetime.fromisoformat(chat["created"]).astimezone()  # local time
+                st.button(
+                    created.strftime("%d %b, %H:%M"),  # a chat is named by when it was created
+                    key=f"chat-{chat['session_id']}",
+                    help=chat["title"],  # the first words, on hover
+                    icon=":material/chat_bubble:" if current else ":material/chat_bubble_outline:",
+                    type="secondary" if current else "tertiary",
+                    on_click=open_chat,
+                    args=(chat["session_id"],),
+                    disabled=bool(state.pending) or current,
+                    width="stretch",
+                )
+
+
 if state.pending:
     pick_up_pending()
+show_sidebar()
 
 attach_as = st.segmented_control(
     "Attached files are",
