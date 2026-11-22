@@ -2,8 +2,9 @@
 
 Run: uv run python src/eval/e2e_live.py [--cv FILE] [--jd FILE ...] [--apply [--reject]]
 
-With --apply the Application agent then drafts an email for the first JD, the run pauses for
-approval, and the script answers it (yes, or no with --reject) the way the frontend does.
+With --chat --apply the Advisor asks its Application agent to draft an email for the best job, the
+turn pauses for approval, and the script answers it (yes, or no with --reject) the way the frontend
+does, in the same chat.
 
 Uses the backend app in-process (no server needed), your user_id (settings.json) and USER_API_KEY (.env), the model
 from LLM_PROVIDER, and the real database (APP_DB), so the report is stored and every tool call is
@@ -36,63 +37,6 @@ def _events(client, headers, route, body):
     r = client.post(route, headers=headers, json=body)
     r.raise_for_status()
     return r.json()
-
-
-def apply_for(client, headers, jd_file, approve):
-    session = client.post(
-        "/ai/sessions",
-        json={"agent": "job_application", "state": {"jd_file": jd_file}},
-        headers=headers,
-    )
-    session.raise_for_status()
-    session = session.json()["session_id"]
-    events = _events(
-        client,
-        headers,
-        "/ai/run",
-        {"agent": "job_application", "session_id": session, "message": "apply"},
-    )
-    parts = [p for ev in events for p in (ev.get("content") or {}).get("parts", [])]
-    request = next(
-        (
-            p["functionCall"]
-            for p in parts
-            if p.get("functionCall", {}).get("name") == "adk_request_confirmation"
-        ),
-        None,
-    )
-    if request is None:
-        print(
-            "The agent did not reach an approval request:",
-            [p.get("text") for p in parts if p.get("text")],
-        )
-        return
-    approvals = client.get("/approvals", headers=headers).json()
-    mine = next(
-        a
-        for a in approvals
-        if a["id"] == request["args"]["toolConfirmation"]["payload"]["approval_id"]
-    )
-    print(f"\nWAITING FOR APPROVAL ({mine['status']}): to {mine['payload']['to']}")
-    print(f"Subject: {mine['payload']['subject']}\n{mine['payload']['body']}\n")
-    events = _events(
-        client,
-        headers,
-        "/ai/confirm",
-        {
-            "agent": "job_application",
-            "session_id": session,
-            "call_id": request["id"],
-            "confirmed": approve,
-        },
-    )
-    texts = [
-        p["text"]
-        for ev in events
-        for p in (ev.get("content") or {}).get("parts", [])
-        if "text" in p
-    ]
-    print(f"You answered {'yes' if approve else 'no'}. Agent: {texts[-1] if texts else ''}")
 
 
 def chat_flow(args, headers) -> int:
@@ -169,7 +113,9 @@ def main() -> int:
         "--chat", action="store_true", help="drive the chat agent instead of the pipeline"
     )
     ap.add_argument("--research", help="with --chat: also ask the advisor to research this company")
-    ap.add_argument("--apply", action="store_true", help="also draft and send an application")
+    ap.add_argument(
+        "--apply", action="store_true", help="with --chat: also draft and send an application"
+    )
     ap.add_argument("--reject", action="store_true", help="with --apply: answer no to the approval")
     args = ap.parse_args()
     if settings.user_api_key is None:
@@ -229,7 +175,7 @@ def main() -> int:
         report = client.get(f"/reports/{match.group(1)}", headers=headers)
         report.raise_for_status()
         if args.apply:
-            apply_for(client, headers, jds[0], approve=not args.reject)
+            print("--apply needs the chat: run again with --chat --apply")
 
     out_dir = DATA_DIR / "eval_runs"
     out_dir.mkdir(exist_ok=True)

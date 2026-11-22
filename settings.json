@@ -47,7 +47,8 @@
   "rate_limits": {
     "list_my_files": { "calls": 60, "per_seconds": 3600 },
     "memory_read": { "calls": 60, "per_seconds": 3600 },
-    "research_company": { "calls": 6, "per_seconds": 3600 },
+    "researcher": { "calls": 6, "per_seconds": 3600 },
+    "job_application": { "calls": 10, "per_seconds": 3600 },
     "get_report": { "calls": 60, "per_seconds": 3600 },
     "score_jobs": { "calls": 6, "per_seconds": 3600 },
     "prepare_application": { "calls": 30, "per_seconds": 3600 },

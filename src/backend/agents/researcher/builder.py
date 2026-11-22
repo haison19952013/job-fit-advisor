@@ -50,4 +50,10 @@ def build_researcher(model, search_model, name: str = "researcher") -> LlmAgent:
             fetch_url,
         ],
         output_schema=CompanySnapshot,
+        # A sub-agent of the Advisor: ADK shows it to the Advisor as one tool called `researcher`
+        # (argument `request`), runs it inside the same chat, and hands its answer back; the
+        # Advisor keeps the reply. `include_contents="none"`: it sees only that request, never the
+        # chat. Its tool calls go through the same harness plugin, under the name `researcher`.
+        mode="single_turn",
+        include_contents="none",
     )

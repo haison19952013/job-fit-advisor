@@ -31,9 +31,8 @@ from src.config import settings
 def get_AI_apps() -> dict[str, App]:
     """The agents this backend serves, by the name clients use in /ai routes."""
     from src.backend.agents.advisor.agent import app as advisor
-    from src.backend.agents.job_application.agent import app as job_application
 
-    return {"advisor": advisor, "job_application": job_application}
+    return {"advisor": advisor}
 
 
 def create_app(apps: dict[str, App] | None = None) -> FastAPI:

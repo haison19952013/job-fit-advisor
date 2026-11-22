@@ -7,7 +7,7 @@ import httpx
 
 BASE_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 API_KEY = os.environ.get("USER_API_KEY", "")  # the backend refuses requests without a valid key
-CHAT_AGENT, APPLY_AGENT = "advisor", "job_application"  # the `agent` field of the /ai routes
+CHAT_AGENT = "advisor"  # the `agent` field of the /ai routes (the Advisor runs every other agent)
 
 
 def _parts(events: list[dict]):
@@ -59,16 +59,16 @@ def find_confirmation(events: list[dict]) -> dict | None:
 
 
 def advisor_reply(events: list[dict]) -> dict:
-    """What the page needs from the advisor's events: {"text", "report_id", "apply_jd",
-    "apply_name"}: its reply, the id of a report it just built (shown under the reply), and the
-    job file it prepared an application for (the page then starts the Application agent)."""
+    """What the page needs from the advisor's events: {"text", "report_id", "confirmation",
+    "apply_name"}: its reply, the id of a report it just built (shown under the reply), the approval
+    request if the Application agent paused the turn to ask the user to approve its draft (see
+    `find_confirmation`), and the name of the job that application is for."""
     results = tool_results(events)
-    prepared = results.get("prepare_application", {})
     return {
         "text": last_text(events),
         "report_id": results.get("score_jobs", {}).get("report_id"),
-        "apply_jd": prepared.get("jd_file") if prepared.get("ready") else None,
-        "apply_name": prepared.get("job"),
+        "confirmation": find_confirmation(events),
+        "apply_name": results.get("prepare_application", {}).get("job"),
     }
 
 
@@ -149,22 +149,13 @@ class BackendClient:
 
     # ---- applying (the only step that acts, and it waits for the user) -------------------------
 
-    def start_apply(self, jd_file: str, on_event=None) -> dict:
-        """Let the Application agent draft and try to send. Returns {"session_id", "text",
-        "confirmation"}: a confirmation means it is waiting for the user's yes or no."""
-        sid = self._new_session(APPLY_AGENT, {"jd_file": jd_file})
-        events = self._run(APPLY_AGENT, sid, "apply to this job", on_event=on_event)
-        return {
-            "session_id": sid,
-            "text": last_text(events),
-            "confirmation": find_confirmation(events),
-        }
-
     def answer_approval(self, session_id: str, call_id: str, confirmed: bool) -> str:
+        """The user's yes or no to the approval request in this chat. The paused turn resumes and
+        the Advisor's reply (what was sent, or that it was rejected) is returned."""
         r = self._http.post(
             "/ai/confirm",
             json={
-                "agent": APPLY_AGENT,
+                "agent": CHAT_AGENT,
                 "session_id": session_id,
                 "call_id": call_id,
                 "confirmed": confirmed,

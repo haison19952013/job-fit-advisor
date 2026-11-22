@@ -5,13 +5,17 @@ never sends anything.
 - `score_jobs`: run the scoring pipeline (the ADK Workflow) on one CV and 1-10 JDs. Only files
   attached in this chat, of the right kind, are accepted. Returns the report id and the ranking
   (names and numbers), never document text: the chat page fetches the report itself.
-- `research_company`: the Research agent as an ADK AgentTool (tools/research_company_tool.py); only the
-  schema is declared here. It never sees the CV; its snapshot comes back wrapped as untrusted data.
+- `researcher`: the Research agent, a sub-agent of the Advisor (agents/advisor/agent.py). ADK shows
+  it to the Advisor as this tool; only the schema is declared here. It never sees the CV; its
+  snapshot comes back wrapped as untrusted data (agents/advisor/builder.py `wrap_research`).
+- `job_application`: the Application agent, also a sub-agent shown as a tool. Only the schema is
+  declared here; it works on the job `prepare_application` stored in the chat state.
 - `memory_read`: what the user scored before (names, scores and counts; no document text).
 - `get_report`: the report text for follow-up questions, wrapped as untrusted data (it quotes
   the candidate's CV and the postings).
-- `prepare_application`: confirm a scored job can be applied to. It sends nothing: the page then
-  starts the Application agent, whose send is held for the user's approval.
+- `prepare_application`: confirm a scored job can be applied to and remember it for this chat
+  (state `jd_file`: set by this code, never by the model). It sends nothing; the Advisor then calls
+  `job_application`, whose send is held for the user's approval.
 """
 
 import re
@@ -68,6 +72,14 @@ class ResearchArgs(BaseModel):
     request: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 .&'-]{1,79}$")
 
 
+class ApplyArgs(BaseModel):
+    """The only argument ADK gives a sub-agent tool. The job is not in it: it is the one
+    `prepare_application` stored in the chat state."""
+
+    model_config = ConfigDict(extra="forbid")
+    request: str = Field(pattern=r"^apply$")
+
+
 class PrepareArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     jd_file: str = Field(pattern=_FILE_ID)
@@ -101,14 +113,16 @@ def get_report(report_id: str, tool_context: ToolContext | None = None) -> dict:
 
 
 def prepare_application(jd_file: str, tool_context: ToolContext | None = None) -> dict:
-    """Check that the user can apply to a scored job. It sends nothing; the user is shown a draft
-    and must approve it before anything is sent."""
+    """Check that the user can apply to a scored job and remember it for this chat. It sends
+    nothing; the user is shown a draft and must approve it before anything is sent."""
     user_id, store = _user(tool_context), get_store()
     upload = store.get_upload(user_id, jd_file, _chat(tool_context))
     if upload is None or upload["kind"] != "jd" or store.get_job(user_id, f"jd:{jd_file}") is None:
         return {"error": "not_scored", "why": "score this job first"}
     if _verified_recipient(user_id, f"jd:{jd_file}") is None:
         return {"error": "no_apply_email", "why": "the posting has no usable apply email"}
+    if tool_context is not None:
+        tool_context.state["jd_file"] = jd_file  # what the Application agent works on
     return {"ready": True, "jd_file": jd_file, "job": upload["name"]}
 
 
@@ -185,10 +199,18 @@ def register_chat_tools(registry: ToolRegistry) -> None:
     )
     registry.register(
         ToolSpec(
-            "research_company",
+            "researcher",
             ResearchArgs,
             frozenset({"web:search"}),
-            rate_limit=rate_limit("research_company"),
+            rate_limit=rate_limit("researcher"),
+        )
+    )
+    registry.register(
+        ToolSpec(
+            "job_application",
+            ApplyArgs,
+            frozenset({"approval:request"}),
+            rate_limit=rate_limit("job_application"),
         )
     )
     registry.register(

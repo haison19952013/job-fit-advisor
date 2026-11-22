@@ -31,11 +31,12 @@ STEP_LABELS = {  # what the agent is doing, in words (shown while a tool runs)
     "memory_read": "Looking at your earlier scores",
     "remember": "Saving a note about you",
     "recall": "Looking at your notes",
-    "research_company": "Researching the company (about 20 seconds)",
+    "researcher": "Researching the company (about 20 seconds)",
     "google_search_agent": "Searching the web",
     "fetch_url": "Reading a web page",
     "get_company_profile": "Checking the company database",
     "prepare_application": "Checking the job can be applied to",
+    "job_application": "Preparing your application",
     "get_application_context": "Reading the job details",
     "draft_application_email": "Writing the draft email",
     "send_application_email": "Asking for your approval",
@@ -88,21 +89,25 @@ for index, message in enumerate(state.messages):
             show_approval(message, index)
 
 
-def build_reply(turn: dict, steps: list[str], seconds: int | None, on_event=None) -> dict:
-    """The assistant message for an advisor reply: the report under it, and, when the advisor
-    prepared an application, the Application agent's draft waiting for approval."""
-    reply = {"role": "assistant", "text": turn["text"] or "(no answer)"}
+def build_reply(turn: dict, session_id: str, steps: list[str], seconds: int | None) -> dict:
+    """The assistant message for an advisor reply: the report under it, and, when the Application
+    agent paused the turn, its draft waiting for the user's approval (answered in the same chat)."""
+    waiting = "I wrote your application. Please check the draft below and approve or reject it."
+    reply = {
+        "role": "assistant",
+        "text": turn["text"] or (waiting if turn["confirmation"] else "(no answer)"),
+    }
     if turn["report_id"]:
         reply["report"] = client.get_report(turn["report_id"])
-    if turn["apply_jd"]:
-        started = client.start_apply(turn["apply_jd"], on_event=on_event)
-        request = started["confirmation"]
+    request = turn["confirmation"]
+    if request:
         approval = next(
-            (a for a in client.list_approvals() if request and a["id"] == request["approval_id"]),
-            None,
+            (a for a in client.list_approvals() if a["id"] == request["approval_id"]), None
         )
         reply["apply"] = {
-            **started,
+            "session_id": session_id,
+            "text": turn["text"],
+            "confirmation": request,
             "job": turn["apply_name"] or "this job",
             "payload": approval["payload"] if approval else None,
         }
@@ -132,14 +137,14 @@ def pick_up_pending() -> None:
                 keep_waiting()
             return
         turn = last["reply"]
-        if not turn["text"] and not turn["report_id"]:
+        if not turn["text"] and not turn["report_id"] and not turn["confirmation"]:
             reply = {
                 "role": "assistant",
                 "text": "That message ended without an answer (the server may have restarted "
                 "or the turn took too long). Please ask again.",
             }
         else:
-            reply = build_reply(turn, [], None)
+            reply = build_reply(turn, state.pending, [], None)
     except Exception as e:  # noqa: BLE001 - show any backend failure in the chat
         reply = {"role": "assistant", "text": f"Something went wrong: {e}"}
     state.pending = None
@@ -200,7 +205,7 @@ if submission:
         with st.chat_message("assistant"):  # noqa: SIM117
             with st.status(":shimmer[Thinking]", type="compact") as status:
                 turn = client.chat_turn(state.chat_session, sent, on_event=on_event)
-                reply = build_reply(turn, steps, None, on_event=on_event)
+                reply = build_reply(turn, state.chat_session, steps, None)
                 for step in running.values():
                     step.update(state="complete")  # a paused approval has no result to wait for
                 reply["seconds"] = round(time.perf_counter() - began)

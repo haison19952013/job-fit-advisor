@@ -9,6 +9,7 @@ from google.adk.apps import App
 
 import src.backend.tools.application_tools as tools
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
+from src.backend.agents.advisor.builder import build_chat_agent
 from src.backend.agents.job_application.builder import build_job_application
 from src.backend.api import ai
 from src.backend.app import create_app
@@ -21,6 +22,7 @@ from src.backend.schemas.contracts import FitAssessment, JobSpec, Match, ScoreSe
 from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.fit_scoring import build_result
 from src.backend.services.store import WorkStore, set_store
+from src.backend.tools.chat_tools import register_chat_tools
 from src.config import settings
 from tests.test_application_e2e import APPLY, JD_FILE, JD_ID, Script, happy_steps
 from tests.test_e2e_harness import ALICE, BOB, client, new_session  # noqa: F401  (client: fixture)
@@ -167,6 +169,7 @@ def apply_env(monkeypatch):
             return CANDIDATE_SCOPES
 
     registry = ToolRegistry()
+    register_chat_tools(registry)
     tools.register_application_tools(registry)
     harness = Harness(
         registry,
@@ -176,11 +179,13 @@ def apply_env(monkeypatch):
     )
 
     def make_app() -> App:
-        return App(
-            name="job_application",
-            root_agent=build_job_application(Script(steps=happy_steps())),
-            plugins=[HarnessPlugin(harness)],
+        # the Advisor (scripted: it just calls its sub-agent) with the Application agent under it
+        advisor = build_chat_agent(
+            Script(steps=[("job_application", {"request": "apply"})]),
+            lambda: None,
+            [build_job_application(Script(steps=happy_steps()))],
         )
+        return App(name="advisor", root_agent=advisor, plugins=[HarnessPlugin(harness)])
 
     yield make_app, sent
     set_store(None)
@@ -188,14 +193,14 @@ def apply_env(monkeypatch):
 
 def test_an_approval_waiting_before_a_restart_can_be_answered_after_it(apply_env):
     make_app, sent = apply_env
-    with TestClient(create_app({"job_application": make_app()})) as before:
+    with TestClient(create_app({"advisor": make_app()})) as before:
         made = before.post(
             "/ai/sessions",
-            json={"agent": "job_application", "state": {"jd_file": JD_FILE}},
+            json={"agent": "advisor", "state": {"jd_file": JD_FILE}},
             headers=ALICE,
         )
         sid = made.json()["session_id"]
-        turn = {"agent": "job_application", "session_id": sid, "message": "apply"}
+        turn = {"agent": "advisor", "session_id": sid, "message": "apply"}
         events = before.post("/ai/run", json=turn, headers=ALICE).json()
     calls = [
         p["functionCall"]
@@ -205,9 +210,9 @@ def test_an_approval_waiting_before_a_restart_can_be_answered_after_it(apply_env
     ]
     assert len(calls) == 1 and sent == []  # paused: nothing sent yet
     # the backend restarts here: a new app and a new Runner, only sessions.db is carried over
-    with TestClient(create_app({"job_application": make_app()})) as after:
+    with TestClient(create_app({"advisor": make_app()})) as after:
         answer = {
-            "agent": "job_application",
+            "agent": "advisor",
             "session_id": sid,
             "call_id": calls[0]["id"],
             "confirmed": True,

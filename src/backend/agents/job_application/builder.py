@@ -39,4 +39,11 @@ def build_job_application(model, name: str = "job_application") -> LlmAgent:
         description="Drafts and, after the user approves, sends one application email.",
         instruction=INSTRUCTION,
         tools=[get_application_context, draft_application_email, send_application_email],
+        # A sub-agent of the Advisor: shown to it as one tool called `job_application`, run inside
+        # the same chat. When `send_application_email` waits for approval the whole turn pauses;
+        # the user's answer resumes it in this chat and the Advisor then reports the outcome.
+        # Known ADK behaviour (tests/test_subagent_spike.py): after that resume the agent is shown
+        # the user's own typed messages; it never sees reports, research text or documents.
+        mode="single_turn",
+        include_contents="none",
     )

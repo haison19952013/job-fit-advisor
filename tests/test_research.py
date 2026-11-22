@@ -30,7 +30,6 @@ from src.backend.tools.application_tools import register_application_tools
 from src.backend.tools.chat_tools import register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
 from src.backend.tools.parse_tools import register_parse_tools
-from src.backend.tools.research_company_tool import ResearchTool
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
 from tests.test_chat_e2e import Script
 
@@ -174,14 +173,14 @@ def test_company_name_must_look_like_a_name(harness):
         assert not check(harness, "get_company_profile", {"name": bad}).allowed
 
 
-# ---- research_company through real ADK and the real harness -----------------------------------
+# ---- the researcher sub-agent through real ADK and the real harness -----------------------------------
 
 
-def test_research_company_runs_the_researcher_under_its_own_identity(harness, monkeypatch):
+def test_researcher_sub_agent_runs_under_its_own_identity(harness, monkeypatch):
     agent = build_chat_agent(
-        Script(steps=[("research_company", {"request": "Northwind Robotics"})]),
+        Script(steps=[("researcher", {"request": "Northwind Robotics"})]),
         lambda: None,
-        ResearchTool(build_researcher(FakeResearcher(), "gemini-test")),
+        [build_researcher(FakeResearcher(), "gemini-test")],
     )
     runner = InMemoryRunner(
         app=App(name="chat", root_agent=agent, plugins=[HarnessPlugin(harness)])
@@ -198,10 +197,10 @@ def test_research_company_runs_the_researcher_under_its_own_identity(harness, mo
                 session_id=s.id,
                 new_message=types.Content(role="user", parts=[types.Part(text="hi")]),
             ):
-                out += [
+                out += [  # the sub-agent's own tool calls are in the chat's events too
                     p.function_response.response
                     for p in (ev.content.parts if ev.content else [])
-                    if p.function_response
+                    if p.function_response and p.function_response.name == "researcher"
                 ]
         return out
 
@@ -212,7 +211,7 @@ def test_research_company_runs_the_researcher_under_its_own_identity(harness, mo
     assert "recent news" in result["snapshot"] and "company_db" in result["snapshot"]
     rows = harness.audit.rows()
     assert {(r["agent_id"], r["tool"]) for r in rows} >= {
-        ("advisor", "research_company"),
+        ("advisor", "researcher"),
         ("researcher", "get_company_profile"),
     }
     assert not [r for r in rows if r["decision"] == "deny"]
