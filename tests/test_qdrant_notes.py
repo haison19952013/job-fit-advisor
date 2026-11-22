@@ -26,7 +26,9 @@ def test_add_search_list_delete_with_a_user_filter(notes):
         a["new"] is True
         and notes.add("alice", "preference", "Prefers remote work", "c2")["new"] is False
     )
-    assert [n["note"] for n in notes.search("alice", "remote work")] == ["prefers remote work"]
+    assert [n["note"] for n in notes.search("alice", "remote work")] == [
+        "Prefers remote work"
+    ]  # the repeat updated the wording
     assert len(notes.list("alice")) == 1 and len(notes.list("bob")) == 1
     assert notes.delete("bob", a["id"]) is False  # not Bob's
     assert notes.delete("alice", a["id"]) is True
