@@ -91,6 +91,11 @@ class Limits(BaseModel):
     readiness_timeout_s: float = Field(
         description="How long the launcher waits for the backend to report ready (seconds)."
     )
+    empty_turn_retries: int = Field(
+        ge=0,
+        description="How many more times a chat message is run when the model answered it with "
+        "nothing but an error (for example a content-filter block) and no tool had run.",
+    )
 
 
 class RateLimitSetting(BaseModel):

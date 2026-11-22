@@ -114,3 +114,69 @@ def test_reading_a_turn_back_is_for_its_owner_and_a_real_chat(client):
         == 404
     )
     assert client.get(path, params={"agent": "harness_demo"}).status_code == 401
+
+
+class Said:
+    """An ADK event that dumps to the given dict."""
+
+    def __init__(self, event: dict):
+        self.event = event
+
+    def model_dump(self, **_):
+        return self.event
+
+
+BLOCKED = {"author": "advisor", "errorCode": "PROHIBITED_CONTENT"}
+SPOKE = {"author": "advisor", "content": {"parts": [{"text": "here is the answer"}]}}
+CALLED = {"author": "advisor", "content": {"parts": [{"functionCall": {"name": "researcher"}}]}}
+
+
+def scripted(attempts: list[list[dict]], seen: list):
+    """A run that plays one list of events per call (the last list repeats), counting the calls."""
+
+    async def run_async(self, **kwargs):
+        seen.append(kwargs["new_message"])
+        for event in attempts[min(len(seen), len(attempts)) - 1]:
+            yield Said(event)
+
+    return run_async
+
+
+def drive(rt, monkeypatch, attempts, msg=None):
+    seen: list = []
+    monkeypatch.setattr(ai.Runner, "run_async", scripted(attempts, seen))
+
+    async def go():
+        runner = next(iter(rt.runners.values()))
+        queue = rt.start_turn(runner, "alice", "s" * 32, msg or message())
+        return [e async for e in ai.read(queue)]
+
+    return asyncio.run(go()), seen
+
+
+def test_a_blocked_answer_is_run_again_until_the_model_answers(client, monkeypatch):
+    events, seen = drive(client.app.state.ai, monkeypatch, [[BLOCKED], [BLOCKED], [SPOKE]])
+    assert len(seen) == 3
+    assert events[-1] == SPOKE
+
+
+def test_it_gives_up_after_the_configured_number_of_retries(client, monkeypatch):
+    events, seen = drive(client.app.state.ai, monkeypatch, [[BLOCKED]])
+    assert len(seen) == 1 + settings.limits.empty_turn_retries  # one try and the retries
+    assert events[-1] == BLOCKED  # the client still gets the error, to show it
+
+
+def test_a_turn_that_already_ran_a_tool_is_not_run_again(client, monkeypatch):
+    _, seen = drive(client.app.state.ai, monkeypatch, [[CALLED, BLOCKED]])
+    assert len(seen) == 1  # running it again would do the work twice
+
+
+def test_an_approval_answer_is_never_sent_twice(client, monkeypatch):
+    answer = ai._answer("call-1", True)
+    _, seen = drive(client.app.state.ai, monkeypatch, [[BLOCKED]], answer)
+    assert len(seen) == 1
+
+
+def test_a_good_answer_is_not_run_again(client, monkeypatch):
+    _, seen = drive(client.app.state.ai, monkeypatch, [[SPOKE]])
+    assert len(seen) == 1

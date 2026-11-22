@@ -111,10 +111,25 @@ class AIRuntime:
         return queue
 
     async def _drive(self, runner, user, session_id, message, queue) -> None:
+        # Only a typed message is run again: an approval answer must not be sent twice.
+        retries = settings.limits.empty_turn_retries if message.parts[0].text else 0
         try:
-            async with asyncio.timeout(settings.turn_timeout_s):
-                async for event in self.turn(runner, user, session_id, message):
-                    queue.put_nowait(event)
+            async with asyncio.timeout(settings.turn_timeout_s):  # all attempts together
+                for attempt in range(retries + 1):
+                    events = []
+                    async for event in self.turn(runner, user, session_id, message):
+                        events.append(event)
+                        queue.put_nowait(event)
+                    code = empty_error(events)
+                    if code is None:
+                        break
+                    log.warning(
+                        "chat %s: the model answered with nothing but %s (attempt %d of %d)",
+                        session_id,
+                        code,
+                        attempt + 1,
+                        retries + 1,
+                    )
         except Exception as e:  # handed to the reader, who decides how to show it
             if isinstance(e, TimeoutError):
                 log.error(
@@ -149,6 +164,20 @@ class AIRuntime:
 
 
 DONE = object()  # end of a turn's queue
+
+
+def empty_error(events: list[dict]) -> str | None:
+    """The error code of a turn that said nothing: its last event is an error (ADK sets
+    `errorCode`, for example PROHIBITED_CONTENT when the model's filter blocks a harmless
+    request) and no event has text or a tool call. Only then is running the message again safe:
+    nothing ran, so nothing is done twice."""
+    if not events or not events[-1].get("errorCode"):
+        return None
+    for event in events:
+        for part in (event.get("content") or {}).get("parts", []):
+            if part.get("text") or part.get("functionCall"):
+                return None
+    return events[-1]["errorCode"]
 
 
 async def read(queue: asyncio.Queue) -> AsyncIterator[dict]:
