@@ -28,6 +28,19 @@ def _session_id(tool_context) -> str | None:
     return getattr(session, "id", None)
 
 
+def _user_text(tool_context) -> tuple[str, ...]:
+    """What the user typed in this chat: the text of the session's user events. The model and the
+    tools cannot add to it (their events have another author)."""
+    session = getattr(tool_context, "session", None)
+    return tuple(
+        part.text
+        for event in getattr(session, "events", None) or []
+        if event.author == "user"
+        for part in (event.content.parts if event.content else None) or []
+        if part.text
+    )
+
+
 class HarnessPlugin(BasePlugin):
     def __init__(self, harness: Harness):
         super().__init__(name="harness_plugin")
@@ -53,6 +66,7 @@ class HarnessPlugin(BasePlugin):
             confirmed=confirmation.confirmed if confirmation else None,
             # the chat this run belongs to; outside a request (tests, evals) the ADK session
             trace_id=current_trace_id.get() or _session_id(tool_context),
+            user_text=_user_text(tool_context),
         )
         decision = self.harness.check(call)
         denial = decision.denial

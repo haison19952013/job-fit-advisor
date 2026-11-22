@@ -33,6 +33,9 @@ class ToolCall:
     call_id: str | None = None  # ADK's function_call_id: the same on the call and its resume
     confirmed: bool | None = None  # the user's answer to an approval request; None = not asked
     trace_id: str | None = None  # ties the audit row to the OpenTelemetry trace
+    # What the user themselves typed in this chat (from the session, never from the model or a
+    # tool). Only a tool's `check` reads it, to prove a value came from the user.
+    user_text: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,9 @@ class Harness:
         validated = validate(spec, call.args)
         if isinstance(validated, Denial):
             return Decision(False, validated)
+        denial = spec.check(validated, call) if spec.check else None
+        if denial is not None:
+            return Decision(False, denial)
 
         # 2. authenticate
         principal = self.authenticator.authenticate(call.agent_id, call.user_id, call.user_key)

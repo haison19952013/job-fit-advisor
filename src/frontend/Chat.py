@@ -29,6 +29,8 @@ STEP_LABELS = {  # what the agent is doing, in words (shown while a tool runs)
     "score_jobs": "Scoring your CV against the jobs (about 15 seconds per job)",
     "get_report": "Reading the report",
     "memory_read": "Looking at your earlier scores",
+    "remember": "Saving a note about you",
+    "recall": "Looking at your notes",
     "research_company": "Researching the company (about 20 seconds)",
     "google_search_agent": "Searching the web",
     "fetch_url": "Reading a web page",

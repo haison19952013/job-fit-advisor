@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -16,6 +17,10 @@ class RateLimit:
 # resolved. It is built from server-side data (a stored draft), never from what the model says.
 PayloadResolver = Callable[[str, BaseModel], dict | None]
 
+# (validated args, the call) -> a Denial if the content itself is not allowed, else None. Runs in
+# step 1 after the schema, for rules a schema cannot state (for example: a note must quote the user).
+ContentCheck = Callable[[BaseModel, Any], Any]
+
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -25,3 +30,4 @@ class ToolSpec:
     requires_approval: bool = False  # high-risk: also needs the user's approval of `payload`
     rate_limit: RateLimit | None = None  # enforced in step 4
     payload: PayloadResolver | None = None  # what the user approves (required with approval)
+    check: ContentCheck | None = None  # extra step-1 rule on the arguments (see ContentCheck)

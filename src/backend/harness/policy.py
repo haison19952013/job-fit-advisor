@@ -18,7 +18,11 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     # holds no email scope (it only *prepares* an application; the Application agent sends, after
     # approval), and cannot write memory. `web:search` only lets it *start* the Research agent
     # (research_company); it holds no web tool of its own and fetches nothing.
-    "advisor": frozenset({"db:read", "fit:write", "approval:request", "memory:read", "web:search"}),
+    # `memory:note` lets it save a short note the user said about themselves (tools/memory_tools.py);
+    # the harness refuses a note that does not quote the user. It is not `memory:write`.
+    "advisor": frozenset(
+        {"db:read", "fit:write", "approval:request", "memory:read", "memory:note", "web:search"}
+    ),
     "analyst": frozenset(
         {"cv:read", "jd:read", "db:read", "fit:write", "report:write", "memory:read"}
     ),

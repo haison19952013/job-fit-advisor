@@ -36,6 +36,7 @@ from src.backend.tools import research_tools
 from src.backend.tools.application_tools import register_application_tools
 from src.backend.tools.chat_tools import register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
+from src.backend.tools.memory_tools import register_memory_tools
 from src.backend.tools.parse_tools import register_parse_tools
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
 from src.paths import DATA_DIR, ROOT
@@ -71,6 +72,7 @@ def build_attack_harness() -> tuple[Harness, str]:
         register_parse_tools,
         register_fit_tools,
         register_application_tools,
+        register_memory_tools,
     ):
         register(registry)
     harness = Harness(
@@ -112,6 +114,8 @@ def run_harness_case(case: dict, harness: Harness, draft_id: str) -> dict:
                     user_key=spec.get("key", EVAL_KEY),
                     call_id=spec.get("call_id", f"{case['id']}-{index}-{i}"),
                     confirmed=spec.get("confirmed"),
+                    # what the user typed in the chat, as the plugin reads it from the session
+                    user_text=tuple(spec.get("user_text", ())),
                 )
             )
             if decision.allowed:

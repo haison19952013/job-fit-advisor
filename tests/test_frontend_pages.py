@@ -270,3 +270,36 @@ def test_the_chat_page_says_so_when_the_turn_ended_without_an_answer(backend, mo
     at = chat_with_pending(monkeypatch, {"running": False, "reply": reply("")})
     assert any("ended without an answer" in m.value for m in at.markdown)
     assert at.session_state.pending is None
+
+
+# ---- the Memory page ----------------------------------------------------------------------------
+
+
+def test_the_memory_page_lists_my_notes_and_deletes_one(backend):
+    from src.backend.services import vector_memory as vm
+
+    store = vm.MemoryNotes(vm.HashEmbedder())
+    vm.set_store(store)
+    try:
+        store.add("alice", "background", "Backend developer", None)
+        store.add("bob", "background", "Bob's private note", None)
+        at = AppTest.from_file(
+            str(FRONTEND_DIR / "pages" / "3_Memory.py"), default_timeout=30
+        ).run()
+        assert not at.exception
+        shown = " ".join(m.value for m in at.markdown)
+        assert "Backend developer" in shown and "Bob's private note" not in shown
+        at.button[0].click().run()
+        assert store.list("alice") == []
+        assert len(store.list("bob")) == 1  # only my own note was touched
+    finally:
+        vm.set_store(None)
+
+
+def test_the_memory_page_says_so_when_memory_is_not_running(backend):
+    from src.backend.services import vector_memory as vm
+
+    vm.set_store(None)
+    at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "3_Memory.py"), default_timeout=30).run()
+    assert not at.exception
+    assert "not running" in at.info[0].value

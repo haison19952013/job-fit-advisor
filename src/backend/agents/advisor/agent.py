@@ -11,8 +11,10 @@ from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
 from src.backend.harness.policy import build_harness
 from src.backend.harness.registry import ToolRegistry
+from src.backend.services.vector_memory import notes
 from src.backend.tools.chat_tools import make_score_jobs, register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
+from src.backend.tools.memory_tools import register_memory_tools
 from src.backend.tools.parse_tools import register_parse_tools
 from src.backend.tools.research_company_tool import research_tool
 from src.backend.tools.research_tools import register_research_tools
@@ -23,6 +25,7 @@ register_chat_tools(registry)
 register_research_tools(registry)  # the Research agent's tools, started by research_company
 register_parse_tools(registry)  # the pipeline steps that score_jobs starts use these
 register_fit_tools(registry)
+register_memory_tools(registry)  # remember / recall (used only when QDRANT_URL is set)
 harness = build_harness(registry, settings)
 
 
@@ -36,6 +39,7 @@ root_agent = build_chat_agent(
     settings.build_llm(),
     make_score_jobs(harness),
     research_tool(settings.build_llm(), search_model()),
+    memory=notes.enabled,
 )
 
 app = App(

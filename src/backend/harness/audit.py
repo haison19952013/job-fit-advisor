@@ -21,6 +21,7 @@ SENSITIVE_KEY = re.compile(
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 MAX_STR = 200
+PERSONAL_KEYS = frozenset({"note", "quote"})  # arguments of the memory tools
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS audit (
@@ -56,6 +57,10 @@ def redact(value: Any, key: str = "") -> Any:
     """Return a copy of `value` that is safe to store in a log."""
     if key and SENSITIVE_KEY.search(key):
         return "[REDACTED]"
+    if key in PERSONAL_KEYS and isinstance(value, str):
+        # What the user said about themselves (long-term memory notes): the log cannot delete rows,
+        # and the user can delete the note, so the log keeps only a fingerprint.
+        return f"[{len(value)} chars, sha256:{hashlib.sha256(value.encode()).hexdigest()[:12]}]"
     if isinstance(value, dict):
         return {k: redact(v, str(k)) for k, v in value.items()}
     if isinstance(value, list | tuple):
