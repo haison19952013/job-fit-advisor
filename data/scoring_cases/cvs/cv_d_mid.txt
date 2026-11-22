@@ -1,0 +1,16 @@
+Kenji Ito
+kenji.ito@example.com | Osaka, Japan
+
+SUMMARY
+Computer vision engineer with three years of experience.
+
+SKILLS
+Python, PyTorch, OpenCV, computer vision, Docker, Git, Linux
+
+EXPERIENCE
+Computer Vision Engineer, Northpine Robotics (2023-09 - present)
+- Trained PyTorch object detection models for conveyor inspection and deployed them in Docker.
+- Wrote OpenCV preprocessing and tracked results in Git.
+
+EDUCATION
+BSc Information Engineering, Kansai University (2023)

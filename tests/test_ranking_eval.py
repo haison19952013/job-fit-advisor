@@ -40,3 +40,29 @@ def test_evaluate_ranks_each_cv_and_counts_failed_pairs_as_last():
     rep = evaluate(pairs, broken)
     assert rep["failed"] == ["good"] and rep["per_cv"]["c1"]["ndcg"] < 0.8
     assert rep["per_cv"]["c1"]["predicted_order"][-1]["jd"] == "good"
+
+
+def test_spread_reports_the_range_and_bucket_agreement_over_repeated_runs():
+    from src.eval.ranking import spread
+
+    pairs = [{"cv": "c1", "jd": "j1", "fit_band": 3}]
+    runs = [{("c1", "j1"): result("c1", "j1", s)} for s in (90, 80, 60)]
+    out = spread(pairs, runs)["c1 | j1"]
+    assert out["overall"] == [90, 80, 60] and out["range"] == 30
+    assert out["bucket_agreement"] == "2/3"  # band 3 means strong_fit, the last run is a stretch
+    runs.append({("c1", "j1"): "no result saved"})
+    assert spread(pairs, runs)["c1 | j1"]["bucket_agreement"] == "2/4"  # a failed run counts
+
+
+def test_the_scoring_cases_point_at_real_files_and_valid_bands():
+    import json
+
+    from src.paths import DATA_DIR
+
+    root = DATA_DIR / "scoring_cases"
+    pairs = json.loads((root / "pairs.json").read_text(encoding="utf-8"))
+    assert len({(p["cv"], p["jd"]) for p in pairs}) == len(pairs) == 12
+    for p in pairs:
+        assert (root / "cvs" / f"{p['cv']}.txt").is_file()
+        assert (root / "jds" / f"{p['jd']}.txt").is_file()
+        assert p["fit_band"] in (0, 1, 2, 3)

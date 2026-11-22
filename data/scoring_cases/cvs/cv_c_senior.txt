@@ -1,0 +1,19 @@
+Elena Ruiz
+elena.ruiz@example.com | Valencia, Spain
+
+SUMMARY
+Senior computer vision engineer with eight years in medical imaging and robotics.
+
+SKILLS
+Python, PyTorch, OpenCV, computer vision, Docker, Git, Linux, ONNX
+
+EXPERIENCE
+Senior Computer Vision Engineer, Optiwave Health (2021-02 - present)
+- Led a team of three building ultrasound segmentation models in PyTorch.
+- Owned delivery of the inference service in Docker and mentored two junior engineers.
+
+Computer Vision Engineer, Pixelmoor Robotics (2018-06 - 2021-01)
+- Built object detection with OpenCV and PyTorch for warehouse robots.
+
+EDUCATION
+MSc Computer Vision, Ebro Technical University (2018)

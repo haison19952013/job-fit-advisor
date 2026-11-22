@@ -1,0 +1,21 @@
+AI Engineer (Middle/Senior) - Corvane Imaging
+Location: Lisbon, Portugal (on-site)
+
+Corvane Imaging builds AI for medical ultrasound.
+
+Level
+- Middle: 2+ years of practical AI/ML experience.
+- Senior: 4+ years, owning technical delivery and mentoring other engineers.
+
+What you need
+- Python
+- PyTorch
+- Computer vision (the core of this role)
+- Docker
+
+Nice to have
+- Medical imaging
+- EEG or biomedical signals
+- Vision-language models
+
+To apply, email jobs@corvane-imaging.example

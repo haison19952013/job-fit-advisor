@@ -1,6 +1,9 @@
 """Ranking baseline: score every labelled (CV, JD) pair and compare the order with the human bands.
 
-Run: uv run python src/eval/ranking.py [--cv SUBSTRING] [--concurrency N]
+Run: uv run python src/eval/ranking.py [--cv SUBSTRING] [--concurrency N] [--cases DIR] [--repeat N]
+`--cases scoring_cases` uses the extra synthetic cases in data/scoring_cases (multi-level JD,
+overlapping dates, a missing core requirement, certificate only); `--repeat N` runs every pair N
+times and reports the run-to-run spread of the overall score.
 
 For each CV the JDs are ranked with the same rule the report uses (overall, then fewer gaps, then
 more evidence) and scored with NDCG against the hand-assigned fit bands (0-3) in
@@ -21,6 +24,7 @@ from datetime import UTC, datetime
 
 from src.backend.schemas.contracts import FitResult
 from src.backend.services.report import rank
+from src.backend.tools import parse_tools
 from src.config import settings
 from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness, use_memory_store
 from src.eval.runners import ScoringError, run_scoring
@@ -43,14 +47,14 @@ def _file(folder, stem: str) -> str:
     return next(p.name for p in sorted(folder.iterdir()) if p.stem == stem)
 
 
-async def run_pairs(pairs: list[dict], concurrency: int):
+async def run_pairs(pairs: list[dict], concurrency: int, cvs_dir=CVS_DIR, jds_dir=JDS_DIR):
     use_memory_store()
     harness, model = build_eval_harness(), settings.build_llm()
     limit = asyncio.Semaphore(concurrency)
     results: dict[tuple[str, str], FitResult | str] = {}
 
     async def one(pair: dict) -> None:
-        cv_file, jd_file = _file(CVS_DIR, pair["cv"]), _file(JDS_DIR, pair["jd"])
+        cv_file, jd_file = _file(cvs_dir, pair["cv"]), _file(jds_dir, pair["jd"])
         if cv_file.endswith(".pdf"):  # the .txt copy is the ground-truth text; use it for scoring
             cv_file = f"{pair['cv']}.txt"
         async with limit:
@@ -98,18 +102,63 @@ def evaluate(pairs: list[dict], results: dict) -> dict:
     return report
 
 
+def spread(pairs: list[dict], runs: list[dict]) -> dict:
+    """Run-to-run variation per pair over repeated runs: the overall scores, their range, and how
+    many runs agreed with the labelled band's bucket. `runs` are `run_pairs` results."""
+    out = {}
+    for p in pairs:
+        key = (p["cv"], p["jd"])
+        done = [r[key] for r in runs if isinstance(r[key], FitResult)]
+        overall = [r.overall for r in done]
+        out[f"{p['cv']} | {p['jd']}"] = {
+            "band": p["fit_band"],
+            "overall": overall,
+            "range": max(overall) - min(overall) if overall else None,
+            "buckets": [r.bucket for r in done],
+            "bucket_agreement": f"{sum(r.bucket == BAND_TO_BUCKET[p['fit_band']] for r in done)}/{len(runs)}",
+        }
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cv", help="only CVs whose name contains this text")
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument(
+        "--cases",
+        help="a folder under data/ with cvs/, jds/ and pairs.json (for example scoring_cases) "
+        "instead of the main labelled set",
+    )
+    ap.add_argument("--repeat", type=int, default=1, help="run every pair this many times")
     args = ap.parse_args()
-    pairs = json.loads((DATA_DIR / "labels" / "pairs.json").read_text(encoding="utf-8"))
+    root = DATA_DIR / args.cases if args.cases else None
+    cvs_dir, jds_dir = (root / "cvs", root / "jds") if root else (CVS_DIR, JDS_DIR)
+    pairs_file = (root or DATA_DIR / "labels") / "pairs.json"
+    pairs = json.loads(pairs_file.read_text(encoding="utf-8"))
     pairs = [p for p in pairs if not args.cv or args.cv in p["cv"]]
-    print(f"Model: {settings.active_model} (provider {settings.llm_provider}); {len(pairs)} pairs")
+    print(
+        f"Model: {settings.active_model} (provider {settings.llm_provider}); {len(pairs)} pairs"
+        f" x {args.repeat}"
+    )
     started = time.perf_counter()
-    results, harness = asyncio.run(run_pairs(pairs, args.concurrency))
-    report = evaluate(pairs, results)
-    rows = harness.audit.rows()
+    runs, rows = [], []
+    original = parse_tools.CVS_DIR, parse_tools.JDS_DIR
+    parse_tools.CVS_DIR, parse_tools.JDS_DIR = cvs_dir, jds_dir  # the parse tools read from here
+    try:
+        for _ in range(args.repeat):
+            results, harness = asyncio.run(run_pairs(pairs, args.concurrency, cvs_dir, jds_dir))
+            runs.append(results)
+            rows += harness.audit.rows()
+    finally:
+        parse_tools.CVS_DIR, parse_tools.JDS_DIR = original
+    evaluated = [evaluate(pairs, results) for results in runs]
+    report = evaluated[0]
+    report["mean_ndcg"] = round(sum(e["mean_ndcg"] for e in evaluated) / len(evaluated), 4)
+    report["failed"] = sorted({f for e in evaluated for f in e["failed"]})
+    if args.repeat > 1 or args.cases:
+        report["repeats"] = args.repeat
+        report["ndcg_by_run"] = [e["mean_ndcg"] for e in evaluated]
+        report["spread"] = spread(pairs, runs)
     report |= {
         "model": settings.active_model,
         "provider": settings.llm_provider,
@@ -123,6 +172,11 @@ def main() -> int:
         print(f"\n{cv}: NDCG {v['ndcg']:.3f}, bucket agreement {v['bucket_agreement']}")
         for item in v["predicted_order"]:
             print(f"   band {item['band']}  overall {item['overall']}  {item['jd']}")
+    if "spread" in report:
+        print("\nPer pair over the runs (band, overall scores, range, bucket agreement):")
+        for name, s in report["spread"].items():
+            print(f"   band {s['band']}  {s['overall']}  range {s['range']}  "
+                  f"{s['bucket_agreement']}  {name}")  # fmt: skip
     print(f"\nMean NDCG: {report['mean_ndcg']:.3f}  ({report['seconds']} s)")
     print(f"Failed pairs: {report['failed'] or 'none'}")
     print(f"Harness: {report['audited_calls']} calls audited, {report['denied_calls']} denied, "

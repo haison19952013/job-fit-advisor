@@ -1,0 +1,19 @@
+Computer Vision Engineer - Optic Harbor
+Location: Remote (EU)
+
+Optic Harbor builds inspection cameras for factories. Computer vision is the heart of this role:
+you will build detection and segmentation models every day.
+
+What you need
+- 3+ years of relevant experience
+- Computer vision
+- Python
+- PyTorch
+- Docker
+- Git
+- Linux
+
+Nice to have
+- ONNX
+
+To apply, email jobs@optic-harbor.example

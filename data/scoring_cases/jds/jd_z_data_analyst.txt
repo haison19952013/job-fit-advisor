@@ -1,0 +1,15 @@
+Data Analyst - Marlowe Retail
+Location: Hybrid, Manchester
+
+Marlowe Retail turns sales data into weekly decisions.
+
+What you need
+- 2+ years of relevant experience
+- SQL
+- Python
+- Pandas
+
+Nice to have
+- Tableau
+
+To apply, email jobs@marlowe-retail.example
