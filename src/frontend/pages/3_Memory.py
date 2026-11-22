@@ -21,7 +21,7 @@ try:
     notes = client.list_notes()
 except httpx.HTTPStatusError as e:
     if e.response.status_code == 503:
-        st.info("Long-term memory is not running (is Qdrant up? see src/ops/compose.yaml).")
+        st.info("Long-term memory is not running (is Qdrant up? see src/deployment/compose.yaml).")
         st.stop()
     st.error(f"Could not load your notes: {e}")
     st.stop()
