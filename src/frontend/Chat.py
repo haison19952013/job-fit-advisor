@@ -93,9 +93,11 @@ def build_reply(turn: dict, session_id: str, steps: list[str], seconds: int | No
     """The assistant message for an advisor reply: the report under it, and, when the Application
     agent paused the turn, its draft waiting for the user's approval (answered in the same chat)."""
     waiting = "I wrote your application. Please check the draft below and approve or reject it."
+    failed = f"The model returned no answer ({turn.get('error')}). Please try again or rephrase."
     reply = {
         "role": "assistant",
-        "text": turn["text"] or (waiting if turn["confirmation"] else "(no answer)"),
+        "text": turn["text"]
+        or (waiting if turn["confirmation"] else failed if turn.get("error") else "(no answer)"),
     }
     if turn["report_id"]:
         reply["report"] = client.get_report(turn["report_id"])

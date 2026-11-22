@@ -87,6 +87,10 @@ def test_the_client_reads_the_chat_turn_tool_results():
     assert results["prepare_application"]["jd_file"] == "j.txt"
     assert fc.advisor_reply(events)["apply_name"] == "Backend"
     assert fc.advisor_reply(events)["confirmation"] is None  # nothing is waiting for approval
+    # a turn the model answered with nothing but an error says so, instead of "(no answer)"
+    blocked = [{"author": "advisor", "errorCode": "PROHIBITED_CONTENT"}]
+    assert fc.advisor_reply(blocked)["error"] == "PROHIBITED_CONTENT"
+    assert fc.advisor_reply([*blocked, *events])["error"] is None  # it did answer in the end
     # a paused turn carries the approval request the page must show
     ask = {
         "content": {

@@ -58,13 +58,23 @@ def find_confirmation(events: list[dict]) -> dict | None:
     return None
 
 
+def model_error(events: list[dict]) -> str | None:
+    """The error code (for example PROHIBITED_CONTENT) when the turn ended on a model error and
+    the advisor said nothing; the backend has already run the message again a few times."""
+    if events and events[-1].get("errorCode") and not last_text(events):
+        return events[-1]["errorCode"]
+    return None
+
+
 def advisor_reply(events: list[dict]) -> dict:
     """What the page needs from the advisor's events: {"text", "report_id", "confirmation",
-    "apply_name"}: its reply, the id of a report it just built (shown under the reply), the approval
-    request if the Application agent paused the turn to ask the user to approve its draft (see
-    `find_confirmation`), and the name of the job that application is for."""
+    "apply_name", "error"}: its reply, the id of a report it just built (shown under the reply), the
+    approval request if the Application agent paused the turn to ask the user to approve its draft
+    (see `find_confirmation`), the name of the job that application is for, and the model error
+    code when it answered with nothing."""
     results = tool_results(events)
     return {
+        "error": model_error(events),
         "text": last_text(events),
         "report_id": results.get("score_jobs", {}).get("report_id"),
         "confirmation": find_confirmation(events),

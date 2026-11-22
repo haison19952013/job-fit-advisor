@@ -41,7 +41,8 @@
     "smtp_timeout_s": 10,
     "qdrant_timeout_s": 10,
     "import_probe_timeout_s": 120,
-    "readiness_timeout_s": 180
+    "readiness_timeout_s": 180,
+    "empty_turn_retries": 3
   },
 
   "rate_limits": {
