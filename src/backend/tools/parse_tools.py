@@ -18,15 +18,13 @@ from google.adk.tools import ToolContext
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.backend.harness.registry import ToolRegistry
-from src.backend.harness.spec import RateLimit, ToolSpec
-from src.backend.security.sanitize import MAX_CHARS, sanitize, wrap_untrusted
+from src.backend.harness.spec import ToolSpec, rate_limit
+from src.backend.security.sanitize import sanitize, wrap_untrusted
 from src.backend.services.artifacts import get_file
 from src.backend.services.store import get_store, pasted_doc_id
+from src.config import settings
 from src.paths import CVS_DIR, JDS_DIR
 
-MAX_PASTED_CHARS = 30_000
-MAX_PDF_BYTES = 5 * 1024 * 1024
-PDF_TIMEOUT_S = 60
 PDF_FORMAT = "markdown"  # "markdown" or "text"; markdown keeps headings and lists for the model
 _FILE_ID = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$"  # a bare file name: no separators, no leading dot
 
@@ -36,7 +34,9 @@ class ParseArgs(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     file_id: str | None = Field(default=None, pattern=_FILE_ID)
-    text: str | None = Field(default=None, min_length=1, max_length=MAX_PASTED_CHARS)
+    text: str | None = Field(
+        default=None, min_length=1, max_length=settings.limits.max_pasted_chars
+    )
 
     @model_validator(mode="after")
     def _exactly_one(self):
@@ -54,7 +54,7 @@ def _pdf_to_text(path: Path) -> str:
             output_dir=out,
             format=PDF_FORMAT,
             quiet=True,
-            timeout=PDF_TIMEOUT_S,
+            timeout=settings.limits.pdf_timeout_s,
         )
         produced = sorted(Path(out).glob("*"))
         return produced[0].read_text(encoding="utf-8") if produced else ""
@@ -71,7 +71,7 @@ def _locate(bases: list[Path], file_id: str) -> Path | None:
 
 def _text_from_bytes(data: bytes, suffix: str) -> tuple[str | None, str | None]:
     """Return (text, error_code) for a file's bytes; `suffix` is the file name's extension."""
-    if len(data) > MAX_PDF_BYTES:
+    if len(data) > settings.limits.max_pdf_bytes:
         return None, "file_too_large"
     if suffix in (".txt", ".md"):
         text = data.decode("utf-8", errors="replace")
@@ -111,7 +111,7 @@ async def _parse(
         source, doc_id = f"file:{file_id}", f"{kind}:{file_id}"
     else:
         raw, source, doc_id = text or "", "pasted", pasted_doc_id(kind, text or "")
-    clean = sanitize(raw, MAX_CHARS)
+    clean = sanitize(raw)
     if not clean.text:
         return {"error": "empty_document", "kind": kind, "source": source}
     # The cleaned text is kept so later tools can check quotes against it (evidence spans).
@@ -154,8 +154,8 @@ async def parse_jd(
 
 def register_parse_tools(registry: ToolRegistry) -> None:
     registry.register(
-        ToolSpec("parse_cv", ParseArgs, frozenset({"cv:read"}), rate_limit=RateLimit(20, 60))
+        ToolSpec("parse_cv", ParseArgs, frozenset({"cv:read"}), rate_limit=rate_limit("parse_cv"))
     )
     registry.register(
-        ToolSpec("parse_jd", ParseArgs, frozenset({"jd:read"}), rate_limit=RateLimit(40, 60))
+        ToolSpec("parse_jd", ParseArgs, frozenset({"jd:read"}), rate_limit=rate_limit("parse_jd"))
     )

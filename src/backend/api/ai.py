@@ -51,7 +51,6 @@ CONFIRMATION = "adk_request_confirmation"  # ADK's name for "the run is waiting 
 # in particular ADK's `app:` and `user:` keys, which would be shared across sessions and users.
 STATE_KEYS = {"jd_file", "cv_file", "jd_files"}
 _FILE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
-MAX_STATE_FILES = 20
 
 
 class AIRuntime:
@@ -179,7 +178,7 @@ class NewSession(BaseModel):
             names = value if isinstance(value, list) else [value]
             if (
                 key not in STATE_KEYS
-                or len(names) > MAX_STATE_FILES
+                or len(names) > settings.limits.max_state_files
                 or not all(_FILE_NAME.fullmatch(n) for n in names)
             ):
                 raise ValueError(f"state may only hold file names under {sorted(STATE_KEYS)}")
@@ -190,7 +189,7 @@ class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     agent: str = Field(pattern=_AGENT)
     session_id: str = Field(pattern=_SESSION)
-    message: str = Field(min_length=1, max_length=20_000)
+    message: str = Field(min_length=1, max_length=settings.limits.max_message_chars)
 
 
 class Confirm(BaseModel):

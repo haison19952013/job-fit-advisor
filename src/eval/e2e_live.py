@@ -177,6 +177,9 @@ def main() -> int:
         return 1
     headers = {"X-API-Key": settings.user_api_key.get_secret_value()}
     user = settings.user_id
+    if user is None:
+        print("USER_ID is not set in .env (see sample.env and scripts/add_user.py)")
+        return 1
     print(f"Model: {settings.active_model} (provider {settings.llm_provider}); user {user}")
 
     if args.chat:

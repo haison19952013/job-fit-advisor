@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.backend.harness.errors import Denial, Step
 from src.backend.harness.registry import ToolRegistry
-from src.backend.harness.spec import RateLimit, ToolSpec
+from src.backend.harness.spec import ToolSpec, rate_limit
 from src.backend.security.sanitize import wrap_untrusted
 from src.backend.services.vector_memory import (
     NoteLimit,
@@ -28,23 +28,25 @@ from src.backend.services.vector_memory import (
     get_notes,
     normalise,
 )
+from src.config import settings
 
 log = logging.getLogger(__name__)
-MIN_QUOTE = 8
 LINK = re.compile(r"https?://|www\.|[\w.+-]+@[\w-]+\.[\w.-]+", re.IGNORECASE)
 LONG_NUMBER = re.compile(r"\d[\d\s().-]{6,}\d")  # phone numbers, ids, card numbers
 
 
 class RememberArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    note: str = Field(min_length=5, max_length=300)
+    note: str = Field(min_length=5, max_length=settings.limits.note_max_chars)
     kind: Literal["preference", "background", "personality"]
-    quote: str = Field(min_length=MIN_QUOTE, max_length=300)
+    quote: str = Field(
+        min_length=settings.limits.quote_min_chars, max_length=settings.limits.note_max_chars
+    )
 
 
 class RecallArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    query: str = Field(min_length=2, max_length=200)
+    query: str = Field(min_length=2, max_length=settings.limits.recall_query_max_chars)
 
 
 def check_quote(args: RememberArgs, call) -> Denial | None:
@@ -57,7 +59,9 @@ def check_quote(args: RememberArgs, call) -> Denial | None:
             "remember: a note may not contain a link, an email address or a long number",
         )
     quote = normalise(args.quote)
-    if len(quote) < MIN_QUOTE or not any(quote in normalise(t) for t in call.user_text):
+    if len(quote) < settings.limits.quote_min_chars or not any(
+        quote in normalise(t) for t in call.user_text
+    ):
         return Denial(
             Step.VALIDATE,
             "quote_not_from_user",
@@ -111,10 +115,10 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             "remember",
             RememberArgs,
             frozenset({"memory:note"}),
-            rate_limit=RateLimit(10, 3600),
+            rate_limit=rate_limit("remember"),
             check=check_quote,
         )
     )
     registry.register(
-        ToolSpec("recall", RecallArgs, frozenset({"memory:note"}), rate_limit=RateLimit(60, 3600))
+        ToolSpec("recall", RecallArgs, frozenset({"memory:note"}), rate_limit=rate_limit("recall"))
     )

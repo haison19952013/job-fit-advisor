@@ -19,7 +19,15 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr, ValidationError, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+)
 from pydantic_settings import (
     BaseSettings,
     JsonConfigSettingsSource,
@@ -31,6 +39,64 @@ from src.paths import ENV_FILE, ROOT, SETTINGS_FILE
 
 Provider = Literal["gemini", "openrouter"]
 SECRET_KEY = re.compile(r"key|secret|password|token", re.IGNORECASE)
+ENV_ONLY = frozenset(
+    {"user_id"}
+)  # per-machine identity: .env or the environment, not settings.json
+
+
+def _secret_keys(data: dict, prefix: str = "") -> list[str]:
+    """Names (dotted for nested ones) that look like secrets."""
+    found = []
+    for key, value in data.items():
+        if SECRET_KEY.search(str(key)):
+            found.append(prefix + str(key))
+        if isinstance(value, dict):
+            found += _secret_keys(value, f"{prefix}{key}.")
+    return found
+
+
+class Limits(BaseModel):
+    """Caps, timeouts and sizes. Written out in settings.json; no defaults."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_jds: int = Field(description="Most job descriptions in one scoring request.")
+    concurrency: int = Field(description="Job descriptions scored in parallel.")
+    step_timeout_s: float = Field(description="Longest one pipeline step may run (seconds).")
+    max_upload_bytes: int = Field(description="Largest uploaded CV or JD file.")
+    max_pdf_bytes: int = Field(description="Largest PDF the parser reads.")
+    pdf_timeout_s: float = Field(description="Longest the PDF parser may run (seconds).")
+    max_pasted_chars: int = Field(description="Longest pasted CV or JD text accepted by a tool.")
+    max_input_chars: int = Field(description="Document text kept after sanitising (characters).")
+    max_page_chars: int = Field(
+        description="Web page text kept for the Research agent (characters)."
+    )
+    max_state_files: int = Field(description="Most file names in one new chat's state.")
+    max_message_chars: int = Field(description="Longest chat message.")
+    approval_ttl_s: float = Field(description="How long an approval request stays valid (seconds).")
+    max_notes: int = Field(description="Most long-term notes one user may keep.")
+    note_max_chars: int = Field(description="Longest long-term note (and its quote).")
+    quote_min_chars: int = Field(description="Shortest quote of the user's words a note needs.")
+    recall_query_max_chars: int = Field(description="Longest recall query.")
+    log_max_chats: int = Field(description="Chats listed on the Logs page.")
+    log_max_calls_per_chat: int = Field(description="Tool calls read for one chat's log.")
+    audit_arg_max_chars: int = Field(
+        description="Audit log keeps a string argument up to this long; longer ones as a fingerprint."
+    )
+    smtp_timeout_s: float = Field(description="SMTP connection timeout (seconds).")
+    qdrant_timeout_s: float = Field(description="Qdrant request timeout (seconds).")
+    import_probe_timeout_s: float = Field(
+        description="Time allowed for the child-process check that qdrant/fastembed load (seconds)."
+    )
+
+
+class RateLimitSetting(BaseModel):
+    """`calls` per `per_seconds`, per user and agent (harness step 4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    calls: int = Field(gt=0)
+    per_seconds: float = Field(gt=0)
 
 
 class GuardedJsonSource(JsonConfigSettingsSource):
@@ -38,7 +104,13 @@ class GuardedJsonSource(JsonConfigSettingsSource):
 
     def __init__(self, settings_cls):
         super().__init__(settings_cls)
-        bad = sorted(k for k in self.json_data if SECRET_KEY.search(k))
+        misplaced = sorted(ENV_ONLY & set(self.json_data))
+        if misplaced:
+            raise ValueError(
+                f"{self.json_file_path}: {', '.join(misplaced)} belongs in .env (it differs per "
+                "machine), not in settings.json."
+            )
+        bad = sorted(_secret_keys(self.json_data))
         if bad:
             raise ValueError(
                 f"{self.json_file_path}: {', '.join(bad)} look like secrets. Put secrets in .env "
@@ -52,6 +124,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         json_file=SETTINGS_FILE,
         json_file_encoding="utf-8",
+        env_nested_delimiter="__",
         extra="ignore",
     )
 
@@ -84,14 +157,17 @@ class Settings(BaseSettings):
     )
     openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
-    # The key of `user_id`, handed to the Streamlit app by the launcher (it cannot read .env).
+    # Who the launcher and the live eval act as, and that user's key. Both from .env (the key is
+    # handed to the Streamlit app by the launcher, which cannot read .env itself).
+    user_id: str | None = Field(
+        default=None, description="The user this machine acts as (.env only)."
+    )
     user_api_key: SecretStr | None = None
 
     # ---- Who and where ----------------------------------------------------------------------
     users_file: Path = Field(
         description="Users file (hashed API keys, scopes); create users with scripts/add_user.py."
     )
-    user_id: str = Field(description="The user the launcher hands to the Streamlit app.")
     backend_url: str = Field(description="Where the frontend finds the backend.")
     app_db: str = Field(description="SQLite file: audit log, approvals, work store.")
     session_db: str = Field(
@@ -119,6 +195,12 @@ class Settings(BaseSettings):
     turn_timeout_s: float = Field(
         description="Longest a whole chat turn may run (seconds); a stuck model ends the turn with an "
         "error instead of leaving the chat silent."
+    )
+
+    # ---- Limits and rate limits (every number that shapes behaviour) -------------------------
+    limits: Limits = Field(description="Caps, timeouts and sizes (group).")
+    rate_limits: dict[str, RateLimitSetting] = Field(
+        description="Per tool: calls allowed per time window, per user and agent (harness step 4)."
     )
 
     # ---- Observability and memory -------------------------------------------------------------
@@ -217,38 +299,78 @@ def load_settings() -> Settings:
 settings = load_settings()
 
 
-def sources_of(cls: type[Settings] = Settings) -> dict[str, str]:
+def _flat(
+    cls: type[Settings], current: Settings | None
+) -> list[tuple[str, object, str, bool, list[str]]]:
+    """(dotted name, value, description, is_secret, env names) for every setting, groups expanded."""
+    rows = []
+    for name, field in cls.model_fields.items():
+        alias = field.validation_alias
+        envs = [n.upper() for n in (alias.choices if isinstance(alias, AliasChoices) else [name])]
+        value = getattr(current, name, None) if current is not None else None
+        secret = "SecretStr" in str(field.annotation)
+        if isinstance(value, Limits):
+            for sub, subfield in Limits.model_fields.items():
+                rows.append(
+                    (
+                        f"{name}.{sub}",
+                        getattr(value, sub),
+                        subfield.description or "",
+                        False,
+                        [f"{name}__{sub}".upper()],
+                    )
+                )
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                rows.append(
+                    (
+                        f"{name}.{key}",
+                        f"{item.calls} per {item.per_seconds:g} s",
+                        field.description or "",
+                        False,
+                        [f"{name}__{key}".upper()],
+                    )
+                )
+        else:
+            rows.append((name, value, field.description or "", secret, envs))
+    return rows
+
+
+def sources_of(cls: type[Settings] = Settings, current: Settings | None = None) -> dict[str, str]:
     """Where each setting's value comes from: environment, .env, settings.json or (a secret) unset."""
     from dotenv import dotenv_values
 
+    current = current or settings
     in_dotenv = {k.upper() for k in dotenv_values(cls.model_config["env_file"])}
+    in_env = {k.upper() for k in os.environ}
+    in_json = GuardedJsonSource(cls).json_data
     where = {}
-    for name, field in cls.model_fields.items():
-        alias = field.validation_alias
-        names = {n.upper() for n in (alias.choices if isinstance(alias, AliasChoices) else [name])}
-        if names & {k.upper() for k in os.environ}:
-            where[name] = "environment"
-        elif names & in_dotenv:
-            where[name] = ".env"
-        elif name in GuardedJsonSource(cls).json_data:
-            where[name] = "settings.json"
+    for dotted, _value, _desc, _secret, envs in _flat(cls, current):
+        top, _, sub = dotted.partition(".")
+        env_hit = set(envs) & in_env
+        if not env_hit and sub:  # a whole group given as one JSON value, e.g. LIMITS={...}
+            env_hit = {top.upper()} & in_env
+        if env_hit:
+            where[dotted] = "environment"
+        elif set(envs) & in_dotenv or (sub and top.upper() in in_dotenv):
+            where[dotted] = ".env"
+        elif (top in in_json) and (not sub or sub in (in_json[top] or {})):
+            where[dotted] = "settings.json"
         else:
-            where[name] = "not set"
+            where[dotted] = "not set"
     return where
 
 
 def describe(current: Settings | None = None) -> str:
     """Every setting: value (secrets only as set/not set), source, and what it is for."""
     current = current or settings
-    where = sources_of()
+    where = sources_of(Settings, current)
     lines = []
-    for name, field in Settings.model_fields.items():
-        value = getattr(current, name)
-        is_secret = "SecretStr" in str(field.annotation)
-        shown = ("set" if value else "not set") if is_secret else value
-        lines.append(f"{name:26} {str(shown)!r:48} [{where[name]}]")
-        if field.description:
-            lines.append(f"    {field.description}")
+    for dotted, value, description, secret, _envs in _flat(Settings, current):
+        shown = ("set" if value else "not set") if secret else value
+        lines.append(f"{dotted:34} {str(shown)!r:40} [{where[dotted]}]")
+        if description:
+            lines.append(f"    {description}")
     return "\n".join(lines)
 
 

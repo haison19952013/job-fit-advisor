@@ -13,7 +13,7 @@ from google.adk.tools import ToolContext
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.backend.harness.registry import ToolRegistry
-from src.backend.harness.spec import RateLimit, ToolSpec
+from src.backend.harness.spec import ToolSpec, rate_limit
 from src.backend.security.evidence import _norm
 from src.backend.services.mailer import send_email
 from src.backend.services.store import get_store
@@ -122,7 +122,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             "get_application_context",
             ContextArgs,
             frozenset({"email:draft"}),
-            rate_limit=RateLimit(30, 3600),
+            rate_limit=rate_limit("get_application_context"),
         )
     )
     registry.register(
@@ -130,7 +130,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             "draft_application_email",
             DraftArgs,
             frozenset({"email:draft"}),
-            rate_limit=RateLimit(20, 3600),
+            rate_limit=rate_limit("draft_application_email"),
         )
     )
     registry.register(
@@ -139,7 +139,7 @@ def register_application_tools(registry: ToolRegistry) -> None:
             SendArgs,
             frozenset({"email:send"}),
             requires_approval=True,
-            rate_limit=RateLimit(10, 3600),
+            rate_limit=rate_limit("send_application_email"),
             payload=_approval_payload,
         )
     )

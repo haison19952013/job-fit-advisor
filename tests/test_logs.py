@@ -6,6 +6,7 @@ the harness decided, only the caller can read it, and tool output never shows up
 import pytest
 
 from src.backend.harness.trace import steps_of
+from src.config import settings
 from tests.test_e2e_harness import ALICE, BOB, client, new_session, run_turn  # noqa: F401
 
 
@@ -166,11 +167,10 @@ def test_an_unknown_tool_name_chosen_by_the_model_is_never_shown_raw(client):
 
 
 def test_a_chat_with_too_many_calls_is_cut_to_the_newest_and_says_so(client, monkeypatch):
-    from src.backend.api import logs
 
     sid = new_session(client)
     run_turn(client, session_id=sid)  # 3 tool calls
-    monkeypatch.setattr(logs, "MAX_CALLS_PER_CHAT", 2)
+    monkeypatch.setattr(settings.limits, "log_max_calls_per_chat", 2)
     body = log_of(client, sid).json()
     assert body["truncated"] is True
     assert len([i for i in body["timeline"] if i["kind"] == "tool_call"]) == 2

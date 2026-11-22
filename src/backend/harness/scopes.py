@@ -12,12 +12,12 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
+from src.config import settings
+
 from .auth import Principal
 from .context import current_trace_id
 from .errors import Denial, Step
 from .spec import ToolSpec
-
-APPROVAL_TTL_S = 15 * 60
 
 
 class ApprovalStore(Protocol):
@@ -97,7 +97,7 @@ def check_approval(
             spec.name,
             digest,
             payload,
-            APPROVAL_TTL_S,
+            settings.limits.approval_ttl_s,
             trace_id=current_trace_id.get(),  # the chat that asked, so the Logs can place it
         )
         return deny("approval_requested", f"{spec.name} is waiting for the user's approval")

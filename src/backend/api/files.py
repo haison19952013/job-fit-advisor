@@ -20,7 +20,6 @@ from src.backend.services.store import get_store
 from src.config import settings
 
 router = APIRouter(tags=["files"])
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 _USER_DIR = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -52,8 +51,8 @@ async def upload_file(
     )
     if suffix not in (".pdf", ".txt"):
         raise HTTPException(415, "only .pdf and .txt files are accepted")
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
-    if len(data) > MAX_UPLOAD_BYTES:
+    data = await file.read(settings.limits.max_upload_bytes + 1)
+    if len(data) > settings.limits.max_upload_bytes:
         raise HTTPException(413, "file is larger than 5 MB")
     if not data:
         raise HTTPException(422, "file is empty")

@@ -28,12 +28,13 @@ from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.workflow import pipeline as pipeline_module
 from src.backend.harness.core import Harness
 from src.backend.harness.registry import ToolRegistry
-from src.backend.harness.spec import RateLimit, ToolSpec
+from src.backend.harness.spec import ToolSpec, rate_limit
 from src.backend.security.sanitize import wrap_untrusted
 from src.backend.services import memory
 from src.backend.services.report import rank
 from src.backend.services.store import get_store
 from src.backend.tools.application_tools import _verified_recipient
+from src.config import settings
 
 _FILE_ID = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$"
 _REPORT_ID = r"^[0-9a-f]{32}$"
@@ -47,7 +48,7 @@ class NoArgs(BaseModel):
 class ScoreArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cv_file: str = Field(pattern=_FILE_ID)
-    jd_files: list[str] = Field(min_length=1, max_length=pipeline_module.MAX_JDS)
+    jd_files: list[str] = Field(min_length=1, max_length=settings.limits.max_jds)
 
     @field_validator("jd_files")
     @classmethod
@@ -173,30 +174,38 @@ def make_score_jobs(harness: Harness):
 
 def register_chat_tools(registry: ToolRegistry) -> None:
     registry.register(
-        ToolSpec("list_my_files", NoArgs, frozenset({"db:read"}), rate_limit=RateLimit(60, 3600))
+        ToolSpec(
+            "list_my_files", NoArgs, frozenset({"db:read"}), rate_limit=rate_limit("list_my_files")
+        )
     )
     registry.register(
-        ToolSpec("memory_read", NoArgs, frozenset({"memory:read"}), rate_limit=RateLimit(60, 3600))
+        ToolSpec(
+            "memory_read", NoArgs, frozenset({"memory:read"}), rate_limit=rate_limit("memory_read")
+        )
     )
     registry.register(
         ToolSpec(
             "research_company",
             ResearchArgs,
             frozenset({"web:search"}),
-            rate_limit=RateLimit(6, 3600),
+            rate_limit=rate_limit("research_company"),
         )
     )
     registry.register(
-        ToolSpec("get_report", ReportArgs, frozenset({"db:read"}), rate_limit=RateLimit(60, 3600))
+        ToolSpec(
+            "get_report", ReportArgs, frozenset({"db:read"}), rate_limit=rate_limit("get_report")
+        )
     )
     registry.register(
-        ToolSpec("score_jobs", ScoreArgs, frozenset({"fit:write"}), rate_limit=RateLimit(6, 3600))
+        ToolSpec(
+            "score_jobs", ScoreArgs, frozenset({"fit:write"}), rate_limit=rate_limit("score_jobs")
+        )
     )
     registry.register(
         ToolSpec(
             "prepare_application",
             PrepareArgs,
             frozenset({"approval:request"}),
-            rate_limit=RateLimit(30, 3600),
+            rate_limit=rate_limit("prepare_application"),
         )
     )

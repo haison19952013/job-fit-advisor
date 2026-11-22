@@ -25,9 +25,7 @@ from src.backend.services.approvals import SqliteApprovalStore
 from src.config import settings
 
 router = APIRouter(prefix="/logs", tags=["logs"])
-MAX_CHATS = 30
 TITLE_CHARS = 60
-MAX_CALLS_PER_CHAT = 1000
 _TOOL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
 
@@ -110,7 +108,7 @@ async def chats(request: Request) -> list[dict]:
         for item in listed.sessions:
             found.append((item.last_update_time, agent, item.id))
     out = []
-    for updated, agent, session_id in sorted(found, reverse=True)[:MAX_CHATS]:
+    for updated, agent, session_id in sorted(found, reverse=True)[: settings.limits.log_max_chats]:
         session = await _load(rt, user, agent, session_id)
         first = next((m["text"] for m in _messages(session) if m["role"] == "user"), "")
         out.append(
@@ -128,12 +126,14 @@ async def chats(request: Request) -> list[dict]:
 @router.get("/chats/{session_id}")
 async def chat_log(session_id: str, request: Request) -> dict:
     """One chat as a timeline: the messages and the harness's decision on every tool call.
-    At most the newest MAX_CALLS_PER_CHAT tool calls; `truncated` says older ones were left out."""
+    At most the newest `limits.log_max_calls_per_chat` tool calls; `truncated` says older ones were left out."""
     rt, user = runtime(request), current_user()
     if not (len(session_id) == 32 and all(c in "0123456789abcdef" for c in session_id)):
         raise HTTPException(404, "chat not found")
     agent, session = await _find_chat(rt, user, session_id)
-    calls, truncated = _read_audit(lambda a: a.for_trace(user, session_id, MAX_CALLS_PER_CHAT))
+    calls, truncated = _read_audit(
+        lambda a: a.for_trace(user, session_id, settings.limits.log_max_calls_per_chat)
+    )
     approvals = _read_approvals(user, session_id)
     timeline = sorted(
         _messages(session) + calls + approvals,
