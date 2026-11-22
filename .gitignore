@@ -42,7 +42,7 @@ data/users.json
 Thumbs.db
 
 # Claude Code local settings
-.claude/settings.local.json
+.claude/
 tool_calls.jsonl
 data/uploads/
 data/artifacts/
