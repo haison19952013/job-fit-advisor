@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     turn_timeout_s: float = 240
     # Where to send traces (OTLP over HTTP, e.g. http://localhost:4318 for Tempo). Empty = tracing off.
     otlp_endpoint: str = ""
+    # Long-term memory: notes the Advisor saves about the user, in Qdrant (src/ops/compose.yaml).
+    # Empty QDRANT_URL turns the feature off. Embeddings are computed locally (fastembed): the model
+    # downloads on first use (about 130 MB for the default).
+    qdrant_url: str = "http://localhost:6333"
+    embed_model: str = "BAAI/bge-small-en-v1.5"
     # USD per million tokens, for a model LiteLLM has no price for (0 = use LiteLLM's table)
     llm_price_in_per_mtok: float = 0.0
     llm_price_out_per_mtok: float = 0.0

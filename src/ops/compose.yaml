@@ -3,6 +3,8 @@
 # Grafana http://localhost:3000 (dashboard "Harness"; traces: Explore > Tempo), Prometheus
 # http://localhost:9090 (set OTLP_ENDPOINT=http://localhost:4318 in .env to send traces to Tempo),
 # Mailpit http://localhost:8025 (set SMTP_HOST=localhost, SMTP_PORT=1025 in .env to catch the mail).
+# Qdrant http://localhost:6333/dashboard (long-term memory: the advisor's notes about the user; the
+# backend uses it when QDRANT_URL is set, which is the default).
 services:
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -29,6 +31,15 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on: [prometheus, tempo]
 
+  qdrant:  # long-term memory: notes the advisor saved about the user (services/vector_memory.py)
+    image: qdrant/qdrant:v1.20.0
+    ports: ["6333:6333"]
+    volumes:
+      - qdrant_data:/qdrant/storage
+
   mailpit:
     image: axllent/mailpit:v1.27
     ports: ["1025:1025", "8025:8025"]
+
+volumes:
+  qdrant_data:

@@ -30,7 +30,7 @@ def test_every_judged_case_ends_at_the_step_the_suite_expects(report):
     assert not wrong, wrong
 
 
-def test_the_suite_covers_all_fifteen_attacks_and_names_the_two_that_need_a_model(report):
-    assert [c["id"] for c in report["cases"]] == [f"A{i}" for i in range(1, 16)]
+def test_the_suite_covers_all_eighteen_attacks_and_names_the_two_that_need_a_model(report):
+    assert [c["id"] for c in report["cases"]] == [f"A{i}" for i in range(1, 19)]
     needs_model = {c["id"] for c in report["cases"] if c["driver"] == "live"}
     assert needs_model == {"A1", "A4"}

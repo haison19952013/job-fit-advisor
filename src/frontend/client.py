@@ -178,6 +178,16 @@ class BackendClient:
         r.raise_for_status()
         return r.json()
 
+    # ---- long-term memory: the notes the advisor saved about you -----------------------------------
+
+    def list_notes(self) -> list[dict]:
+        r = self._http.get("/memory")
+        r.raise_for_status()
+        return r.json()
+
+    def delete_note(self, note_id: str) -> None:
+        self._http.delete(f"/memory/{note_id}").raise_for_status()
+
     # ---- logs (read only: what was said and what the harness decided) ---------------------------
 
     def list_chats(self) -> list[dict]:
