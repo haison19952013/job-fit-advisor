@@ -3,7 +3,7 @@
     uv run python -m src.deployment.preflight            # settings, user, key, Docker services; backend if running
     uv run python -m src.deployment.preflight --smoke    # also: memory round trip, one chat, one tool call (model calls)
 
-The launcher (`scripts/main.py`) runs the same checks around start-up: the static ones before it
+The launcher (`scripts/deploy.py`) runs the same checks around start-up: the static ones before it
 starts anything, the backend's own `/readyz` before it prints the URLs. Exit code 1 when a required
 check fails; optional ones (Grafana, Tempo, ...) only warn.
 """
