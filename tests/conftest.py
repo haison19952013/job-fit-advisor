@@ -42,3 +42,4 @@ os.environ["SESSION_DB"] = str(_tmp / "sessions.db")
 os.environ["ARTIFACTS_DIR"] = str(_tmp / "artifacts")
 os.environ["USERS_FILE"] = str(_tmp / "users.json")
 os.environ["QDRANT_URL"] = ""  # no vector database in tests (they pass their own store)
+os.environ["OTLP_ENDPOINT"] = ""  # settings.json sends traces to Tempo; tests must not export
