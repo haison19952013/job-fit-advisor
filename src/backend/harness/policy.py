@@ -17,7 +17,7 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     # the chat agent: talks to the user and runs the scoring pipeline. It reads no document text,
     # holds no email scope (it only *prepares* an application; the Application agent sends, after
     # approval), and cannot write memory. `web:search` only lets it *start* the Research agent
-    # (research_company); it holds no web tool of its own and fetches nothing.
+    # (the `researcher` sub-agent); it holds no web tool of its own and fetches nothing.
     # `memory:note` lets it save a short note the user said about themselves (tools/memory_tools.py);
     # the harness refuses a note that does not quote the user. It is not `memory:write`.
     "advisor": frozenset(

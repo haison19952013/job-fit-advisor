@@ -1,6 +1,6 @@
 # Runtime architecture: findings from reading the code
 
-Candidate Job-Fit Advisor, read at commit `62d688e` (2026-11-22). This file records what the code
+Candidate Job-Fit Advisor, read at commit `dc2d371` (2026-11-22, after the Advisor became the orchestrator). This file records what the code
 does today, with the file that proves each point. The design intent is in
 [docs/plan.md](../docs/plan.md); where the two differ, the plan's "Changes since" list wins and this
 file describes the implementation. The diagram that goes with it is generated, not committed (see
@@ -21,8 +21,8 @@ audit log, traces, approvals, memory); job matching is the vehicle.
 |---|---|---|
 | Streamlit UI | The candidate's browser page: Chat, Logs and Memory; holds the API key; talks to the backend only through one HTTP client | [frontend/client.py](frontend/client.py), [frontend/Chat.py](frontend/Chat.py) |
 | Backend API | Our own FastAPI app (`/ai`, `/files`, `/reports`, `/approvals`, `/logs`, `/memory`, `/healthz`, `/readyz`, `/metrics`); API-key middleware; a chat turn runs as a background task with a timeout | [backend/app.py](backend/app.py), [backend/api/middleware.py](backend/api/middleware.py), [backend/api/ai.py](backend/api/ai.py) |
-| Advisor agent | LLM chat agent; tools: list files, `score_jobs`, `get_report`, `memory_read`, `prepare_application`, `research_company`, `remember`, `recall` | [backend/agents/advisor/](backend/agents/advisor/) |
-| Application agent | LLM agent started by the user for one scored job; drafts and sends the email | [backend/agents/job_application/](backend/agents/job_application/), [backend/tools/application_tools.py](backend/tools/application_tools.py) |
+| Advisor agent | The orchestrator: the only agent that talks to the user. Tools: list files, `score_jobs`, `get_report`, `memory_read`, `prepare_application`, `remember`, `recall`; sub-agents: the Research agent (`researcher`) and the Application agent (`job_application`) | [backend/agents/advisor/](backend/agents/advisor/) |
+| Application agent | LLM sub-agent of the Advisor for one prepared job; drafts and sends the email (the send waits for the user's approval, answered in the same chat) | [backend/agents/job_application/](backend/agents/job_application/), [backend/tools/application_tools.py](backend/tools/application_tools.py) |
 | Tool Harness | One ADK plugin on each `App`; the logic is plain Python and runs without an LLM | [backend/adk_plugins/harness_plugin.py](backend/adk_plugins/harness_plugin.py), [backend/harness/core.py](backend/harness/core.py) |
 | Scoring pipeline | ADK `Workflow`: check input, score each posting with Analyst agents (`analyst_intake`, `analyst_scoring`), write the report | [backend/agents/workflow/pipeline.py](backend/agents/workflow/pipeline.py) |
 | app.db | SQLite: append-only audit log, approvals, reports, drafts, uploads | [backend/harness/audit.py](backend/harness/audit.py), [backend/services/store.py](backend/services/store.py), [backend/services/approvals.py](backend/services/approvals.py) |
@@ -32,7 +32,7 @@ audit log, traces, approvals, memory); job matching is the vehicle.
 | Web and search | `fetch_url` (https only) and a Gemini search sub-agent, used by the Research agent | [backend/tools/research_tools.py](backend/tools/research_tools.py), [backend/tools/research_company_tool.py](backend/tools/research_company_tool.py) |
 | SMTP | Mailpit in the demo; without `smtp_host` the message is written to an `.eml` file | [backend/services/mailer.py](backend/services/mailer.py) |
 
-Not in that list on purpose: the Research agent (a nested tool of the Advisor), the Logs and Memory
+Not in that list on purpose: the Research agent (a sub-agent of the Advisor, covered by a card), the Logs and Memory
 pages, Prometheus, Tempo, Grafana and the launcher.
 
 ## 3. Primary path
@@ -47,8 +47,9 @@ Streamlit UI, Backend API, Advisor agent, Tool Harness, Scoring pipeline, app.db
 4. The report and fit results go to app.db, next to the audit row of every call; the Advisor
    answers from the report text. The Backend API writes the chat itself to sessions.db.
 
-The Application agent branches off the API (`/ai/run` with agent `job_application`) and calls the
-same harness. External calls (LLM, Qdrant, web, SMTP) all happen after an allow.
+The Application agent and the Research agent are sub-agents of the Advisor: ADK shows each as a tool, runs it
+inside the same chat, and its tool calls go through the same harness under its own name. External calls
+(LLM, Qdrant, web, SMTP) all happen after an allow.
 
 ## 4. Trust boundaries
 
@@ -97,7 +98,7 @@ once. Required checks stop start-up; observability services only warn.
 
 ## 9. Evidence that exists
 
-- Tests: `uv run pytest` (410 at this commit), including harness steps without an LLM.
+- Tests: `uv run pytest` (416 at this commit), including harness steps without an LLM.
 - Attack suite: 18 cases through the real harness, results in
   [docs/attack_table.md](../docs/attack_table.md); entry point `src/eval/attacks.py`.
 - Metrics (`/metrics`), OpenTelemetry traces to Tempo, a Grafana dashboard, and the Logs page.

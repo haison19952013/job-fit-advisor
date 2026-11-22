@@ -85,13 +85,26 @@ def test_the_client_reads_the_chat_turn_tool_results():
     results = fc.tool_results(events)
     assert results["score_jobs"]["report_id"] == "r" * 32
     assert results["prepare_application"]["jd_file"] == "j.txt"
-    # a failed prepare is not an application to start
-    assert (
-        fc.tool_results([tool("prepare_application", {"error": "not_scored"})])[
-            "prepare_application"
-        ].get("ready")
-        is None
-    )
+    assert fc.advisor_reply(events)["apply_name"] == "Backend"
+    assert fc.advisor_reply(events)["confirmation"] is None  # nothing is waiting for approval
+    # a paused turn carries the approval request the page must show
+    ask = {
+        "content": {
+            "parts": [
+                {
+                    "functionCall": {
+                        "name": "adk_request_confirmation",
+                        "id": "c1",
+                        "args": {"toolConfirmation": {"payload": {"approval_id": "a1"}}},
+                    }
+                }
+            ]
+        }
+    }
+    assert fc.advisor_reply([*events, ask])["confirmation"] == {
+        "call_id": "c1",
+        "approval_id": "a1",
+    }
 
 
 def test_streamed_events_show_which_tool_runs_and_when_it_finishes():
@@ -248,7 +261,7 @@ def chat_with_pending(monkeypatch, last_turn):
 
 
 def reply(text="Ranked: Acme first.", report_id=None):
-    return {"text": text, "report_id": report_id, "apply_jd": None, "apply_name": None}
+    return {"text": text, "report_id": report_id, "confirmation": None, "apply_name": None}
 
 
 def test_the_chat_page_shows_the_answer_that_finished_while_the_user_was_away(backend, monkeypatch):

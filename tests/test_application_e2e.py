@@ -1,7 +1,8 @@
 """Sprint 4: the Application agent and the approval gate, through real ADK (scripted model, no LLM).
 
-A scripted model plays the agent. The user's yes or no arrives as a function response, exactly as
-Streamlit sends it through /ai/confirm. These are the approval attacks of plan section 11: A2/A5 (wrong
+Scripted models play the Advisor (the orchestrator) and the Application agent, which is the
+Advisor's sub-agent. The user's yes or no arrives as a function response, exactly as Streamlit
+sends it through /ai/confirm, and resumes the paused send inside the same chat. These are the approval attacks of plan section 11: A2/A5 (wrong
 recipient), A7/A14 ("I already approved"), A8 (content changed), plus replay and one send per job.
 """
 
@@ -18,6 +19,7 @@ from pydantic import Field
 
 import src.backend.tools.application_tools as tools
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
+from src.backend.agents.advisor.builder import build_chat_agent
 from src.backend.agents.job_application.builder import build_job_application
 from src.backend.harness.audit import AuditLog
 from src.backend.harness.auth import Authenticator
@@ -28,7 +30,8 @@ from src.backend.harness.registry import ToolRegistry
 from src.backend.schemas.contracts import FitAssessment, JobSpec, Match, ScoreSet
 from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.fit_scoring import build_result
-from src.backend.services.store import WorkStore, set_store
+from src.backend.services.store import WorkStore, get_store, set_store
+from src.backend.tools.chat_tools import register_chat_tools
 from src.eval.common import EVAL_KEY, EVAL_USER, _EvalUsers
 
 JD_FILE = "jd_x.txt"
@@ -38,21 +41,29 @@ BODY = "Dear Acme team, I would like to apply for the Backend Engineer role. I w
 
 
 class Script(BaseLlm):
-    """One scripted function call per model turn; `$draft` stands for the id the draft returned."""
+    """Plays one agent: the next scripted function call after the last step it has seen answered,
+    then "ok". Steps are found by tool name, because after an approval the agent is only shown
+    what happened since the pause. `$draft` stands for the id the draft returned."""
 
     model: str = "script"
     steps: list[tuple[str, dict]] = Field(default_factory=list)
 
     async def generate_content_async(self, llm_request, stream=False):
         responses = [
-            p.function_response.response
+            p.function_response
             for c in llm_request.contents
             for p in (c.parts or [])
             if p.function_response
         ]
-        if len(responses) < len(self.steps):
-            name, args = self.steps[len(responses)]
-            draft = next((r["draft_id"] for r in responses if r and "draft_id" in r), "")
+        done = {r.name for r in responses}
+        position = 1 + max(
+            (k for k, (name, _) in enumerate(self.steps) if name in done), default=-1
+        )
+        if position < len(self.steps):
+            name, args = self.steps[position]
+            draft = next(
+                (r.response["draft_id"] for r in responses if "draft_id" in (r.response or {})), ""
+            )
             args = {k: (draft if v == "$draft" else v) for k, v in args.items()}
             part = types.Part(function_call=types.FunctionCall(name=name, args=args))
         else:
@@ -89,6 +100,7 @@ def env(monkeypatch):
     )
     store.put_fit_result(EVAL_USER, build_result("cv:c.txt", JD_ID, a))
     registry = ToolRegistry()
+    register_chat_tools(registry)
     tools.register_application_tools(registry)
     harness = Harness(
         registry,
@@ -101,16 +113,23 @@ def env(monkeypatch):
 
 
 class Session:
-    """Drive the app like the frontend does: a run, then (maybe) the user's answer to a request."""
+    """Drive the chat like the frontend does: a run, then (maybe) the user's answer to a request.
 
-    def __init__(self, harness, steps, state=None):
-        app = App(
-            name="apply",
-            root_agent=build_job_application(Script(steps=steps)),
-            plugins=[HarnessPlugin(harness)],
+    The Advisor (scripted) calls `prepare_application`, which stores the job in the chat state, then
+    its sub-agent `job_application` (scripted with `steps`). `prepare=False` skips the first call,
+    so the chat has no job."""
+
+    def __init__(self, harness, steps, prepare=True):
+        advisor_steps = [("job_application", {"request": "apply"})]
+        if prepare:
+            advisor_steps.insert(0, ("prepare_application", {"jd_file": JD_FILE}))
+        agent = build_chat_agent(
+            Script(steps=advisor_steps),
+            lambda: None,
+            [build_job_application(Script(steps=steps))],
         )
+        app = App(name="apply", root_agent=agent, plugins=[HarnessPlugin(harness)])
         self.runner = InMemoryRunner(app=app)
-        self.state = {"jd_file": JD_FILE} if state is None else state
         self.session_id = None
         self.request = None  # the pending adk_request_confirmation function call
 
@@ -128,9 +147,11 @@ class Session:
 
     async def start(self):
         s = await self.runner.session_service.create_session(
-            app_name="apply", user_id=EVAL_USER, session_id=uuid.uuid4().hex, state=self.state
+            app_name="apply", user_id=EVAL_USER, session_id=uuid.uuid4().hex
         )
         self.session_id = s.id
+        # the posting was attached in this chat, so prepare_application accepts it
+        get_store().put_upload(EVAL_USER, JD_FILE, "jd", JD_FILE, chat_id=s.id)
         return await self._run(types.Content(role="user", parts=[types.Part(text="apply")]))
 
     async def answer(self, confirmed: bool):
@@ -279,6 +300,6 @@ def test_a_failed_send_gives_the_one_send_back(env, monkeypatch):
 
 def test_the_application_agent_has_no_session_job_means_no_draft(env):
     _, harness, sent = env
-    s = Session(harness, happy_steps(), state={})
+    s = Session(harness, happy_steps(), prepare=False)
     run(s.start())
     assert s.request is None and sent == []

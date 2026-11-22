@@ -9,20 +9,23 @@ from google.adk.plugins.reflect_retry_tool_plugin import ReflectAndRetryToolPlug
 
 from src.backend.adk_plugins.harness_plugin import HarnessPlugin
 from src.backend.agents.advisor.builder import build_chat_agent
+from src.backend.agents.job_application.builder import build_job_application
+from src.backend.agents.researcher.builder import build_researcher
 from src.backend.harness.policy import build_harness
 from src.backend.harness.registry import ToolRegistry
 from src.backend.services.vector_memory import notes
+from src.backend.tools.application_tools import register_application_tools
 from src.backend.tools.chat_tools import make_score_jobs, register_chat_tools
 from src.backend.tools.fit_tools import register_fit_tools
 from src.backend.tools.memory_tools import register_memory_tools
 from src.backend.tools.parse_tools import register_parse_tools
-from src.backend.tools.research_company_tool import research_tool
 from src.backend.tools.research_tools import register_research_tools
 from src.config import settings
 
 registry = ToolRegistry()
 register_chat_tools(registry)
-register_research_tools(registry)  # the Research agent's tools, started by research_company
+register_research_tools(registry)  # the Research agent's tools
+register_application_tools(registry)  # the Application agent's tools
 register_parse_tools(registry)  # the pipeline steps that score_jobs starts use these
 register_fit_tools(registry)
 register_memory_tools(registry)  # remember / recall (used only when QDRANT_URL is set)
@@ -38,7 +41,10 @@ def search_model() -> str:
 root_agent = build_chat_agent(
     settings.build_llm(),
     make_score_jobs(harness),
-    research_tool(settings.build_llm(), search_model()),
+    sub_agents=[
+        build_researcher(settings.build_llm(), search_model()),
+        build_job_application(settings.build_llm()),
+    ],
     memory=notes.enabled,
 )
 

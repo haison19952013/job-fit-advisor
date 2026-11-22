@@ -13,7 +13,6 @@ from google.adk.models.base_llm import BaseLlm
 
 from src.backend.agents.researcher.builder import build_researcher
 from src.backend.tools import research_tools
-from src.backend.tools.research_company_tool import ResearchTool
 from tests.test_chat_e2e import chat, env  # noqa: F401  (env is a fixture)
 
 
@@ -45,11 +44,11 @@ def test_fi2_when_the_research_model_is_down_the_chat_gets_an_error_and_carries_
     research_tools.register_research_tools(harness.registry)
     out = chat(
         harness,
-        [("research_company", {"request": "Northwind Robotics"}), ("memory_read", {})],
-        research=ResearchTool(build_researcher(DownModel(), "gemini-test")),
+        [("researcher", {"request": "Northwind Robotics"}), ("memory_read", {})],
+        sub_agents=[build_researcher(DownModel(), "gemini-test")],
     )
     assert out[0]["error"] == "research_failed", out  # an error result, not an exception
     assert len(out) == 2 and "error" not in out[1], out  # the next tool still ran
     rows = {(r["agent_id"], r["tool"], r["decision"]) for r in harness.audit.rows()}
-    assert ("advisor", "research_company", "allow") in rows
+    assert ("advisor", "researcher", "allow") in rows
     assert ("advisor", "memory_read", "allow") in rows
