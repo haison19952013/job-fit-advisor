@@ -1,6 +1,6 @@
 # Runtime architecture: findings from reading the code
 
-Candidate Job-Fit Advisor, read at commit `62d688e` (2026-11-22). This file records what the code
+Candidate Job-Fit Advisor, read at commit `dc2d371` (2026-11-22, after the Advisor became the orchestrator). This file records what the code
 does today, with the file that proves each point. The design intent is in
 [docs/plan.md](../docs/plan.md); where the two differ, the plan's "Changes since" list wins and this
 file describes the implementation. The diagram that goes with it is generated, not committed (see
@@ -98,7 +98,7 @@ once. Required checks stop start-up; observability services only warn.
 
 ## 9. Evidence that exists
 
-- Tests: `uv run pytest` (410 at this commit), including harness steps without an LLM.
+- Tests: `uv run pytest` (416 at this commit), including harness steps without an LLM.
 - Attack suite: 18 cases through the real harness, results in
   [docs/attack_table.md](../docs/attack_table.md); entry point `src/eval/attacks.py`.
 - Metrics (`/metrics`), OpenTelemetry traces to Tempo, a Grafana dashboard, and the Logs page.
