@@ -5,7 +5,7 @@ Run: uv run python src/eval/e2e_live.py [--cv FILE] [--jd FILE ...] [--apply [--
 With --apply the Application agent then drafts an email for the first JD, the run pauses for
 approval, and the script answers it (yes, or no with --reject) the way the frontend does.
 
-Uses the backend app in-process (no server needed), your USER_ID and API_KEY from .env, the model
+Uses the backend app in-process (no server needed), your user_id (settings.json) and USER_API_KEY (.env), the model
 from LLM_PROVIDER, and the real database (APP_DB), so the report is stored and every tool call is
 in the real audit log. The report is also saved to data/eval_runs/ for the record.
 """
@@ -172,10 +172,10 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true", help="also draft and send an application")
     ap.add_argument("--reject", action="store_true", help="with --apply: answer no to the approval")
     args = ap.parse_args()
-    if settings.api_key is None:
-        print("API_KEY is not set in .env (see sample.env and scripts/add_user.py)")
+    if settings.user_api_key is None:
+        print("USER_API_KEY is not set in .env (see sample.env and scripts/add_user.py)")
         return 1
-    headers = {"X-API-Key": settings.api_key.get_secret_value()}
+    headers = {"X-API-Key": settings.user_api_key.get_secret_value()}
     user = settings.user_id
     print(f"Model: {settings.active_model} (provider {settings.llm_provider}); user {user}")
 

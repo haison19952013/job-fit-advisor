@@ -85,7 +85,7 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
     # The key of `user_id`, handed to the Streamlit app by the launcher (it cannot read .env).
-    api_key: SecretStr | None = None
+    user_api_key: SecretStr | None = None
 
     # ---- Who and where ----------------------------------------------------------------------
     users_file: Path = Field(

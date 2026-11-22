@@ -6,7 +6,7 @@ import os
 import httpx
 
 BASE_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
-API_KEY = os.environ.get("API_KEY", "")  # the backend refuses requests without a valid key
+API_KEY = os.environ.get("USER_API_KEY", "")  # the backend refuses requests without a valid key
 CHAT_AGENT, APPLY_AGENT = "advisor", "job_application"  # the `agent` field of the /ai routes
 
 

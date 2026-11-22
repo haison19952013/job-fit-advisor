@@ -4,7 +4,7 @@
     uv run python scripts/add_user.py demo-user --rotate        # new key for an existing user
     uv run python scripts/add_user.py viewer --scopes cv:read,jd:read   # a restricted user
 
-Only a hash of the key is stored in data/users.json. Put the printed key in `.env` as API_KEY so
+Only a hash of the key is stored in data/users.json. Put the printed key in `.env` as USER_API_KEY so
 the launcher can give it to the Streamlit app.
 """
 
@@ -41,8 +41,8 @@ def main() -> int:
     print(f"user {args.user_id!r} saved in {settings.users_file}")
     print("API key (shown once, only its hash is stored):")
     print(f"  {key}")
-    print("Add to .env for the launcher / Streamlit app:")
-    print(f"  USER_ID={args.user_id}\n  API_KEY={key}")
+    print(f"Add to .env: USER_API_KEY={key}")
+    print(f'And in settings.json: "user_id": "{args.user_id}"')
     return 0
 
 

@@ -65,14 +65,14 @@ def frontend_env() -> dict[str, str]:
     """The frontend is a separate process that cannot read `.env`: hand it its user and API key."""
     from src.config import settings  # imported here so tests of spawn() need no settings
 
-    if settings.api_key is None:
+    if settings.user_api_key is None:
         print(
-            "[launcher] no API_KEY in .env, so the frontend will get 401 from the backend. "
+            "[launcher] no USER_API_KEY in .env, so the frontend will get 401 from the backend. "
             "Create a user with: uv run python scripts/add_user.py demo-user",
             file=sys.stderr,
         )
         return {"USER_ID": settings.user_id}
-    return {"USER_ID": settings.user_id, "API_KEY": settings.api_key.get_secret_value()}
+    return {"USER_ID": settings.user_id, "USER_API_KEY": settings.user_api_key.get_secret_value()}
 
 
 def stop(procs: list[subprocess.Popen]) -> None:
