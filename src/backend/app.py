@@ -5,7 +5,7 @@
   /approvals               the caller's approval requests, read only (api/approvals.py)
   /logs/...                the caller's chats and tool calls with the six harness steps (api/logs.py)
   /memory                  the caller's long-term notes: list, delete (api/memory.py)
-  /healthz, /metrics       public: liveness, and Prometheus counts (no user data)
+  /healthz, /readyz, /metrics   public: alive, ready for a chat, and Prometheus counts (no user data)
 Anything else is 404. Sessions are kept in `settings.session_db` (ADK's SqliteSessionService).
 """
 
@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI, Response
+from fastapi.responses import JSONResponse
 from google.adk.apps import App
 from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -21,6 +22,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from src.backend.api import ai, approvals, files, logs, memory
 from src.backend.api.middleware import ApiKeyAuthMiddleware
 from src.backend.harness.users import UserStore
+from src.backend.ops.readiness import readiness
 from src.backend.ops.tracing import setup_tracing
 from src.backend.services.vector_memory import notes
 from src.config import settings
@@ -61,6 +63,12 @@ def create_app(apps: dict[str, App] | None = None) -> FastAPI:
     @backend.get("/healthz")
     def healthz() -> dict:
         return {"status": "ok"}
+
+    @backend.get("/readyz")
+    def readyz() -> JSONResponse:
+        """Ready for a real chat (databases writable, agents served, memory loaded), not just alive."""
+        report = readiness(list(backend.state.ai.runners))
+        return JSONResponse(report, status_code=200 if report["ready"] else 503)
 
     @backend.get("/metrics")
     def metrics() -> Response:
