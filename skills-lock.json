@@ -5,8 +5,8 @@
       "source": "archify.si",
       "sourceUrl": "https://archify.si",
       "sourceType": "well-known",
-      "computedHash": "1cebae96d2e38bfd0588b82202900f8462dba03922e2ab841e959fcee961df5f",
-      "wellKnownDigest": "sha256:48c55f9b59cda383ea63741318995e3adffaeb483cefdc721665322065b47a2d"
+      "computedHash": "87d91b304334bc5b5e70158e3f111260cb9d71b80790f106cb106cdbbbb73f63",
+      "wellKnownDigest": "sha256:7706bf27cac46976dedd4f9579daa9d4d491681a634a5f18c571f451321ca5d2"
     }
   }
 }
