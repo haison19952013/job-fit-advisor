@@ -1,0 +1,555 @@
+{
+  "per_cv": {
+    "cv_a_overlap": {
+      "ndcg": 1.0,
+      "bucket_agreement": "2/3",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 1,
+          "overall": 70
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 1,
+          "overall": 66
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "overall": 34
+        }
+      ]
+    },
+    "cv_b_cert": {
+      "ndcg": 1.0,
+      "bucket_agreement": "2/3",
+      "predicted_order": [
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "overall": 34
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 0,
+          "overall": 34
+        },
+        {
+          "jd": "jd_x_two_levels",
+          "band": 0,
+          "overall": 31
+        }
+      ]
+    },
+    "cv_c_senior": {
+      "ndcg": 1.0,
+      "bucket_agreement": "3/3",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 3,
+          "overall": 91
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 3,
+          "overall": 89
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "overall": 19
+        }
+      ]
+    },
+    "cv_d_mid": {
+      "ndcg": 1.0,
+      "bucket_agreement": "3/3",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 2,
+          "overall": 88
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 2,
+          "overall": 77
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "overall": 16
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "mean_ndcg": 0.9692,
+  "repeats": 3,
+  "ndcg_by_run": [
+    0.9692,
+    0.9077,
+    1.0
+  ],
+  "spread": {
+    "cv_a_overlap | jd_x_two_levels": {
+      "band": 1,
+      "overall": [
+        70,
+        75,
+        70
+      ],
+      "range": 5,
+      "buckets": [
+        "stretch",
+        "stretch",
+        "stretch"
+      ],
+      "years": [
+        2.8,
+        5.6,
+        2.8
+      ],
+      "periods": [
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ],
+        [
+          "2025-03..present direct: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 direct: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ],
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ]
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_a_overlap | jd_y_core_cv": {
+      "band": 1,
+      "overall": [
+        66,
+        64,
+        66
+      ],
+      "range": 2,
+      "buckets": [
+        "stretch",
+        "stretch",
+        "stretch"
+      ],
+      "years": [
+        2.8,
+        2.8,
+        2.8
+      ],
+      "periods": [
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ],
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ],
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ]
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_a_overlap | jd_z_data_analyst": {
+      "band": 1,
+      "overall": [
+        34,
+        34,
+        70
+      ],
+      "range": 36,
+      "buckets": [
+        "poor_fit",
+        "poor_fit",
+        "strong_fit"
+      ],
+      "years": [
+        0.0,
+        0.0,
+        2.8
+      ],
+      "periods": [
+        [],
+        [],
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ]
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_b_cert | jd_x_two_levels": {
+      "band": 0,
+      "overall": [
+        31,
+        31,
+        31
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit",
+        "poor_fit",
+        "poor_fit"
+      ],
+      "years": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "periods": [
+        [],
+        [],
+        []
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_b_cert | jd_y_core_cv": {
+      "band": 0,
+      "overall": [
+        34,
+        34,
+        34
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit",
+        "poor_fit",
+        "poor_fit"
+      ],
+      "years": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "periods": [
+        [],
+        [],
+        []
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_b_cert | jd_z_data_analyst": {
+      "band": 1,
+      "overall": [
+        34,
+        34,
+        34
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit",
+        "poor_fit",
+        "poor_fit"
+      ],
+      "years": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "periods": [
+        [],
+        [],
+        []
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_c_senior | jd_x_two_levels": {
+      "band": 3,
+      "overall": [
+        91,
+        93,
+        91
+      ],
+      "range": 2,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "years": [
+        7.2,
+        8.5,
+        8.5
+      ],
+      "periods": [
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 adjacent: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ],
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 direct: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ],
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 direct: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ]
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_c_senior | jd_y_core_cv": {
+      "band": 3,
+      "overall": [
+        89,
+        89,
+        86
+      ],
+      "range": 3,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "years": [
+        8.5,
+        8.5,
+        8.5
+      ],
+      "periods": [
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 direct: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ],
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 direct: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ],
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 direct: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ]
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_c_senior | jd_z_data_analyst": {
+      "band": 0,
+      "overall": [
+        19,
+        16,
+        19
+      ],
+      "range": 3,
+      "buckets": [
+        "poor_fit",
+        "poor_fit",
+        "poor_fit"
+      ],
+      "years": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "periods": [
+        [],
+        [],
+        []
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_d_mid | jd_x_two_levels": {
+      "band": 2,
+      "overall": [
+        88,
+        88,
+        88
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "years": [
+        3.2,
+        3.2,
+        3.2
+      ],
+      "periods": [
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ],
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ],
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ]
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_d_mid | jd_y_core_cv": {
+      "band": 2,
+      "overall": [
+        77,
+        82,
+        83
+      ],
+      "range": 6,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "years": [
+        3.2,
+        3.2,
+        3.2
+      ],
+      "periods": [
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ],
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ],
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ]
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_d_mid | jd_z_data_analyst": {
+      "band": 0,
+      "overall": [
+        16,
+        12,
+        16
+      ],
+      "range": 4,
+      "buckets": [
+        "poor_fit",
+        "poor_fit",
+        "poor_fit"
+      ],
+      "years": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "periods": [
+        [],
+        [],
+        []
+      ],
+      "bucket_agreement": "3/3"
+    }
+  },
+  "jd_specs": {
+    "jd_x_two_levels.txt": [
+      {
+        "min_years": 2.0,
+        "levels": [
+          {
+            "name": "Middle",
+            "min_years": 2.0
+          },
+          {
+            "name": "Senior",
+            "min_years": 4.0
+          }
+        ],
+        "core": [
+          "Computer vision"
+        ]
+      },
+      {
+        "min_years": 2.0,
+        "levels": [
+          {
+            "name": "Middle",
+            "min_years": 2.0
+          },
+          {
+            "name": "Senior",
+            "min_years": 4.0
+          }
+        ],
+        "core": [
+          "Computer vision"
+        ]
+      },
+      {
+        "min_years": 2.0,
+        "levels": [
+          {
+            "name": "Middle",
+            "min_years": 2.0
+          },
+          {
+            "name": "Senior",
+            "min_years": 4.0
+          }
+        ],
+        "core": [
+          "Computer vision"
+        ]
+      }
+    ],
+    "jd_y_core_cv.txt": [
+      {
+        "min_years": 3.0,
+        "levels": [],
+        "core": [
+          "Computer vision"
+        ]
+      },
+      {
+        "min_years": 3.0,
+        "levels": [],
+        "core": [
+          "Computer vision"
+        ]
+      },
+      {
+        "min_years": 3.0,
+        "levels": [],
+        "core": [
+          "Computer vision"
+        ]
+      }
+    ],
+    "jd_z_data_analyst.txt": [
+      {
+        "min_years": 2.0,
+        "levels": [],
+        "core": []
+      },
+      {
+        "min_years": 2.0,
+        "levels": [],
+        "core": []
+      },
+      {
+        "min_years": 2.0,
+        "levels": [],
+        "core": []
+      }
+    ]
+  },
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "pairs": 12,
+  "seconds": 240,
+  "audited_calls": 139,
+  "denied_calls": 0,
+  "errored_calls": 22
+}
