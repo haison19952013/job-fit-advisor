@@ -92,7 +92,7 @@ async def run_pairs(pairs: list[dict], concurrency: int, cvs_dir=CVS_DIR, jds_di
                 results[(pair["cv"], pair["jd"])] = str(e)[:100]
 
     await asyncio.gather(*[one(p) for p in pairs])
-    return results, harness
+    return results, harness, specs
 
 
 def evaluate(pairs: list[dict], results: dict) -> dict:
@@ -167,13 +167,24 @@ def main() -> int:
         f" x {args.repeat}"
     )
     started = time.perf_counter()
-    runs, rows = [], []
+    runs, rows, read_specs = [], [], {}
     original = parse_tools.CVS_DIR, parse_tools.JDS_DIR
     parse_tools.CVS_DIR, parse_tools.JDS_DIR = cvs_dir, jds_dir  # the parse tools read from here
     try:
         for _ in range(args.repeat):
-            results, harness = asyncio.run(run_pairs(pairs, args.concurrency, cvs_dir, jds_dir))
+            results, harness, specs = asyncio.run(
+                run_pairs(pairs, args.concurrency, cvs_dir, jds_dir)
+            )
             runs.append(results)
+            for jd, spec in specs.items():  # what the JD intake read, per run
+                read_specs.setdefault(jd, []).append(
+                    spec
+                    and {
+                        "min_years": spec.min_years,
+                        "levels": [lv.model_dump() for lv in spec.levels],
+                        "core": spec.core,
+                    }
+                )
             rows += harness.audit.rows()
     finally:
         parse_tools.CVS_DIR, parse_tools.JDS_DIR = original
@@ -185,6 +196,7 @@ def main() -> int:
         report["repeats"] = args.repeat
         report["ndcg_by_run"] = [e["mean_ndcg"] for e in evaluated]
         report["spread"] = spread(pairs, runs)
+    report["jd_specs"] = read_specs
     report |= {
         "model": settings.active_model,
         "provider": settings.llm_provider,

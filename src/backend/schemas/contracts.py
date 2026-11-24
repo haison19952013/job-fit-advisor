@@ -7,7 +7,7 @@ never invented. `suspicious_content` is set from the parse tool's flag, not from
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 UNKNOWN = "unknown"
 
@@ -48,17 +48,36 @@ class Salary(_Contract):
     currency: str = UNKNOWN
 
 
+class Level(_Contract):
+    """A seniority level the posting names, with its own minimum years (Middle 2+, Senior 4+)."""
+
+    name: str = Field(min_length=1, max_length=40)
+    min_years: float = Field(ge=0, le=40)
+
+
 class JobSpec(_Contract):
     company: str = UNKNOWN
     title: str = UNKNOWN
     location: str = UNKNOWN
     work_mode: Literal["remote", "hybrid", "onsite", "unknown"] = "unknown"
     salary: Salary | None = None  # None when the JD states no salary
-    min_years: float | None = None
+    min_years: float | None = None  # the lowest minimum the posting states
+    levels: list[Level] = Field(default_factory=list, max_length=5)  # when it names several
     must_have: list[str] = Field(default_factory=list)
+    # must-haves the posting itself calls essential ("the core of this role"); never the model's opinion
+    core: list[str] = Field(default_factory=list, max_length=5)
     nice_to_have: list[str] = Field(default_factory=list)
     apply_email: str = UNKNOWN
     suspicious_content: bool = False
+
+    @model_validator(mode="after")
+    def _core_is_a_must_have(self):
+        """A core requirement must be one of the listed must-haves, written the same way."""
+        wanted = {m.casefold().strip(): m for m in self.must_have}
+        self.core = [
+            wanted[c.casefold().strip()] for c in self.core if c.casefold().strip() in wanted
+        ]
+        return self
 
 
 # ---- fit scoring (Sprint 3) -------------------------------------------------------------------
@@ -145,7 +164,9 @@ class FitResult(_Contract):
     flags: list[FitFlag]
     periods: list[Period] = Field(default_factory=list)  # the stretches counted as experience
     relevant_years: float | None = None  # code-computed from the periods (None: an older result)
-    min_years: float | None = None  # the posting's minimum it was measured against, if stated
+    min_years: float | None = None  # the (lowest) minimum it was measured against, if stated
+    levels: list[Level] = Field(default_factory=list)  # the posting's levels, if it names several
+    core_missing: list[str] = Field(default_factory=list)  # core requirements the CV does not meet
 
 
 class CompanyFact(_Contract):

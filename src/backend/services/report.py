@@ -9,6 +9,7 @@ rendered report.
 import re
 
 from src.backend.schemas.contracts import FitResult, JobSpec
+from src.backend.services.fit_scoring import CORE_MISSING_SKILLS_CAP
 
 BUCKET_LABEL = {"strong_fit": "Strong fit", "stretch": "Stretch", "poor_fit": "Poor fit"}
 FLAG_TEXT = {
@@ -36,9 +37,16 @@ def rank(results: list[FitResult]) -> list[FitResult]:
 def _experience_line(r: FitResult) -> str:
     """The years behind the experience score (code counts each month once) and the stretches
     counted. For a result that has `relevant_years`."""
-    asked = (
-        f"the posting asks for {r.min_years:g}+" if r.min_years else "the posting states no minimum"
-    )
+    years = r.relevant_years or 0
+    if r.levels:  # for example "meets Middle (2+), below Senior (4+)"
+        asked = ", ".join(
+            f"{'meets' if years >= lv.min_years else 'below'} {md_escape(lv.name)} ({lv.min_years:g}+)"
+            for lv in r.levels
+        )
+    elif r.min_years:
+        asked = f"the posting asks for {r.min_years:g}+"
+    else:
+        asked = "the posting states no minimum"
     counted = "".join(
         f"\n  - {p.start} to {p.end}, {p.relevance}: {md_escape(p.cv_span)}" for p in r.periods
     )
@@ -91,7 +99,13 @@ def render_report(
             flags.append("suspicious_content")  # the parse tool's own check, not the model's
         for flag in flags:
             out.append(f"> Warning: {FLAG_TEXT[flag]}")
-        if flags:
+        for core in r.core_missing:
+            out.append(
+                f"> Core requirement missing: {md_escape(core)}. The posting calls it essential, "
+                f"so the skills score is capped at {CORE_MISSING_SKILLS_CAP} and the job cannot "
+                "be a strong fit."
+            )
+        if flags or r.core_missing:
             out.append("")
         if r.relevant_years is not None:
             out += [_experience_line(r), ""]
