@@ -581,6 +581,19 @@ def test_a_gap_in_a_core_requirement_caps_the_skills_score():
     assert build_result("cv:a", "jd:b", none, job).scores.skills is None
 
 
+def test_a_missing_core_requirement_keeps_a_high_average_out_of_strong_fit():
+    # five direct years against a minimum of 2: experience 100; with education 100 the average stays
+    # above 70 even with skills capped at 60 (30 + 30 + 20 = 80)
+    job = JobSpec(min_years=2, must_have=["Computer vision"], core=["Computer vision"])
+    gap = [Gap(requirement="Computer vision", reason="not in the CV")]
+    with_core = build_result("cv:a", "jd:b", make(scores=(100, 100), gaps=gap), job)
+    without = build_result("cv:a", "jd:b", make(scores=(100, 100)), job)
+    assert without.bucket == "strong_fit"
+    assert with_core.overall == 80 and with_core.bucket == "stretch"  # score stays, bucket capped
+    low = build_result("cv:a", "jd:b", make(scores=(20, 20), gaps=gap, periods=[]), job)
+    assert low.bucket == "poor_fit"  # only a strong fit is capped; a poor fit stays one
+
+
 def test_core_names_match_loosely_but_not_on_fragments():
     job = JobSpec(must_have=["PyTorch", "AI"], core=["PyTorch", "AI"])
     gap = lambda name: [Gap(requirement=name, reason="not in the CV")]

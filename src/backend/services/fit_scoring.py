@@ -22,6 +22,7 @@ NO_MINIMUM_BAND, NO_MINIMUM_FULL_YEARS = (40, 60), 5
 # A posting can call a requirement its core ("the heart of this role"). If the CV has a gap there,
 # meeting the minor requirements cannot lift the skills score above this.
 CORE_MISSING_SKILLS_CAP = 60
+# ... and the job cannot read as a strong fit: its bucket is at most "stretch".
 
 
 def bucket_of(overall: int) -> str:
@@ -88,10 +89,13 @@ def build_result(
     used = {d: w for d, w in WEIGHTS.items() if getattr(scores, d) is not None}
     total = sum(used.values())
     overall = round(sum(getattr(scores, d) * w for d, w in used.items()) / total)
+    bucket = bucket_of(overall)
+    if core_missing and bucket == "strong_fit":
+        bucket = "stretch"  # an essential requirement is missing, whatever the average says
     return FitResult(
         cv_id=cv_id,
         jd_id=jd_id,
-        bucket=bucket_of(overall),
+        bucket=bucket,
         overall=overall,
         scores=scores,
         matched=a.matched,

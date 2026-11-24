@@ -102,7 +102,8 @@ def render_report(
         for core in r.core_missing:
             out.append(
                 f"> Core requirement missing: {md_escape(core)}. The posting calls it essential, "
-                f"so the skills score is capped at {CORE_MISSING_SKILLS_CAP}."
+                f"so the skills score is capped at {CORE_MISSING_SKILLS_CAP} and the job cannot "
+                "be a strong fit."
             )
         if flags or r.core_missing:
             out.append("")
