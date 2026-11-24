@@ -152,5 +152,6 @@ once. Required checks stop start-up; observability services only warn.
 ## 11. Diagram
 
 Interactive diagrams generated with Archify are committed in [docs/diagrams/](../docs/diagrams/README.md),
-with the date each one reflects. The runtime architecture diagram predates the Tavily search and the
-next-step buttons; regenerate it rather than edit it.
+with the date each one reflects. A diagram is a picture of the code at that date: regenerate it
+rather than edit it. The runtime architecture diagram and the data-model diagram were regenerated on
+2026-11-24; the harness, approval-sequence and sessions diagrams still date from 2026-11-22.

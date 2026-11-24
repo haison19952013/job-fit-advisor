@@ -7,7 +7,7 @@ truth, so regenerate a diagram rather than edit it.
 
 | File | Shows | As of |
 |---|---|---|
-| [architecture-runtime.html](architecture-runtime.html) | The runtime: UI, API, Advisor (orchestrator), harness, scoring pipeline, databases, trust boundaries | 2026-11-22. Older than the Tavily search and the next-step buttons (`src/SPEC.md` has both) |
+| [architecture-runtime.html](architecture-runtime.html) | The runtime: UI, API, Advisor (orchestrator), harness, scoring pipeline, databases, trust boundaries | 2026-11-24. Includes the two searches (Google and Tavily), the next-step buttons and the rebuilt `app.db` |
 | [workflow-harness-tool-call.html](workflow-harness-tool-call.html) | The six harness steps on one tool call, and where a call is refused | 2026-11-22 |
 | [sequence-apply-approval.html](sequence-apply-approval.html) | Applying to a job: draft, approval card, one-time approval, send | 2026-11-22 |
 | [workflow-fit-scoring.html](workflow-fit-scoring.html) | How a CV is scored against a job (scoring v2: periods, experience by code, core requirement) | 2026-11-24 |
