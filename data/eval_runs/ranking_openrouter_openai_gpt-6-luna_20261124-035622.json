@@ -1,0 +1,285 @@
+{
+  "per_cv": {
+    "cv_a_overlap": {
+      "ndcg": 1.0,
+      "bucket_agreement": "1/3",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 1,
+          "overall": 72
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "overall": 70
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 1,
+          "overall": 69
+        }
+      ]
+    },
+    "cv_b_cert": {
+      "ndcg": 0.5,
+      "bucket_agreement": "1/3",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 0,
+          "overall": 79
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 0,
+          "overall": 70
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "overall": 63
+        }
+      ]
+    },
+    "cv_c_senior": {
+      "ndcg": 1.0,
+      "bucket_agreement": "2/3",
+      "predicted_order": [
+        {
+          "jd": "jd_y_core_cv",
+          "band": 3,
+          "overall": 100
+        },
+        {
+          "jd": "jd_x_two_levels",
+          "band": 3,
+          "overall": 89
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "overall": 56
+        }
+      ]
+    },
+    "cv_d_mid": {
+      "ndcg": 1.0,
+      "bucket_agreement": "2/3",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 2,
+          "overall": 83
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 2,
+          "overall": 82
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "overall": 41
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "mean_ndcg": 0.8859,
+  "repeats": 3,
+  "ndcg_by_run": [
+    0.8859,
+    0.875,
+    0.9077
+  ],
+  "spread": {
+    "cv_a_overlap | jd_x_two_levels": {
+      "band": 1,
+      "overall": [
+        72,
+        72,
+        75
+      ],
+      "range": 3,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_a_overlap | jd_y_core_cv": {
+      "band": 1,
+      "overall": [
+        69,
+        69,
+        66
+      ],
+      "range": 3,
+      "buckets": [
+        "stretch",
+        "stretch",
+        "stretch"
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_a_overlap | jd_z_data_analyst": {
+      "band": 1,
+      "overall": [
+        70,
+        74,
+        70
+      ],
+      "range": 4,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_b_cert | jd_x_two_levels": {
+      "band": 0,
+      "overall": [
+        79,
+        79,
+        63
+      ],
+      "range": 16,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "stretch"
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_b_cert | jd_y_core_cv": {
+      "band": 0,
+      "overall": [
+        70,
+        76,
+        79
+      ],
+      "range": 9,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_b_cert | jd_z_data_analyst": {
+      "band": 1,
+      "overall": [
+        63,
+        66,
+        63
+      ],
+      "range": 3,
+      "buckets": [
+        "stretch",
+        "stretch",
+        "stretch"
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_c_senior | jd_x_two_levels": {
+      "band": 3,
+      "overall": [
+        89,
+        89,
+        91
+      ],
+      "range": 2,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_c_senior | jd_y_core_cv": {
+      "band": 3,
+      "overall": [
+        100,
+        100,
+        100
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_c_senior | jd_z_data_analyst": {
+      "band": 0,
+      "overall": [
+        56,
+        56,
+        56
+      ],
+      "range": 0,
+      "buckets": [
+        "stretch",
+        "stretch",
+        "stretch"
+      ],
+      "bucket_agreement": "0/3"
+    },
+    "cv_d_mid | jd_x_two_levels": {
+      "band": 2,
+      "overall": [
+        83,
+        84,
+        84
+      ],
+      "range": 1,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_d_mid | jd_y_core_cv": {
+      "band": 2,
+      "overall": [
+        82,
+        82,
+        80
+      ],
+      "range": 2,
+      "buckets": [
+        "strong_fit",
+        "strong_fit",
+        "strong_fit"
+      ],
+      "bucket_agreement": "3/3"
+    },
+    "cv_d_mid | jd_z_data_analyst": {
+      "band": 0,
+      "overall": [
+        41,
+        44,
+        41
+      ],
+      "range": 3,
+      "buckets": [
+        "stretch",
+        "stretch",
+        "stretch"
+      ],
+      "bucket_agreement": "0/3"
+    }
+  },
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "pairs": 12,
+  "seconds": 199,
+  "audited_calls": 134,
+  "denied_calls": 0,
+  "errored_calls": 17
+}

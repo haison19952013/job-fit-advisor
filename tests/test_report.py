@@ -6,9 +6,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.backend.schemas.contracts import FitAssessment, Gap, JobSpec, Match, ScoreSet
+from src.backend.schemas.contracts import (
+    AssessedScores,
+    FitAssessment,
+    FitResult,
+    Gap,
+    JobSpec,
+    Match,
+    Period,
+    ScoreSet,
+)
 from src.backend.security.evidence import _norm
-from src.backend.services.fit_scoring import build_result
 from src.backend.services.report import md_escape, rank, render_report
 from src.backend.services.store import WorkStore, get_store, set_store
 from src.backend.tools.fit_tools import make_save_fit_result
@@ -30,13 +38,18 @@ def _save_tool(cv_id, jd_id):
 
 
 def result(jd, scores=(80, 80, 80), gaps=0, matches=1, flags=(), cv_span="Senior Backend Engineer"):
-    a = FitAssessment(
+    # a stored result built directly: the experience score is code-computed from dates elsewhere
+    overall = round(0.5 * scores[0] + 0.3 * scores[1] + 0.2 * scores[2])
+    return FitResult(
+        cv_id=CV,
+        jd_id=f"jd:{jd}",
+        bucket="strong_fit" if overall >= 70 else "stretch" if overall >= 40 else "poor_fit",
+        overall=overall,
         scores=ScoreSet(skills=scores[0], experience=scores[1], education=scores[2]),
         matched=[Match(dimension="skills", cv_span=cv_span, jd_span="Java")] * matches,
         gaps=[Gap(requirement=f"Req{i}", reason="not in the CV") for i in range(gaps)],
         flags=list(flags),
     )
-    return build_result(CV, f"jd:{jd}", a)
 
 
 # ---- ranking ----------------------------------------------------------------------------------
@@ -101,7 +114,10 @@ def test_every_quote_in_the_report_occurs_in_the_stored_documents(memory_store):
     asyncio.run(parse_cv(file_id="cv_03_backend_dev.txt", tool_context=ctx))
     asyncio.run(parse_jd(file_id="jd_04_lumen_backend.txt", tool_context=ctx))
     a = FitAssessment(
-        scores=ScoreSet(skills=90, experience=80, education=70),
+        scores=AssessedScores(skills=90, education=70),
+        periods=[
+            Period(start="2020-01", end="2023-12", relevance="direct", cv_span="Senior Backend Engineer")
+        ],
         matched=[
             Match(dimension="skills", cv_span="Java, Spring Boot, PostgreSQL, Kafka", jd_span="Spring Boot"),
             Match(dimension="experience", cv_span="Senior Backend Engineer", jd_span="4+ years"),

@@ -33,6 +33,18 @@ def rank(results: list[FitResult]) -> list[FitResult]:
     return sorted(results, key=lambda r: (-r.overall, len(r.gaps), -len(r.matched), r.jd_id))
 
 
+def _experience_line(r: FitResult) -> str:
+    """The years behind the experience score (code counts each month once) and the stretches
+    counted. For a result that has `relevant_years`."""
+    asked = (
+        f"the posting asks for {r.min_years:g}+" if r.min_years else "the posting states no minimum"
+    )
+    counted = "".join(
+        f"\n  - {p.start} to {p.end}, {p.relevance}: {md_escape(p.cv_span)}" for p in r.periods
+    )
+    return f"**Relevant experience:** {r.relevant_years:g} years ({asked}){counted}"
+
+
 def _label(result: FitResult, jobs: dict[str, JobSpec] | None) -> str:
     job = (jobs or {}).get(result.jd_id)
     if job and job.title != "unknown":
@@ -81,6 +93,8 @@ def render_report(
             out.append(f"> Warning: {FLAG_TEXT[flag]}")
         if flags:
             out.append("")
+        if r.relevant_years is not None:
+            out += [_experience_line(r), ""]
         out.append("**Evidence** (quotes copied from your CV and the posting)")
         out += [
             f'- {m.dimension}: CV "{md_escape(m.cv_span)}" matches JD "{md_escape(m.jd_span)}"'

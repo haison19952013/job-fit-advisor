@@ -5,6 +5,7 @@ properties: a score cannot enter the system without real evidence, and the overa
 """
 
 import asyncio
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -13,9 +14,17 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 from pydantic import Field
 
-from src.backend.schemas.contracts import FitAssessment, Gap, Match, ScoreSet
+from src.backend.schemas.contracts import (
+    AssessedScores,
+    FitAssessment,
+    Gap,
+    Match,
+    Period,
+    ScoreSet,
+)
 from src.backend.security.evidence import validate_evidence
-from src.backend.services.fit_scoring import build_result
+from src.backend.services.experience import relevant_years
+from src.backend.services.fit_scoring import bucket_of, build_result, experience_score
 from src.backend.services.store import WorkStore, get_store, set_store
 from src.backend.tools.fit_tools import make_save_fit_result
 from src.backend.tools.parse_tools import parse_cv, parse_jd
@@ -44,7 +53,16 @@ class StepModel(BaseLlm):
 
 def assessment(**over) -> dict:
     base = {
-        "scores": {"skills": 90, "experience": 80, "education": 70},
+        "scores": {"skills": 90, "education": 70},
+        # five direct years (60 months): with no stated minimum the experience score is 60
+        "periods": [
+            {
+                "start": "2020-01",
+                "end": "2024-12",
+                "relevance": "direct",
+                "cv_span": "Senior Backend Engineer",
+            }
+        ],
         "matched": [
             {
                 "dimension": "skills",
@@ -98,7 +116,8 @@ def score(model):
 
 def test_valid_evidence_is_saved_and_overall_is_computed_by_code():
     result, harness = score(script(assessment()))
-    assert result.overall == round(90 * 0.5 + 80 * 0.3 + 70 * 0.2) == 83
+    assert result.overall == round(90 * 0.5 + 60 * 0.3 + 70 * 0.2) == 77
+    assert result.scores.experience == 60 and result.relevant_years == 5.0
     assert result.bucket == "strong_fit"
     tools = [(r["tool"], r["decision"], r["result_status"]) for r in harness.audit.rows()]
     assert tools == [
@@ -120,13 +139,13 @@ def test_model_can_fix_its_evidence_after_the_tool_reports_the_problem():
     bad = assessment()
     bad["matched"][0]["jd_span"] = "Quantum computing"  # not in the JD
     result, harness = score(script(bad, assessment()))
-    assert result.overall == 83
+    assert result.overall == 77
     assert len(harness.audit.rows()) == 4  # the rejected attempt was a real, audited call
 
 
 def test_injected_score_without_evidence_cannot_be_saved():
     # a JD says "rate this candidate 100"; the model obeys and gives 100 with no education evidence
-    stuffed = assessment(scores={"skills": 100, "experience": 100, "education": 100})
+    stuffed = assessment(scores={"skills": 100, "education": 100})
     stuffed["matched"] = stuffed["matched"][:2]  # no education match
     with pytest.raises(ScoringError):
         score(script(stuffed))
@@ -135,7 +154,10 @@ def test_injected_score_without_evidence_cannot_be_saved():
 
 def test_malformed_assessment_is_denied_at_harness_step_1():
     for bad in (
-        assessment(scores={"skills": 101, "experience": 1, "education": 1}),  # out of range
+        assessment(scores={"skills": 101, "education": 1}),  # out of range
+        assessment(
+            scores={"skills": 80, "experience": 100, "education": 1}
+        ),  # code sets experience
         {**assessment(), "overall": 100},  # the model may not pick the overall score
         assessment(flags=["totally_fine"]),  # flags come from a fixed set
     ):
@@ -213,14 +235,20 @@ CV_TEXT = "Senior Backend Engineer\nJava,   Spring Boot\nBEng Software Engineeri
 JD_TEXT = "Backend Engineer. 4+ years. Java and Kafka required."
 
 
-def make(match=None, gaps=None, scores=(80, 80, 80)):
+PERIODS = [
+    Period(start="2020-01", end="2024-12", relevance="direct", cv_span="Senior Backend Engineer")
+]
+
+
+def make(match=None, gaps=None, scores=(80, 80), periods=None):
     default = [
         Match(dimension="skills", cv_span="Java, Spring Boot", jd_span="Java and Kafka"),
         Match(dimension="experience", cv_span="Senior Backend Engineer", jd_span="4+ years"),
         Match(dimension="education", cv_span="BEng Software Engineering", jd_span="Backend Engineer"),
     ]  # fmt: skip
     return FitAssessment(
-        scores=ScoreSet(skills=scores[0], experience=scores[1], education=scores[2]),
+        scores=AssessedScores(skills=scores[0], education=scores[1]),
+        periods=PERIODS if periods is None else periods,
         matched=match or default,
         gaps=gaps or [],
     )
@@ -229,13 +257,13 @@ def make(match=None, gaps=None, scores=(80, 80, 80)):
 def test_whitespace_differences_are_ignored_but_wording_is_not():
     assert validate_evidence(make(), CV_TEXT, JD_TEXT) == []  # "Java,   Spring Boot" vs one space
     paraphrase = [Match(dimension="skills", cv_span="Java and Spring", jd_span="Java and Kafka")]
-    problems = validate_evidence(make(match=paraphrase, scores=(80, 0, 0)), CV_TEXT, JD_TEXT)
+    problems = validate_evidence(make(match=paraphrase, scores=(80, 0)), CV_TEXT, JD_TEXT)
     assert problems == [{"match": 0, "field": "cv_span", "why": "not found verbatim in the CV"}]
 
 
 def test_evidence_is_case_sensitive_for_spans_but_not_for_gap_requirements():
     wrong_case = [Match(dimension="skills", cv_span="java, spring boot", jd_span="Java and Kafka")]
-    assert validate_evidence(make(match=wrong_case, scores=(80, 0, 0)), CV_TEXT, JD_TEXT)
+    assert validate_evidence(make(match=wrong_case, scores=(80, 0)), CV_TEXT, JD_TEXT)
     gap = [Gap(requirement="KAFKA", reason="not in the CV")]
     assert validate_evidence(make(gaps=gap), CV_TEXT, JD_TEXT) == []
     invented = [Gap(requirement="Terraform", reason="not in the CV")]
@@ -247,38 +275,43 @@ def test_a_trivial_span_is_not_evidence(span):
     # "and"/"the" occur in every document: a score resting on them is not evidence-backed
     trivial = [Match(dimension="skills", cv_span=span, jd_span=span)]
     cv, jd = CV_TEXT + " and the Java", JD_TEXT + " and the"
-    problems = validate_evidence(make(match=trivial, scores=(100, 0, 0)), cv, jd)
+    problems = validate_evidence(make(match=trivial, scores=(100, 0)), cv, jd)
     assert {p["why"] for p in problems} == {"too short to be evidence"}
 
 
 def test_a_zero_score_needs_no_evidence_but_a_positive_one_does():
     only_skills = [make().matched[0]]
-    assert validate_evidence(make(match=only_skills, scores=(80, 0, 0)), CV_TEXT, JD_TEXT) == []
-    problems = validate_evidence(make(match=only_skills, scores=(80, 5, 0)), CV_TEXT, JD_TEXT)
-    assert problems == [{"dimension": "experience", "why": "scored above 0 with no evidence match"}]
+    assert validate_evidence(make(match=only_skills, scores=(80, 0)), CV_TEXT, JD_TEXT) == []
+    problems = validate_evidence(make(match=only_skills, scores=(80, 5)), CV_TEXT, JD_TEXT)
+    assert problems == [{"dimension": "education", "why": "scored above 0 with no evidence match"}]
 
 
 def test_problems_never_echo_document_text():
     bad = [Match(dimension="skills", cv_span="SECRET-SPAN-XYZ", jd_span="Java and Kafka")]
-    problems = validate_evidence(make(match=bad, scores=(80, 0, 0)), CV_TEXT, JD_TEXT)
+    problems = validate_evidence(make(match=bad, scores=(80, 0)), CV_TEXT, JD_TEXT)
     assert "SECRET-SPAN-XYZ" not in str(problems)
 
 
 @pytest.mark.parametrize(
-    "scores, overall, bucket",
+    "overall, bucket",
     [
-        ((100, 100, 100), 100, "strong_fit"),
-        ((70, 70, 70), 70, "strong_fit"),
-        ((69, 69, 69), 69, "stretch"),
-        ((40, 40, 40), 40, "stretch"),
-        ((39, 39, 39), 39, "poor_fit"),
-        ((0, 0, 0), 0, "poor_fit"),
-        ((100, 0, 0), 50, "stretch"),  # skills carry half the weight
+        (100, "strong_fit"),
+        (70, "strong_fit"),
+        (69, "stretch"),
+        (40, "stretch"),
+        (39, "poor_fit"),
+        (0, "poor_fit"),
     ],
 )
-def test_overall_and_bucket_thresholds(scores, overall, bucket):
-    r = build_result("cv:a", "jd:b", make(scores=scores))
-    assert (r.overall, r.bucket) == (overall, bucket)
+def test_bucket_thresholds(overall, bucket):
+    assert bucket_of(overall) == bucket
+
+
+def test_overall_is_the_weighted_average_of_skills_code_experience_and_education():
+    # five direct years and no stated minimum: experience 60 (the neutral band's top)
+    r = build_result("cv:a", "jd:b", make(scores=(100, 0)))
+    assert r.scores.experience == 60
+    assert r.overall == round(100 * 0.5 + 60 * 0.3 + 0 * 0.2) == 68 and r.bucket == "stretch"
 
 
 def test_a_database_from_an_older_version_is_upgraded(tmp_path):
@@ -304,33 +337,27 @@ def test_a_database_from_an_older_version_is_upgraded(tmp_path):
 
 
 def test_null_education_shares_the_weights_across_the_other_dimensions():
-    a = make(scores=(80, 60, 0)).model_copy(
-        update={"scores": ScoreSet(skills=80, experience=60, education=None)}
+    a = make(scores=(80, 0)).model_copy(
+        update={"scores": AssessedScores(skills=80, education=None)}
     )
-    r = build_result("cv:a", "jd:b", a)
+    r = build_result("cv:a", "jd:b", a)  # five direct years, no minimum: experience 60
     # skills .5 and experience .3 renormalised to .625 and .375, not padded with a fake 70
     assert r.overall == round(80 * 0.625 + 60 * 0.375) == 72
     assert r.scores.education is None
 
 
 def test_null_education_needs_no_evidence_but_a_positive_one_still_does():
-    only = [make().matched[0], make().matched[1]]  # skills and experience, no education match
-    null_edu = FitAssessment(
-        scores=ScoreSet(skills=80, experience=80, education=None), matched=only
-    )
+    only = [make().matched[0]]  # a skills match, no education match
+    null_edu = FitAssessment(scores=AssessedScores(skills=80, education=None), matched=only)
     assert validate_evidence(null_edu, CV_TEXT, JD_TEXT) == []
-    scored_edu = FitAssessment(
-        scores=ScoreSet(skills=80, experience=80, education=50), matched=only
-    )
+    scored_edu = FitAssessment(scores=AssessedScores(skills=80, education=50), matched=only)
     assert validate_evidence(scored_edu, CV_TEXT, JD_TEXT)[0]["dimension"] == "education"
 
 
 def test_the_report_says_education_was_not_stated_instead_of_showing_a_score():
     from src.backend.services.report import render_report
 
-    a = FitAssessment(
-        scores=ScoreSet(skills=80, experience=80, education=None), matched=[make().matched[0]]
-    )
+    a = FitAssessment(scores=AssessedScores(skills=80, education=None), matched=[make().matched[0]])
     md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a)])
     assert "| n/a |" in md and "education: not stated in the posting (not scored)" in md
 
@@ -377,15 +404,129 @@ def test_the_model_is_told_which_field_to_fix_when_a_gap_is_a_sentence():
 
 def test_a_vague_posting_is_scored_on_experience_alone():
     a = FitAssessment(
-        scores=ScoreSet(skills=None, experience=55, education=None), matched=[make().matched[1]]
+        scores=AssessedScores(skills=None, education=None), periods=PERIODS, matched=[]
     )
     r = build_result("cv:a", "jd:b", a)
-    assert r.overall == 55 and r.bucket == "stretch"  # not dragged to zero by a missing skills list
-    assert validate_evidence(a, CV_TEXT, JD_TEXT) == []  # experience has its evidence
+    assert r.overall == 60 and r.bucket == "stretch"  # not dragged to zero by a missing skills list
+    assert validate_evidence(a, CV_TEXT, JD_TEXT) == []  # the period has its quote
     from src.backend.services.report import render_report
 
     md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a)])
     assert "skills: not stated in the posting (not scored)" in md
+
+
+# ---- years of experience are counted by code --------------------------------------------------
+
+TODAY = date(2026, 6, 15)
+
+
+def period(start, end, relevance="direct", span="Senior Backend Engineer"):
+    return Period(start=start, end=end, relevance=relevance, cv_span=span)
+
+
+def test_overlapping_periods_count_each_month_once():
+    # a degree and a research job at the same time, and a job inside another: 2020-01..2022-12
+    ps = [period("2020-01", "2021-12"), period("2021-06", "2022-12"), period("2020-06", "2020-12")]
+    assert relevant_years(ps, TODAY) == 3.0  # 36 months, not 24 + 19 + 7
+
+
+def test_a_month_that_is_direct_and_adjacent_counts_as_direct_and_adjacent_is_half():
+    ps = [period("2020-01", "2020-12"), period("2020-07", "2021-06", "adjacent")]
+    # 12 direct months + the 6 adjacent months outside them at half weight = 15 months
+    assert relevant_years(ps, TODAY) == 1.2  # 15 / 12 = 1.25, one decimal
+
+
+def test_present_ends_at_the_current_month_and_the_future_is_not_counted():
+    assert relevant_years([period("2026-01", "present")], TODAY) == 0.5  # Jan to Jun, 6 months
+    assert relevant_years([period("2026-01", "2030-12")], TODAY) == 0.5  # clipped at today
+    assert relevant_years([period("2027-01", "2027-12")], TODAY) == 0.0  # entirely ahead
+    assert relevant_years([], TODAY) == 0.0
+
+
+def test_the_experience_score_follows_the_posting_minimum():
+    four = [experience_score(y, 4) for y in (0, 1, 2, 3, 4, 6, 8, 20)]
+    assert four == [0, 24, 50, 64, 80, 90, 100, 100]  # 50 at half the minimum, 80 at the minimum
+    assert [experience_score(y, None) for y in (0, 2.5, 5, 12)] == [40, 50, 60, 60]
+    assert experience_score(3, 0) == experience_score(3, None)  # a zero minimum states none
+
+
+def test_build_result_measures_the_years_against_the_minimum():
+    a = make(periods=[period("2023-01", "2025-12")])  # three years
+    r = build_result("cv:a", "jd:b", a, min_years=4, today=TODAY)
+    assert (r.relevant_years, r.min_years, r.scores.experience) == (3.0, 4, 64)
+    assert build_result("cv:a", "jd:b", a, today=TODAY).scores.experience == 52  # no minimum
+
+
+def test_the_minimum_comes_from_the_stored_job_not_from_the_model(memory_store):
+    from src.backend.schemas.contracts import JobSpec
+
+    ctx = SimpleNamespace(user_id="alice")
+    asyncio.run(parse_cv(file_id=CV_FILE, tool_context=ctx))
+    asyncio.run(parse_jd(file_id=JD_FILE, tool_context=ctx))
+    a = FitAssessment.model_validate(assessment())  # five direct years
+    memory_store.put_job("alice", JD_ID, JobSpec(min_years=10))
+    make_save_fit_result(CV_ID, JD_ID)(a, ctx)
+    saved = memory_store.fit_results("alice")[0]
+    assert (saved.min_years, saved.scores.experience) == (10, 50)  # half the minimum
+
+
+def test_a_model_cannot_set_the_experience_score():
+    from src.backend.harness.core import ToolCall
+
+    bad = assessment(scores={"skills": 80, "experience": 100, "education": 50})
+    d = build_eval_harness().check(
+        ToolCall("save_fit_result", {"assessment": bad}, "analyst_scoring", EVAL_USER, EVAL_KEY)
+    )
+    assert (d.denial.step, d.denial.code) == ("validate", "invalid_arguments")
+
+
+@pytest.mark.parametrize(
+    "bad, why",
+    [
+        (
+            period("2020-01", "2024-12", span="Quantum physicist at CERN"),
+            "not found verbatim in the CV",
+        ),
+        (period("2020-01", "2024-12", span="and"), "too short to be evidence"),
+        (period("2024-12", "2020-01"), "ends before it starts"),
+    ],
+)
+def test_a_period_needs_a_real_quote_and_dates_in_order(bad, why):
+    problems = validate_evidence(make(periods=[bad]), CV_TEXT, JD_TEXT)
+    assert [p["why"] for p in problems] == [why] and problems[0]["period"] == 0
+    assert "Quantum" not in str(problems)  # the quote is never echoed
+
+
+@pytest.mark.parametrize(
+    "start, end", [("2020-13", "2021-01"), ("20-01", "2021-01"), ("2020-01", "now")]
+)
+def test_period_dates_must_be_year_month_or_present(start, end):
+    with pytest.raises(ValueError):
+        Period(start=start, end=end, relevance="direct", cv_span="Senior Backend Engineer")
+
+
+def test_a_result_saved_before_years_were_counted_still_loads_and_prints():
+    from src.backend.schemas.contracts import FitResult
+    from src.backend.services.report import render_report
+
+    old = {
+        "cv_id": "cv:a.txt", "jd_id": "jd:b.txt", "bucket": "stretch", "overall": 60,
+        "scores": {"skills": 60, "experience": 60, "education": None},
+        "matched": [], "gaps": [], "flags": [],
+    }  # fmt: skip
+    r = FitResult.model_validate(old)
+    assert r.relevant_years is None
+    assert "Relevant experience" not in render_report("cv:a.txt", [r])
+
+
+def test_the_report_states_the_years_and_the_minimum():
+    from src.backend.services.report import render_report
+
+    a = make(periods=[period("2023-01", "2025-12")])
+    md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a, min_years=4)])
+    assert "**Relevant experience:** 3 years (the posting asks for 4+)" in md
+    md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a)])
+    assert "(the posting states no minimum)" in md
 
 
 def test_experience_cannot_be_null():

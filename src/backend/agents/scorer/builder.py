@@ -27,21 +27,28 @@ Rules:
   vague_requirements (the JD names almost no requirements), suspicious_content.
 - Use only facts stated in the CV. Never assume a skill, employer or degree that is not written.
   A skill missing from the CV is a gap, never a match.
-- Scores are integers 0-100 for each dimension. A dimension the JD says nothing about is null, never
-  a guess, and the system then weighs only the others. experience is always scored.
+- Scores are integers 0-100 for skills and education. A dimension the JD says nothing about is null,
+  never a guess, and the system then weighs only the others. You do NOT score experience: you list
+  periods (below) and the system counts the years and sets the experience score.
   skills      Null when the JD names no required skills or technologies (a vague posting).
               Otherwise 90-100 every must-have present and most nice-to-haves; 70-89 all must-haves, few
               extras; 40-69 about half of the must-haves; 10-39 a few; 0-9 none.
-  experience  Judge RELEVANT experience: years and seniority in the technologies and kind of work
-              the JD asks for. Seniority in an unrelated field counts little (a senior ML engineer
-              applying to a Java payments role has little relevant experience). Compare with the
-              JD's minimum: at or above it 80-100; slightly below 50-79; far below or unrelated
-              0-49. If the JD states no minimum, judge how related the past roles are. A vague JD
-              with no requirements: 40-60.
   education   Set it to null when the JD states no education requirement; do not invent evidence
               for it. Otherwise: degree matches or exceeds 85-100; related but lower 40-70;
               unrelated 0-39.
-- matched: for each dimension scored above 0 (not null), at least one entry with a cv_span copied EXACTLY
+- periods: the jobs, research positions or project stretches in the CV that are the same kind of
+  work the JD is hiring for, one entry each. start and end are YYYY-MM from the CV's own dates
+  (end may be "present"; a year alone: January for a start, December for an end). relevance:
+  "direct" = the same role type and the same technologies or methods the JD asks for (industry or
+  research alike). "adjacent" = the same discipline in another domain or with other tools (for
+  example data science work for a data engineering post). Work in a different discipline is NOT a
+  period at all, even if it shares a programming language or a tool with the JD: a computer
+  vision engineer applying to a data analyst post, or a Java backend developer applying to an ML
+  post, has no relevant periods. cv_span: the CV line that states the role and its dates,
+  copied EXACTLY. Overlapping periods are fine: the system counts each month once. Do not add up
+  years yourself. Courses, certificates and coursework are never a period; a certificate alone
+  shows knowledge, not experience. An empty list is a valid answer.
+- matched: for skills and for education when each is scored above 0 (not null), at least one entry with a cv_span copied EXACTLY
   from the CV text and a jd_span copied EXACTLY from the JD text (same characters and wording,
   short phrases of 3 to 12 words; do not paraphrase, merge lines or add words).
 - gaps: each requirement from the JD's requirement lists (what you need, required, nice to have)
