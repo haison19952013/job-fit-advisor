@@ -449,3 +449,8 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Not done / not tested:** a live backend and browser run on the new layout; a real scoring run and a real send through Mailpit; per-user deletion of data (not added: no caller; the cascades make it a small method later).
 - **Live check (owner, 2026-11-24):** chatting on the rebuilt database works. Not recorded which parts were tried: a real scoring run, a send through Mailpit, the approval and Logs pages and `foreign_key_check` are still unconfirmed. The backend log shows ADK's Pydantic warning about `GroundingMetadata` during the Google search (ADK stores the grounding data in a `temp:` state key; harmless as far as the source shows, not related to the database).
 
+## Runtime architecture diagram regenerated (2026-11-24, branch `docs/runtime-architecture`)
+- `docs/diagrams/architecture-runtime.html` now shows the two searches (Google and Tavily, with the guard that both must be called), the next-step buttons and the rebuilt `app.db` (one schema, foreign keys, layout version). Same 13 nodes and layout as the 22 Nov version; labels, cards and source links updated and pinned to commit `e73a17a`.
+- Its four automated gates passed and all 24 source links are verified; no crossings or detours flagged. **Not visually reviewed.**
+- Still dated 2026-11-22 and not regenerated: the harness tool-call workflow, the apply-approval sequence and the sessions ERD (the harness steps and the approval flow did not change).
+
