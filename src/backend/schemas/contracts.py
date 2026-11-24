@@ -173,6 +173,11 @@ class CompanyFact(_Contract):
     claim: str = Field(max_length=240)
     source: str = Field(max_length=300)  # a page address, or "company_db"
     date: str = Field(default=UNKNOWN, max_length=20)  # YYYY-MM-DD, or "unknown"
+    # who says it: the company about itself is a claim, a third party is closer to evidence
+    kind: Literal["company_stated", "third_party", "company_db", "unknown"] = "unknown"
+    topic: Literal["business", "market", "news", "tech_and_data", "risk", "culture", "other"] = (
+        "other"
+    )
 
 
 class CompanySnapshot(_Contract):
