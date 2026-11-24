@@ -29,6 +29,9 @@
     "max_pasted_chars": 30000,
     "max_input_chars": 20000,
     "max_page_chars": 6000,
+    "search_timeout_s": 15,
+    "search_max_results": 5,
+    "search_result_chars": 800,
     "max_state_files": 20,
     "max_message_chars": 20000,
     "approval_ttl_s": 900,
@@ -64,7 +67,8 @@
     "save_fit_result": { "calls": 60, "per_seconds": 60 },
     "fetch_url": { "calls": 10, "per_seconds": 60 },
     "get_company_profile": { "calls": 30, "per_seconds": 60 },
-    "google_search_agent": { "calls": 10, "per_seconds": 60 }
+    "google_search_agent": { "calls": 10, "per_seconds": 60 },
+    "web_search": { "calls": 10, "per_seconds": 60 }
   },
 
   "otlp_endpoint": "http://localhost:4318",

@@ -74,6 +74,11 @@ class Limits(BaseModel):
     max_page_chars: int = Field(
         description="Web page text kept for the Research agent (characters)."
     )
+    search_timeout_s: float = Field(
+        description="Longest one web search request may take (seconds)."
+    )
+    search_max_results: int = Field(description="Results kept from one web search.")
+    search_result_chars: int = Field(description="Text kept from each web search result.")
     max_state_files: int = Field(description="Most file names in one new chat's state.")
     max_message_chars: int = Field(description="Longest chat message.")
     approval_ttl_s: float = Field(description="How long an approval request stays valid (seconds).")
