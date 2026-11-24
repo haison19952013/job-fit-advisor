@@ -213,7 +213,7 @@ def test_get_report_returns_the_text_as_wrapped_untrusted_data(env):
 
 def test_another_users_report_is_not_readable(env):
     store, harness = env
-    store.put_report("someone-else", "a" * 32, "cv:x", "# secret")
+    store.put_report("someone-else", "a" * 32, "# secret")
     assert chat(harness, [("get_report", {"report_id": "a" * 32})])[0] == {
         "error": "unknown_report"
     }

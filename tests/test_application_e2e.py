@@ -98,6 +98,7 @@ def env(monkeypatch):
         scores=AssessedScores(skills=80, education=None),
         matched=[Match(dimension="skills", cv_span="Java and Spring", jd_span="Backend Engineer")],
     )
+    store.put_document(EVAL_USER, "cv:c.txt", "cv", "Java and Spring developer", [])
     store.put_fit_result(EVAL_USER, build_result("cv:c.txt", JD_ID, a))
     registry = ToolRegistry()
     register_chat_tools(registry)

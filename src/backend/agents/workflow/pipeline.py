@@ -74,9 +74,7 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
     cv_id, jd_id, store = f"cv:{cv_file}", f"jd:{jd_file}", get_store()
     # Start clean: rows from an earlier run must never stand in for this run's parse or score
     # (a denied or skipped tool call would otherwise leave the old row to be accepted).
-    store.delete_document(ctx.user_id, jd_id)
-    store.delete_fit_result(ctx.user_id, cv_id, jd_id)
-    store.delete_job(ctx.user_id, jd_id)
+    store.clear_reading(ctx.user_id, cv_id, jd_id)
     try:
         raw = await ctx.run_node(
             _step(build_analyst("jd", model, name="analyst_intake")),
@@ -131,7 +129,7 @@ async def write_report(ctx: Context, node_input: list):
         return
     missing = [j for j in wanted if j not in saved]
     report_id = uuid.uuid4().hex
-    store.put_report(user_id, report_id, cv_id, render_report(cv_id, results, missing, jobs))
+    store.put_report(user_id, report_id, render_report(cv_id, results, missing, jobs))
     note = f" failed: {sorted(failed)}" if failed else ""
     yield Event(message=f"report_id: {report_id}{note}", state={"report_id": report_id})
 

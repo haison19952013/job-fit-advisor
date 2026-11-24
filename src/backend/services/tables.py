@@ -12,7 +12,7 @@ How to read it:
 The version of this layout is `SCHEMA_VERSION` in database.py; change a table and you bump it.
 """
 
-from sqlalchemy import DDL, REAL, Index, Text, event
+from sqlalchemy import DDL, REAL, CheckConstraint, ForeignKeyConstraint, Index, Text, event
 from sqlmodel import Field, SQLModel
 
 from src.backend.services.database import utc_now
@@ -21,22 +21,45 @@ _STRICT = {"sqlite_strict": True}
 
 
 class DocumentRow(SQLModel, table=True):
-    """The cleaned text of a parsed CV or job description, and the parse tool's suspicion flags."""
+    """One row per document the user gave us: an uploaded file, a bundled sample, or pasted text.
+
+    An upload exists as soon as it is attached (`text` is empty until a parse tool reads it). A parse
+    fills `text` and `flags`; a new scoring run clears them again (`WorkStore.clear_reading`), so a
+    row left over from an earlier run can never stand in for this run's reading.
+    The id is the kind and the file, for example `cv:3f2a.pdf`, or `jd:pasted-<hash>` for pasted text.
+    """
 
     __tablename__ = "documents"
-    __table_args__ = (_STRICT,)
+    __table_args__ = (
+        CheckConstraint("kind IN ('cv', 'jd')", name="document_kind"),
+        CheckConstraint("source IN ('upload', 'sample', 'pasted')", name="document_source"),
+        CheckConstraint("id LIKE kind || ':%'", name="document_id_starts_with_kind"),
+        _STRICT,
+    )
     user_id: str = Field(primary_key=True, sa_type=Text)
-    doc_id: str = Field(primary_key=True, sa_type=Text)
-    kind: str = Field(sa_type=Text)
-    text: str = Field(sa_type=Text)
-    flags: str = Field(default="[]", sa_type=Text)  # JSON list
+    id: str = Field(primary_key=True, sa_type=Text)
+    kind: str = Field(sa_type=Text)  # cv or jd
+    source: str = Field(sa_type=Text)  # upload, sample or pasted
+    file_id: str | None = Field(default=None, sa_type=Text)  # empty for pasted text
+    name: str | None = Field(default=None, sa_type=Text)  # the file name the user saw (uploads)
+    chat_id: str | None = Field(default=None, sa_type=Text)  # the chat it was attached in (uploads)
+    text: str | None = Field(default=None, sa_type=Text)  # cleaned text; empty until parsed
+    flags: str = Field(default="[]", sa_type=Text)  # the parse tool's suspicion flags, a JSON list
 
 
 class FitResultRow(SQLModel, table=True):
-    """One score of one CV against one job. `result` is the FitResult as JSON."""
+    """One score of one CV against one job. `result` is the FitResult as JSON (it changes shape)."""
 
     __tablename__ = "fit_results"
-    __table_args__ = (_STRICT,)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "cv_id"], ["documents.user_id", "documents.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "jd_id"], ["documents.user_id", "documents.id"], ondelete="CASCADE"
+        ),
+        _STRICT,
+    )
     user_id: str = Field(primary_key=True, sa_type=Text)
     cv_id: str = Field(primary_key=True, sa_type=Text)
     jd_id: str = Field(primary_key=True, sa_type=Text)
@@ -44,28 +67,14 @@ class FitResultRow(SQLModel, table=True):
 
 
 class ReportRow(SQLModel, table=True):
-    """A finished report (markdown) a chat can show later."""
+    """A finished report (markdown) a chat can show later. A snapshot of several scores, so it
+    points at none of them and outlives them."""
 
     __tablename__ = "reports"
     __table_args__ = (_STRICT,)
     user_id: str = Field(primary_key=True, sa_type=Text)
     report_id: str = Field(primary_key=True, sa_type=Text)
-    cv_id: str = Field(sa_type=Text)
     markdown: str = Field(sa_type=Text)
-    created_at: str = Field(default_factory=utc_now, sa_type=Text)
-
-
-class UploadRow(SQLModel, table=True):
-    """A file the user attached: lets an agent name only files that really are theirs."""
-
-    __tablename__ = "uploads"
-    __table_args__ = (_STRICT,)
-    user_id: str = Field(primary_key=True, sa_type=Text)
-    file_id: str = Field(primary_key=True, sa_type=Text)
-    kind: str = Field(sa_type=Text)
-    name: str = Field(sa_type=Text)
-    chat_id: str = Field(default="", sa_type=Text)
-    created_at: str = Field(default_factory=utc_now, sa_type=Text)
 
 
 class MemoryRow(SQLModel, table=True):
@@ -86,7 +95,12 @@ class JobRow(SQLModel, table=True):
     """The validated reading of a job description (JobSpec as JSON): all the Application agent sees."""
 
     __tablename__ = "jobs"
-    __table_args__ = (_STRICT,)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "jd_id"], ["documents.user_id", "documents.id"], ondelete="CASCADE"
+        ),
+        _STRICT,
+    )
     user_id: str = Field(primary_key=True, sa_type=Text)
     jd_id: str = Field(primary_key=True, sa_type=Text)
     spec: str = Field(sa_type=Text)

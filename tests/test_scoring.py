@@ -208,6 +208,8 @@ def test_a_scorer_can_only_save_for_its_own_pair(memory_store):
 
 
 def test_an_old_result_is_not_passed_off_as_this_runs(memory_store):
+    memory_store.ensure_document(EVAL_USER, CV_ID)  # a score points at both documents
+    memory_store.ensure_document(EVAL_USER, JD_ID)
     memory_store.put_fit_result(
         EVAL_USER, build_result(CV_ID, JD_ID, FitAssessment.model_validate(assessment()))
     )

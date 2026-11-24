@@ -138,7 +138,7 @@ def test_every_quote_in_the_report_occurs_in_the_stored_documents(memory_store):
 
 
 def test_reports_are_per_user(memory_store):
-    memory_store.put_report("alice", "r" * 32, CV, "# report")
+    memory_store.put_report("alice", "r" * 32, "# report")
     assert memory_store.get_report("alice", "r" * 32) == "# report"
     assert memory_store.get_report("bob", "r" * 32) is None
     assert get_store() is memory_store
