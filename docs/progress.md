@@ -442,3 +442,9 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Tests:** 528 passed (new `tests/test_sends.py`). Attack suite (offline) unchanged: 18/18 blocked, 0 forbidden calls allowed, 0 of 59 sends without approval.
 - **Not tested:** a live send through Mailpit, and a real approval in the browser.
 
+## Database rebuild, checkpoint S4 (2026-11-24, branch `sprint-8/db-rebuild`)
+- **Diagram:** `docs/diagrams/erd-data-model.html` is regenerated for the new layout (seven app.db tables plus the ADK session link; the document chain with its foreign keys; what is kept apart on purpose). It is pinned to the S3 commit (`942d374`); all ten source references verified. Its four automated gates passed; **not visually reviewed** (Archify flagged two long routes, `drafts -> documents` and `audit -> adk_session`, as advisory).
+- **Docs:** `src/SPEC.md` (app.db row), `CLAUDE.md` (database bullet), `docs/plan.md` (item 16: no separate uploads table), `docs/adk_notes.md` (SQLModel trial findings), `docs/diagrams/README.md`.
+- **Whole rebuild, as measured:** ten tables in three files became eight tables in one schema file (`tables.py`) opened by one module (`database.py`); no migration code; a layout version (3) in the file; an old file is refused and never changed; foreign keys along the chain; the one-send claim is a column of drafts. 528 tests; attack suite unchanged.
+- **Not done / not tested:** a live backend and browser run on the new layout; a real scoring run and a real send through Mailpit; per-user deletion of data (not added: no caller; the cascades make it a small method later).
+
