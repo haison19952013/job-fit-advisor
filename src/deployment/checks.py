@@ -174,12 +174,25 @@ def mailpit(s: Settings) -> Check:
     )
 
 
+def web_search_key(s: Settings) -> Check:
+    name = "Tavily search key"
+    if s.search_api_key:
+        return okay(name, False, "SEARCH_API_KEY is set")
+    return fail(
+        name,
+        False,
+        "SEARCH_API_KEY is not set",
+        "the Research agent then has only the Google search (set it in .env)",
+    )
+
+
 def static_checks(s: Settings, ports: tuple[int, ...] = ()) -> list[Check]:
     """Everything that can be checked before the backend starts. `ports` must be free."""
     return [
         user_in_env(s),
         user_record(s),
         provider_key(s),
+        web_search_key(s),
         *(port_free(p) for p in ports),
         qdrant(s),
         tempo(s),

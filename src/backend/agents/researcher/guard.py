@@ -1,0 +1,30 @@
+"""A check in code that the Research agent really ran both searches.
+
+The prompt tells it to use both Google (a Gemini sub-agent) and Tavily, but a prompt is only a
+request: the model may skip one. The Advisor calls this when the researcher hands back its answer.
+It reads the chat's events, so it relies on what the harness saw, not on what the model says.
+
+- A search that was never called: the snapshot is refused (`research_incomplete`).
+- A search that was called but only returned errors (no key, service down): the snapshot stands,
+  but the Advisor is told which search failed, so the reader hears that it rests on one search.
+"""
+
+REQUIRED_SEARCHES = ("google_search_agent", "web_search")
+
+
+def search_report(events, invocation_id: str) -> tuple[list[str], list[str]]:
+    """`(missing, failed)` among the required searches, from this turn's events: `missing` were
+    never called by the researcher, `failed` were called but every answer was an error."""
+    called: set[str] = set()
+    worked: set[str] = set()
+    for ev in events:
+        if ev.invocation_id != invocation_id or ev.author != "researcher":
+            continue
+        called |= {call.name for call in ev.get_function_calls()}
+        for reply in ev.get_function_responses():
+            answer = reply.response
+            if not (isinstance(answer, dict) and "error" in answer):
+                worked.add(reply.name)
+    missing = [name for name in REQUIRED_SEARCHES if name not in called]
+    failed = [name for name in REQUIRED_SEARCHES if name in called and name not in worked]
+    return missing, failed

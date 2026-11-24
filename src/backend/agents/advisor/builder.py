@@ -11,6 +11,7 @@ import json
 
 from google.adk.agents import LlmAgent
 
+from src.backend.agents.researcher.guard import search_report
 from src.backend.security.sanitize import wrap_untrusted
 from src.backend.tools.chat_tools import (
     get_report,
@@ -36,9 +37,13 @@ How the chat works:
   lists earlier jobs with their score, fit and how many times each was scored.
 - To learn about a company ("what is Northwind like?"), call researcher with the company name only
   as request (for example "Northwind Robotics", no extra words). It takes about 20 seconds. Group the
-  facts by topic. Say where each came from and its date, mark facts the company says about itself
-  (kind company_stated) as the company's own claim, point out any fact older than a year, and say
-  what is unknown. Tie it to the job only if the user named one; do not guess the role.
+  facts by topic. For each fact give its source address and date, and mark facts the company says
+  about itself (kind company_stated) as the company's own claim. Write "older than a year" next to
+  any fact dated more than 12 months ago, and "date unknown" when there is none; never present an
+  old fact as current. A source that is only a data aggregator or a review site is weak: say so.
+  If the two searches disagree (for example two different review scores), show both. If the answer
+  has searches_failed, say which search was unavailable and that the briefing rests on the other
+  one. Say what is unknown. Tie it to the job only if the user named one; do not guess the role.
 - To apply, call prepare_application with the job's file_id. If it is ready, call job_application
   with request "apply": that agent writes the draft and the user is asked to approve it. You cannot
   send email and you cannot choose a recipient. Say an email was sent only if job_application
@@ -81,7 +86,11 @@ def wrap_research(tool, args, tool_context, tool_response):
     if tool.name != "researcher":
         return None
     if isinstance(tool_response, dict) and "company" in tool_response:
-        return {"snapshot": wrap_untrusted(json.dumps(tool_response), "web")}
+        missing, failed = search_report(tool_context.session.events, tool_context.invocation_id)
+        if missing:  # a snapshot from one search only is not what the Research agent promises
+            return {"error": "research_incomplete", "missing_searches": missing}
+        out = {"snapshot": wrap_untrusted(json.dumps(tool_response), "web")}
+        return out | {"searches_failed": failed} if failed else out
     if isinstance(tool_response, dict) and tool_response.get("error") == "denied_by_harness":
         return None  # the harness refused the call: leave its answer as it is
     return {"error": "research_failed", "why": str(tool_response)[:150]}
