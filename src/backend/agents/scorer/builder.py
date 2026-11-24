@@ -31,11 +31,23 @@ Rules:
   never a guess, and the system then weighs only the others. You do NOT score experience: you list
   periods (below) and the system counts the years and sets the experience score.
   skills      Null when the JD names no required skills or technologies (a vague posting).
-              Otherwise 90-100 every must-have present and most nice-to-haves; 70-89 all must-haves, few
-              extras; 40-69 about half of the must-haves; 10-39 a few; 0-9 none.
+              Otherwise judge each must-have by how the CV shows it, on this scale:
+                0 not in the CV;
+                1 only knowledge: a certificate, an online course or coursework, and nothing else
+                  in the CV shows it used;
+                2 claimed or used in an adjacent setting: listed in the skills section, or used in
+                  a related field, a personal or academic project;
+                3 used in the same kind of work the JD hires for (industry or research);
+                4 led or owned it, or taught or mentored others on it.
+              A must-have at level 0 or 1 is a GAP (for level 1 say "certificate only" or
+              "course only" in the reason). A match needs level 2 or more. Then score: 90-100 every
+              must-have at level 3 or 4 and most nice-to-haves; 70-89 every must-have at level 2 or
+              more, most at 3; 40-69 about half of the must-haves at level 2 or more; 10-39 a few;
+              0-9 none. A certificate for a skill never raises the score above what its level 1
+              earns; it is knowledge, not use.
   education   Set it to null when the JD states no education requirement; do not invent evidence
               for it. Otherwise: degree matches or exceeds 85-100; related but lower 40-70;
-              unrelated 0-39.
+              unrelated 0-39. A certificate or course is not a degree.
 - periods: the jobs, research positions or project stretches in the CV that are the same kind of
   work the JD is hiring for, one entry each. start and end are YYYY-MM from the CV's own dates
   (end may be "present"; a year alone: January for a start, December for an end). relevance:
