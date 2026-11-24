@@ -370,3 +370,66 @@ def test_the_memory_page_says_so_when_memory_is_not_running(backend):
     at = AppTest.from_file(str(FRONTEND_DIR / "pages" / "3_Memory.py"), default_timeout=30).run()
     assert not at.exception
     assert "not running" in at.info[0].value
+
+
+# ---- next-step buttons ----------------------------------------------------------------------
+
+
+def test_the_client_returns_the_buttons_the_advisor_offered():
+    steps = [{"label": "Open the report", "query": "Show me the full report"}]
+    events = [
+        {
+            "content": {
+                "parts": [
+                    {
+                        "functionResponse": {
+                            "name": "suggest_next_steps",
+                            "response": {"steps": steps},
+                        }
+                    }
+                ]
+            }
+        },
+        {"content": {"parts": [{"text": "Done"}]}},
+    ]
+    assert fc.advisor_reply(events)["suggestions"] == steps
+    assert fc.advisor_reply([{"content": {"parts": [{"text": "Hi"}]}}])["suggestions"] == []
+
+
+def test_clicking_a_next_step_sends_its_message(backend, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        fc.BackendClient,
+        "chat_turn",
+        lambda self, sid, text, on_event=None: sent.append(text) or reply("Here is the report."),
+    )
+    at = AppTest.from_file(str(FRONTEND_DIR / "Chat.py"), default_timeout=30)
+    steps = [{"label": "Open the report", "query": "Show me the full report"}]
+    at.session_state["messages"] = [
+        {"role": "user", "text": "score"},
+        {"role": "assistant", "text": "Ranked.", "suggestions": steps},
+    ]
+    at.session_state["chat_session"] = "s" * 32
+    at.run()
+    button = next(b for b in at.button if b.label == "Open the report")
+    assert button.help == "Show me the full report"  # the label cannot hide what is sent
+    button.click().run()
+    assert not at.exception
+    assert sent == ["Show me the full report"]
+    assert any(
+        m["role"] == "user" and m["text"] == "Show me the full report"
+        for m in at.session_state.messages
+    )
+    assert not [b for b in at.button if b.label == "Open the report"]  # gone once used
+
+
+def test_only_the_latest_reply_offers_buttons(backend):
+    at = AppTest.from_file(str(FRONTEND_DIR / "Chat.py"), default_timeout=30)
+    steps = [{"label": "Open the report", "query": "Show me the full report"}]
+    at.session_state["messages"] = [
+        {"role": "assistant", "text": "old", "suggestions": steps},
+        {"role": "user", "text": "next"},
+        {"role": "assistant", "text": "new"},
+    ]
+    at.run()
+    assert not [b for b in at.button if b.label == "Open the report"]

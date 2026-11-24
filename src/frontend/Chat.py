@@ -78,6 +78,26 @@ def show_approval(message: dict, index: int) -> None:
 if not state.messages:
     state.messages.append({"role": "assistant", "text": GREETING})
 
+
+def queue_message(text: str) -> None:
+    state.queued = text
+
+
+def show_suggestions(steps: list[dict], index: int) -> None:
+    """Next steps the advisor offered, under its latest reply. A click sends the message as if
+    typed; the full message is the hover text so the label cannot hide what is sent."""
+    for i, step in enumerate(steps):
+        st.button(
+            step["label"],
+            key=f"next-{index}-{i}",
+            help=step["query"],
+            icon=":material/arrow_forward:",
+            type="tertiary",
+            on_click=queue_message,
+            args=(step["query"],),
+        )
+
+
 for index, message in enumerate(state.messages):
     with st.chat_message(message["role"]):
         if message.get("steps"):
@@ -89,6 +109,8 @@ for index, message in enumerate(state.messages):
                 st.markdown(message["report"])
         if message.get("apply"):
             show_approval(message, index)
+        if message.get("suggestions") and index == len(state.messages) - 1 and not state.pending:
+            show_suggestions(message["suggestions"], index)
 
 
 def build_reply(turn: dict, session_id: str, steps: list[str], seconds: int | None) -> dict:
@@ -115,6 +137,8 @@ def build_reply(turn: dict, session_id: str, steps: list[str], seconds: int | No
             "job": turn["apply_name"] or "this job",
             "payload": approval["payload"] if approval else None,
         }
+    if turn.get("suggestions"):
+        reply["suggestions"] = turn["suggestions"]
     if seconds is not None:
         reply["seconds"], reply["steps"] = seconds, steps
     return reply
@@ -238,12 +262,13 @@ submission = st.chat_input(
     disabled=bool(state.pending),
 )
 
-if submission:
-    text, notes = submission.text or "", []
+queued = state.pop("queued", None)  # a next-step button was clicked: send its message
+if submission or queued:
+    text, notes = (queued or submission.text or ""), []
     try:
         if state.chat_session is None:  # the files are attached to this chat, so it exists first
             state.chat_session = client.new_chat()
-        for f in submission.files or []:
+        for f in (submission.files if submission and not queued else None) or []:
             kind = kind_of(f.name, attach_as or "Auto")
             client.upload(f.name, f.getvalue(), kind, state.chat_session)
             notes.append(f"{'CV' if kind == 'cv' else 'job description'}: {f.name}")

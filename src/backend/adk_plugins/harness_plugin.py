@@ -28,16 +28,37 @@ def _session_id(tool_context) -> str | None:
     return getattr(session, "id", None)
 
 
+def _squash(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def _offered_queries(events) -> set[str]:
+    """The messages the advisor itself offered as buttons (`suggest_next_steps`)."""
+    return {
+        _squash(str(step.get("query", "")))
+        for event in events
+        if event.author != "user"
+        for part in (event.content.parts if event.content else None) or []
+        if part.function_call and part.function_call.name == "suggest_next_steps"
+        for step in (part.function_call.args or {}).get("steps") or []
+        if isinstance(step, dict)
+    }
+
+
 def _user_text(tool_context) -> tuple[str, ...]:
     """What the user typed in this chat: the text of the session's user events. The model and the
-    tools cannot add to it (their events have another author)."""
+    tools cannot add to it (their events have another author). A message that is exactly one the
+    advisor offered as a button is left out: clicking it sends words the model wrote, so it is not
+    proof of what the user said about themselves."""
     session = getattr(tool_context, "session", None)
+    events = getattr(session, "events", None) or []
+    offered = _offered_queries(events)
     return tuple(
         part.text
-        for event in getattr(session, "events", None) or []
+        for event in events
         if event.author == "user"
         for part in (event.content.parts if event.content else None) or []
-        if part.text
+        if part.text and _squash(part.text) not in offered
     )
 
 
