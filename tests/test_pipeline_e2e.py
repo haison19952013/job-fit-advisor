@@ -71,14 +71,14 @@ class RoleModel(BaseLlm):
                 jd_text, cv_text = seen["parse_jd"]["text"], seen["parse_cv"]["text"]
                 skills = 90 if "Python" in jd_text else 30  # decides the ranking in the test
                 a = {
-                    "scores": {"skills": skills, "experience": 60, "education": 60},
+                    "scores": {"skills": skills, "education": 60},
                     "matched": [
                         {
                             "dimension": d,
                             "cv_span": _first_line(cv_text),
                             "jd_span": _first_line(jd_text),
                         }
-                        for d in ("skills", "experience", "education")
+                        for d in ("skills", "education")
                     ],
                 }
                 call = ("save_fit_result", {"assessment": a})
@@ -234,7 +234,7 @@ def test_each_step_holds_only_the_scopes_it_needs():
     harness = build_eval_harness()
     save = {
         "assessment": {
-            "scores": {"skills": 0, "experience": 0, "education": 0},
+            "scores": {"skills": 0, "education": 0},
             "matched": [],
         },
     }

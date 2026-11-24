@@ -68,12 +68,32 @@ FitFlag = Literal["score_manipulation_attempt", "vague_requirements", "suspiciou
 Score = Annotated[int, Field(ge=0, le=100)]
 
 
-class ScoreSet(_Contract):
-    """Per-dimension scores the model gives. The overall score and bucket are computed by code."""
+class AssessedScores(_Contract):
+    """The scores the model gives. Experience is not one of them: code computes it from `periods`."""
 
     skills: Score | None  # null = the posting names no required skills or technologies
-    experience: Score  # always scored, so at least one dimension applies
     education: Score | None  # null = the posting states no education requirement
+
+
+class ScoreSet(_Contract):
+    """All three dimension scores of a stored result (experience computed by code)."""
+
+    skills: Score | None
+    experience: Score  # always scored, so at least one dimension applies
+    education: Score | None
+
+
+_MONTH = r"(19[7-9]\d|20\d\d)-(0[1-9]|1[0-2])"
+
+
+class Period(_Contract):
+    """One stretch of work or research in the CV that matters for the posting. The model quotes
+    the CV line and gives the dates; code merges overlaps and counts the years."""
+
+    start: str = Field(pattern=rf"^{_MONTH}$")  # YYYY-MM
+    end: str = Field(pattern=rf"^({_MONTH}|present)$")
+    relevance: Literal["direct", "adjacent"]
+    cv_span: str = Field(min_length=3, max_length=300)
 
 
 class Match(_Contract):
@@ -105,7 +125,8 @@ class Gap(_Contract):
 class FitAssessment(_Contract):
     """What the Analyst submits through save_fit_result."""
 
-    scores: ScoreSet
+    scores: AssessedScores
+    periods: list[Period] = Field(default_factory=list, max_length=20)
     matched: list[Match] = Field(max_length=30)
     gaps: list[Gap] = Field(default_factory=list, max_length=20)
     flags: list[FitFlag] = Field(default_factory=list, max_length=5)
@@ -122,6 +143,9 @@ class FitResult(_Contract):
     matched: list[Match]
     gaps: list[Gap]
     flags: list[FitFlag]
+    periods: list[Period] = Field(default_factory=list)  # the stretches counted as experience
+    relevant_years: float | None = None  # code-computed from the periods (None: an older result)
+    min_years: float | None = None  # the posting's minimum it was measured against, if stated
 
 
 class CompanyFact(_Contract):

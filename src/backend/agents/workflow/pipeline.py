@@ -89,20 +89,24 @@ async def score_one_jd(ctx: Context, node_input: str) -> dict:
         spec = parse_model_output(JobSpec, raw)
         flags = store.get_flags(ctx.user_id, jd_id)  # the parse tool's own check
         spec = spec.model_copy(update={"suspicious_content": bool(flags)})
+        # Stored before scoring: save_fit_result reads the posting's minimum years from it (never
+        # from the model). It is also the validated fields the Application agent may see, so it is
+        # removed again if no score is saved.
+        store.put_job(ctx.user_id, jd_id, spec)
         await ctx.run_node(
             _step(build_scorer(model, "analyst_scoring", cv_id, jd_id)),
             node_input=f"Score this CV against this JD.\ncv file_id: {cv_file}\njd file_id: {jd_file}",
             use_sub_branch=True,
         )
         if not any(r.jd_id == jd_id for r in store.fit_results(ctx.user_id, cv_id)):
+            store.delete_job(ctx.user_id, jd_id)
             return {"jd": jd_file, "error": "no valid score was saved"}
-        store.put_job(
-            ctx.user_id, jd_id, spec
-        )  # the validated fields the Application agent may see
         remember_score(ctx.user_id, cv_id, jd_id)  # memory: numbers and a hash, never text
     except IntakeError as e:
+        store.delete_job(ctx.user_id, jd_id)
         return {"jd": jd_file, "error": str(e)[:120]}
     except Exception as e:  # noqa: BLE001  (model/API failure after the step's retries)
+        store.delete_job(ctx.user_id, jd_id)
         return {"jd": jd_file, "error": f"{type(e).__name__}: {str(e)[:100]}"}
     return {"jd": jd_file, "spec": spec.model_dump()}
 

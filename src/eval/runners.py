@@ -77,12 +77,23 @@ async def run_intake(
 
 
 async def run_scoring(
-    *, harness: Harness, model, user_id: str, api_key: str, cv_file: str, jd_file: str
+    *,
+    harness: Harness,
+    model,
+    user_id: str,
+    api_key: str,
+    cv_file: str,
+    jd_file: str,
+    spec: JobSpec | None = None,
 ) -> FitResult:
     """Score one CV against one JD. The result is read back from the store that `save_fit_result`
-    wrote, not parsed from the model's reply: only a result that passed the evidence check exists."""
+    wrote, not parsed from the model's reply: only a result that passed the evidence check exists.
+    `spec` is the JD's extracted JobSpec; the pipeline stores it before scoring, and so does this,
+    because the experience score is measured against its minimum years."""
     cv_id, jd_id = f"cv:{cv_file}", f"jd:{jd_file}"
     get_store().delete_fit_result(user_id, cv_id, jd_id)  # an old score must not pass as this run's
+    if spec is not None:
+        get_store().put_job(user_id, jd_id, spec)
     app = App(
         name="scoring",
         root_agent=build_scorer(model, "analyst_scoring", cv_id, jd_id),

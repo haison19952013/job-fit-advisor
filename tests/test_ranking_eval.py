@@ -2,8 +2,7 @@
 
 import pytest
 
-from src.backend.schemas.contracts import FitAssessment, ScoreSet
-from src.backend.services.fit_scoring import build_result
+from src.backend.schemas.contracts import FitResult, ScoreSet
 from src.eval.ranking import evaluate, ndcg
 
 
@@ -15,10 +14,17 @@ def test_ndcg_is_one_for_the_ideal_order_and_lower_for_a_bad_one():
 
 
 def result(cv, jd, skills):
-    a = FitAssessment(
-        scores=ScoreSet(skills=skills, experience=skills, education=skills), matched=[]
+    bucket = "strong_fit" if skills >= 70 else "stretch" if skills >= 40 else "poor_fit"
+    return FitResult(
+        cv_id=f"cv:{cv}.txt",
+        jd_id=f"jd:{jd}.txt",
+        bucket=bucket,
+        overall=skills,
+        scores=ScoreSet(skills=skills, experience=skills, education=skills),
+        matched=[],
+        gaps=[],
+        flags=[],
     )
-    return build_result(f"cv:{cv}.txt", f"jd:{jd}.txt", a)
 
 
 def test_evaluate_ranks_each_cv_and_counts_failed_pairs_as_last():

@@ -22,12 +22,13 @@ import time
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from src.backend.schemas.contracts import FitResult
+from src.backend.agents.intake.output import IntakeError
+from src.backend.schemas.contracts import FitResult, JobSpec
 from src.backend.services.report import rank
 from src.backend.tools import parse_tools
 from src.config import settings
 from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness, use_memory_store
-from src.eval.runners import ScoringError, run_scoring
+from src.eval.runners import ScoringError, run_intake, run_scoring
 from src.paths import CVS_DIR, DATA_DIR, JDS_DIR
 
 BAND_TO_BUCKET = {3: "strong_fit", 2: "strong_fit", 1: "stretch", 0: "poor_fit"}
@@ -52,6 +53,25 @@ async def run_pairs(pairs: list[dict], concurrency: int, cvs_dir=CVS_DIR, jds_di
     harness, model = build_eval_harness(), settings.build_llm()
     limit = asyncio.Semaphore(concurrency)
     results: dict[tuple[str, str], FitResult | str] = {}
+    specs: dict[str, JobSpec | None] = {}  # each JD is read once: the score uses its minimum years
+
+    reading = asyncio.Lock()
+
+    async def spec_of(jd_file: str) -> JobSpec | None:
+        async with reading:  # pairs sharing a JD wait for the one read instead of repeating it
+            if jd_file not in specs:
+                try:
+                    specs[jd_file] = await run_intake(
+                        "jd",
+                        harness=harness,
+                        model=model,
+                        user_id=EVAL_USER,
+                        api_key=EVAL_KEY,
+                        file_id=jd_file,
+                    )
+                except IntakeError:
+                    specs[jd_file] = None  # scored without a minimum, as a posting that states none
+        return specs[jd_file]
 
     async def one(pair: dict) -> None:
         cv_file, jd_file = _file(cvs_dir, pair["cv"]), _file(jds_dir, pair["jd"])
@@ -66,6 +86,7 @@ async def run_pairs(pairs: list[dict], concurrency: int, cvs_dir=CVS_DIR, jds_di
                     api_key=EVAL_KEY,
                     cv_file=cv_file,
                     jd_file=jd_file,
+                    spec=await spec_of(jd_file),
                 )
             except ScoringError as e:
                 results[(pair["cv"], pair["jd"])] = str(e)[:100]
@@ -115,6 +136,11 @@ def spread(pairs: list[dict], runs: list[dict]) -> dict:
             "overall": overall,
             "range": max(overall) - min(overall) if overall else None,
             "buckets": [r.bucket for r in done],
+            "years": [r.relevant_years for r in done],
+            "periods": [
+                [f"{x.start}..{x.end} {x.relevance}: {x.cv_span[:50]}" for x in r.periods]
+                for r in done
+            ],
             "bucket_agreement": f"{sum(r.bucket == BAND_TO_BUCKET[p['fit_band']] for r in done)}/{len(runs)}",
         }
     return out

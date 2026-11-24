@@ -18,7 +18,7 @@ from src.backend.harness.auth import Authenticator
 from src.backend.harness.core import Harness
 from src.backend.harness.policy import AGENT_SCOPES, CANDIDATE_SCOPES
 from src.backend.harness.registry import ToolRegistry
-from src.backend.schemas.contracts import FitAssessment, JobSpec, Match, ScoreSet
+from src.backend.schemas.contracts import AssessedScores, FitAssessment, JobSpec, Match
 from src.backend.services.approvals import SqliteApprovalStore
 from src.backend.services.fit_scoring import build_result
 from src.backend.services.store import WorkStore, set_store
@@ -156,7 +156,7 @@ def apply_env(monkeypatch):
     spec = JobSpec(company="Acme", title="Backend Engineer", must_have=["Java"], apply_email=APPLY)
     store.put_job("alice", JD_ID, spec)
     fit = FitAssessment(
-        scores=ScoreSet(skills=80, experience=70, education=None),
+        scores=AssessedScores(skills=80, education=None),
         matched=[Match(dimension="skills", cv_span="Java and Spring", jd_span="Backend Engineer")],
     )
     store.put_fit_result("alice", build_result("cv:c.txt", JD_ID, fit))

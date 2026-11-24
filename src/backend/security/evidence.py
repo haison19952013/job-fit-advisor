@@ -1,6 +1,6 @@
 """Evidence-span validator (plan section 3, scoring): every claim must point at real text.
 
-A match is only accepted if its CV span occurs verbatim in the stored CV and its JD span occurs
+A match (and a period of experience) is only accepted if its CV span occurs verbatim in the stored CV and its JD span occurs
 verbatim in the stored JD (whitespace differences ignored, case respected). A gap's requirement must
 occur in the JD (case ignored, since models capitalise names differently). A dimension scored above
 zero needs at least one match for it. This is what stops invented skills and score-stuffing text
@@ -12,7 +12,8 @@ import unicodedata
 
 from src.backend.schemas.contracts import Dimension, FitAssessment
 
-_DIMENSIONS: tuple[Dimension, ...] = ("skills", "experience", "education")
+# experience has no match requirement: its evidence is the quoted periods, checked below
+_DIMENSIONS: tuple[Dimension, ...] = ("skills", "education")
 
 
 def _norm(text: str) -> str:
@@ -45,6 +46,16 @@ def validate_evidence(assessment: FitAssessment, cv_text: str, jd_text: str) -> 
                         "why": f"not found verbatim in the {field[:2].upper()}",
                     }
                 )
+    for i, period in enumerate(assessment.periods):
+        span = _norm(period.cv_span)
+        if not _is_meaningful(span):
+            problems.append({"period": i, "field": "cv_span", "why": "too short to be evidence"})
+        elif span not in cv:
+            problems.append(
+                {"period": i, "field": "cv_span", "why": "not found verbatim in the CV"}
+            )
+        if period.end != "present" and period.end < period.start:  # YYYY-MM sorts as text
+            problems.append({"period": i, "field": "end", "why": "ends before it starts"})
     for i, g in enumerate(assessment.gaps):
         if _norm(g.requirement).lower() not in jd_lower:
             problems.append({"gap": i, "field": "requirement", "why": "not found in the JD"})
