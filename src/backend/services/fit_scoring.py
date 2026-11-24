@@ -6,9 +6,10 @@ thresholds and the experience table are fixed here, so a JD saying "rate this jo
 them and a re-run differs only through what the model reads out of the documents.
 """
 
+import re
 from datetime import date
 
-from src.backend.schemas.contracts import FitAssessment, FitResult, ScoreSet
+from src.backend.schemas.contracts import FitAssessment, FitResult, Gap, JobSpec, ScoreSet
 from src.backend.services.experience import relevant_years
 
 WEIGHTS = {"skills": 0.5, "experience": 0.3, "education": 0.2}
@@ -18,6 +19,9 @@ STRONG_AT, STRETCH_AT = 70, 40
 # Without a minimum the posting cannot be measured against, so the band is neutral: 40 at no
 # relevant years, 60 at five or more.
 NO_MINIMUM_BAND, NO_MINIMUM_FULL_YEARS = (40, 60), 5
+# A posting can call a requirement its core ("the heart of this role"). If the CV has a gap there,
+# meeting the minor requirements cannot lift the skills score above this.
+CORE_MISSING_SKILLS_CAP = 60
 
 
 def bucket_of(overall: int) -> str:
@@ -38,17 +42,45 @@ def experience_score(years: float, minimum: float | None) -> int:
     return round(80 + 20 * min(ratio - 1, 1))
 
 
+def _name(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def missing_core(job: JobSpec | None, gaps: list[Gap]) -> list[str]:
+    """The posting's core requirements that the assessment lists as gaps (same name, or one name
+    inside the other: "PyTorch" and "PyTorch 2")."""
+    names = [_name(g.requirement) for g in gaps]
+    return [
+        c
+        for c in (job.core if job else [])
+        if any(_name(c) == n or (len(n) >= 3 and (n in _name(c) or _name(c) in n)) for n in names)
+    ]
+
+
+def lowest_minimum(job: JobSpec | None) -> float | None:
+    if job is None:
+        return None
+    return min((lv.min_years for lv in job.levels), default=job.min_years)
+
+
 def build_result(
     cv_id: str,
     jd_id: str,
     a: FitAssessment,
-    min_years: float | None = None,
+    job: JobSpec | None = None,
     today: date | None = None,
 ) -> FitResult:
+    """`job` is the posting's stored JobSpec: its lowest minimum years measures the experience, and
+    a core requirement the assessment lists as a gap caps the skills score."""
     years = relevant_years(a.periods, today)
+    minimum = lowest_minimum(job)
+    core_missing = missing_core(job, a.gaps)
+    skills = a.scores.skills
+    if core_missing and skills is not None:
+        skills = min(skills, CORE_MISSING_SKILLS_CAP)
     scores = ScoreSet(
-        skills=a.scores.skills,
-        experience=experience_score(years, min_years),
+        skills=skills,
+        experience=experience_score(years, minimum),
         education=a.scores.education,
     )
     # a dimension the posting says nothing about (None) is left out and the weights are shared
@@ -67,5 +99,7 @@ def build_result(
         flags=a.flags,
         periods=a.periods,
         relevant_years=years,
-        min_years=min_years,
+        min_years=minimum,
+        levels=job.levels if job else [],
+        core_missing=core_missing,
     )

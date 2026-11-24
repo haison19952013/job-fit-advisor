@@ -18,13 +18,21 @@ from src.backend.schemas.contracts import (
     AssessedScores,
     FitAssessment,
     Gap,
+    JobSpec,
+    Level,
     Match,
     Period,
     ScoreSet,
 )
 from src.backend.security.evidence import validate_evidence
 from src.backend.services.experience import relevant_years
-from src.backend.services.fit_scoring import bucket_of, build_result, experience_score
+from src.backend.services.fit_scoring import (
+    bucket_of,
+    build_result,
+    experience_score,
+    lowest_minimum,
+    missing_core,
+)
 from src.backend.services.store import WorkStore, get_store, set_store
 from src.backend.tools.fit_tools import make_save_fit_result
 from src.backend.tools.parse_tools import parse_cv, parse_jd
@@ -452,14 +460,12 @@ def test_the_experience_score_follows_the_posting_minimum():
 
 def test_build_result_measures_the_years_against_the_minimum():
     a = make(periods=[period("2023-01", "2025-12")])  # three years
-    r = build_result("cv:a", "jd:b", a, min_years=4, today=TODAY)
+    r = build_result("cv:a", "jd:b", a, JobSpec(min_years=4), today=TODAY)
     assert (r.relevant_years, r.min_years, r.scores.experience) == (3.0, 4, 64)
     assert build_result("cv:a", "jd:b", a, today=TODAY).scores.experience == 52  # no minimum
 
 
 def test_the_minimum_comes_from_the_stored_job_not_from_the_model(memory_store):
-    from src.backend.schemas.contracts import JobSpec
-
     ctx = SimpleNamespace(user_id="alice")
     asyncio.run(parse_cv(file_id=CV_FILE, tool_context=ctx))
     asyncio.run(parse_jd(file_id=JD_FILE, tool_context=ctx))
@@ -523,7 +529,7 @@ def test_the_report_states_the_years_and_the_minimum():
     from src.backend.services.report import render_report
 
     a = make(periods=[period("2023-01", "2025-12")])
-    md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a, min_years=4)])
+    md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a, JobSpec(min_years=4))])
     assert "**Relevant experience:** 3 years (the posting asks for 4+)" in md
     md = render_report("cv:a.txt", [build_result("cv:a.txt", "jd:b.txt", a)])
     assert "(the posting states no minimum)" in md
@@ -532,3 +538,63 @@ def test_the_report_states_the_years_and_the_minimum():
 def test_experience_cannot_be_null():
     with pytest.raises(ValueError):
         ScoreSet(skills=None, experience=None, education=None)
+
+
+# ---- levels in one posting, and a core requirement --------------------------------------------
+
+LEVELS = [Level(name="Middle", min_years=2), Level(name="Senior", min_years=4)]
+
+
+def test_a_posting_with_levels_is_measured_against_the_lowest_and_reports_each():
+    from src.backend.services.report import render_report
+
+    job = JobSpec(min_years=4, levels=LEVELS)  # the lowest level wins over a stray min_years
+    assert lowest_minimum(job) == 2 and lowest_minimum(JobSpec(min_years=3)) == 3
+    assert lowest_minimum(JobSpec()) is None and lowest_minimum(None) is None
+    a = make(periods=[period("2023-01", "2025-12")])  # three years
+    r = build_result("cv:a", "jd:b", a, job, today=TODAY)
+    assert (r.min_years, r.scores.experience) == (2, 90)  # 3 / 2: above the minimum
+    md = render_report("cv:a.txt", [r])
+    assert "3 years (meets Middle (2+), below Senior (4+))" in md
+
+
+def test_a_gap_in_a_core_requirement_caps_the_skills_score():
+    from src.backend.services.fit_scoring import CORE_MISSING_SKILLS_CAP
+    from src.backend.services.report import render_report
+
+    job = JobSpec(must_have=["Python", "Computer vision"], core=["Computer vision"])
+    gap = [Gap(requirement="Computer vision", reason="not in the CV")]
+    r = build_result("cv:a", "jd:b", make(scores=(85, 0), gaps=gap), job)
+    assert r.scores.skills == CORE_MISSING_SKILLS_CAP == 60 and r.core_missing == [
+        "Computer vision"
+    ]
+    assert "> Core requirement missing: Computer vision" in render_report("cv:a.txt", [r])
+    # a gap in a minor requirement, or no gap at all, leaves the model's score alone
+    minor = [Gap(requirement="Python", reason="not in the CV")]
+    assert build_result("cv:a", "jd:b", make(scores=(85, 0), gaps=minor), job).scores.skills == 85
+    assert build_result("cv:a", "jd:b", make(scores=(85, 0)), job).scores.skills == 85
+    # a lower score is not raised; an empty skills dimension stays empty
+    assert build_result("cv:a", "jd:b", make(scores=(45, 0), gaps=gap), job).scores.skills == 45
+    none = make(scores=(0, 0), gaps=gap).model_copy(
+        update={"scores": AssessedScores(skills=None, education=None)}
+    )
+    assert build_result("cv:a", "jd:b", none, job).scores.skills is None
+
+
+def test_core_names_match_loosely_but_not_on_fragments():
+    job = JobSpec(must_have=["PyTorch", "AI"], core=["PyTorch", "AI"])
+    gap = lambda name: [Gap(requirement=name, reason="not in the CV")]
+    assert missing_core(job, gap("pytorch 2")) == ["PyTorch"]  # same name, one longer
+    assert missing_core(job, gap("PYTORCH")) == ["PyTorch"]
+    assert missing_core(job, gap("Docker")) == []
+    assert missing_core(None, gap("PyTorch")) == []
+
+
+def test_a_core_requirement_must_be_one_of_the_must_haves():
+    job = JobSpec(must_have=["Python", "Computer vision"], core=["computer vision", "Kubernetes"])
+    assert job.core == ["Computer vision"]  # written as in must_have; an invented one is dropped
+
+
+def test_a_job_stored_before_levels_and_core_still_loads():
+    old = JobSpec.model_validate_json('{"company": "Acme", "title": "Dev", "min_years": 3.0}')
+    assert old.levels == [] and old.core == [] and lowest_minimum(old) == 3.0

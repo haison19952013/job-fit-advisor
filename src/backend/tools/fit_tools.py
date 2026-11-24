@@ -48,7 +48,7 @@ def make_save_fit_result(cv_id: str, jd_id: str):
         # The posting's minimum comes from the stored JobSpec (the pipeline's own intake), never
         # from the model: a JD cannot make the model name a lower one.
         job = store.get_job(user_id, jd_id)
-        result = build_result(cv_id, jd_id, assessment, job.min_years if job else None)
+        result = build_result(cv_id, jd_id, assessment, job)
         store.put_fit_result(user_id, result)
         return {"saved": True, "overall": result.overall, "bucket": result.bucket}
 

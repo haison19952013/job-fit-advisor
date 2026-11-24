@@ -48,7 +48,14 @@ JD_INSTRUCTION = (
 Document kind: a job description. Fill JobSpec.
 - must_have: the required skills and technologies only (not the years-of-experience line).
 - nice_to_have: skills listed as nice to have or preferred.
-- min_years: the minimum years of experience required, as a number; null if not stated.
+- min_years: the minimum years of experience required, as a number; null if not stated. If the
+  posting names several levels with different minimums, the LOWEST one.
+- levels: only when the posting names several seniority levels with their own minimum years (for
+  example Middle 2+ and Senior 4+): one entry per level with its name and minimum years. Otherwise
+  an empty list.
+- core: the must-haves that the posting itself calls essential (for example "the core of this
+  role", "the heart of the job", "above all"). Copy each exactly as it is written in must_have.
+  Leave it empty unless the posting says so in those words; do not decide it yourself.
 - work_mode: remote, hybrid or onsite when stated, otherwise "unknown".
 - salary: min, max and currency only if a salary is stated; otherwise null.
 - apply_email: the address to apply to, exactly as written.
