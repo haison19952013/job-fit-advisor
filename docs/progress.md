@@ -373,3 +373,11 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
   - Run-to-run range per pair dropped from up to 16 points to up to 9 (3 repeats).
   - Caveat: the case labels are my judgement and I tuned the "adjacent" wording against them; the main set is the held-out check and it did not move.
 - Not tested: a real CV (kept out of the repo); a live chat in the browser.
+
+## Reasoning effort setting (2026-11-24, branch `feat/reasoning-effort`)
+- `openrouter_reasoning` (bool) is replaced by two settings: `openrouter_reasoning_effort` (`default` sends nothing and keeps the model's own behaviour, `off`, `minimal`, `low`, `medium`, `high`, `xhigh`) and `openrouter_reasoning_hide` (OpenRouter's `reasoning.exclude`: the reasoning text is left out of the reply, the tokens are still billed). Both go out as `extra_body.reasoning` (`Settings.openrouter_reasoning_request`). Committed values keep today's behaviour (`default`, `false`).
+- One-off override for an experiment, no file edit: `OPENROUTER_REASONING_EFFORT=high uv run python src/eval/ranking.py ...`.
+- Checked live on gpt-6-luna with one tiny question per level: all five levels accepted; reasoning tokens 0 (off), 24 (minimal), 25 (low), 38 (medium), 35 (high). One sample, a trivial task: it shows the setting is accepted and has an effect, not how effort changes scoring quality.
+- **Action for you:** an old `OPENROUTER_REASONING=` line in your `.env` is now ignored; use `OPENROUTER_REASONING_EFFORT=` if you want a per-machine value.
+- Gemini's own thinking setting is not covered.
+- **Effect on scoring (gpt-6-luna, `data/scoring_cases`, 3 repeats, with the scoring v2 code from `feat/years-in-code`):** mean NDCG 0.875 at the default effort, 0.886 at `low`, 0.875 at `medium`. Bucket agreement moved by a pair or two in both directions, and the weak pairs stayed weak at every level (the certificate-only CV scored 31-50, the missing-core CV 62-74). `low` was noisier (one pair ranged 28 points) and had about twice the errored tool calls (49 against 22-25). So effort is not the lever for these pairs; the rubric steps (core cap, certificate anchors) are. `high` and `xhigh` not tried. Results: `data/eval_runs/ranking_openrouter_openai_gpt-6-luna_20261124-041656.json` (low), `...-042018.json` (medium).

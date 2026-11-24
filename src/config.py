@@ -38,6 +38,9 @@ from pydantic_settings import (
 from src.paths import ENV_FILE, ROOT, SETTINGS_FILE
 
 Provider = Literal["gemini", "openrouter"]
+# How hard an OpenRouter model reasons: "default" sends nothing (the model's own default), "off"
+# disables reasoning, the rest are OpenRouter's `reasoning.effort` levels.
+ReasoningEffort = Literal["default", "off", "minimal", "low", "medium", "high", "xhigh"]
 SECRET_KEY = re.compile(r"key|secret|password|token", re.IGNORECASE)
 ENV_ONLY = frozenset(
     {"user_id"}
@@ -153,9 +156,14 @@ class Settings(BaseSettings):
     openrouter_model: str = Field(
         description="OpenRouter model in LiteLLM form: openrouter/<slug>."
     )
-    openrouter_reasoning: bool = Field(
-        description="Reasoning models leak their reasoning into the reply and break structured "
-        "output (DeepSeek Flash: 0/3 valid JSON with reasoning on, 3/3 off). Keep false unless needed."
+    openrouter_reasoning_effort: ReasoningEffort = Field(
+        description="How hard an OpenRouter reasoning model thinks: default (send nothing), off, "
+        "minimal, low, medium, high or xhigh. More effort costs more tokens and time. Some models "
+        "(DeepSeek Flash) break structured output with reasoning on: use off for them."
+    )
+    openrouter_reasoning_hide: bool = Field(
+        description="Ask OpenRouter to leave the reasoning text out of the reply (the model still "
+        "reasons and the tokens are still billed). Ignored when the effort is off."
     )
 
     # ---- Secrets: .env or the environment only (never settings.json); None = not set ------------
@@ -273,10 +281,19 @@ class Settings(BaseSettings):
             return self.gemini_model
         from google.adk.models.lite_llm import LiteLlm
 
-        extra = (
-            {} if self.openrouter_reasoning else {"extra_body": {"reasoning": {"enabled": False}}}
-        )
+        reasoning = self.openrouter_reasoning_request()
+        extra = {"extra_body": {"reasoning": reasoning}} if reasoning else {}
         return LiteLlm(model=self.openrouter_model, **extra)
+
+    def openrouter_reasoning_request(self) -> dict:
+        """The `reasoning` object sent with each OpenRouter request ({} sends nothing)."""
+        effort = self.openrouter_reasoning_effort
+        if effort == "off":
+            return {"enabled": False}
+        body: dict = {} if effort == "default" else {"effort": effort}
+        if self.openrouter_reasoning_hide:
+            body["exclude"] = True
+        return body
 
     def export_provider_env(self) -> None:
         """Copy provider keys into os.environ, which ADK and LiteLLM read directly.
