@@ -1,10 +1,10 @@
 # Runtime architecture: findings from reading the code
 
-Candidate Job-Fit Advisor, read at commit `dc2d371` (2026-11-22, after the Advisor became the orchestrator). This file records what the code
+Candidate Job-Fit Advisor, first read at commit `dc2d371` (2026-11-22, after the Advisor became the orchestrator) and brought up to date on 2026-11-24 (scoring v2, chat list, Tavily search, next-step buttons). This file records what the code
 does today, with the file that proves each point. The design intent is in
 [docs/plan.md](../docs/plan.md); where the two differ, the plan's "Changes since" list wins and this
-file describes the implementation. The diagram that goes with it is generated, not committed (see
-"Diagram" at the end).
+file describes the implementation. The diagrams that go with it are in
+[docs/diagrams/](../docs/diagrams/README.md) (see "Diagram" at the end).
 
 ## 1. The system in one paragraph
 
@@ -19,17 +19,17 @@ audit log, traces, approvals, memory); job matching is the vehicle.
 
 | Component | What it is | Where |
 |---|---|---|
-| Streamlit UI | The candidate's browser page: Chat, Logs and Memory; holds the API key; talks to the backend only through one HTTP client | [frontend/client.py](frontend/client.py), [frontend/Chat.py](frontend/Chat.py) |
+| Streamlit UI | The candidate's browser page: Chat (with a New session button, the ten latest chats named by creation time, and next-step buttons under the latest reply), Logs and Memory; holds the API key; talks to the backend only through one HTTP client | [frontend/client.py](frontend/client.py), [frontend/Chat.py](frontend/Chat.py) |
 | Backend API | Our own FastAPI app (`/ai`, `/files`, `/reports`, `/approvals`, `/logs`, `/memory`, `/healthz`, `/readyz`, `/metrics`); API-key middleware; a chat turn runs as a background task with a timeout | [backend/app.py](backend/app.py), [backend/api/middleware.py](backend/api/middleware.py), [backend/api/ai.py](backend/api/ai.py) |
-| Advisor agent | The orchestrator: the only agent that talks to the user. Tools: list files, `score_jobs`, `get_report`, `memory_read`, `prepare_application`, `remember`, `recall`; sub-agents: the Research agent (`researcher`) and the Application agent (`job_application`) | [backend/agents/advisor/](backend/agents/advisor/) |
+| Advisor agent | The orchestrator: the only agent that talks to the user. Tools: list files, `score_jobs`, `get_report`, `memory_read`, `prepare_application`, `suggest_next_steps`, `remember`, `recall`; sub-agents: the Research agent (`researcher`) and the Application agent (`job_application`) | [backend/agents/advisor/](backend/agents/advisor/) |
 | Application agent | LLM sub-agent of the Advisor for one prepared job; drafts and sends the email (the send waits for the user's approval, answered in the same chat) | [backend/agents/job_application/](backend/agents/job_application/), [backend/tools/application_tools.py](backend/tools/application_tools.py) |
 | Tool Harness | One ADK plugin on each `App`; the logic is plain Python and runs without an LLM | [backend/adk_plugins/harness_plugin.py](backend/adk_plugins/harness_plugin.py), [backend/harness/core.py](backend/harness/core.py) |
-| Scoring pipeline | ADK `Workflow`: check input, score each posting with Analyst agents (`analyst_intake`, `analyst_scoring`), write the report | [backend/agents/workflow/pipeline.py](backend/agents/workflow/pipeline.py) |
+| Scoring pipeline | ADK `Workflow`: check input, read each posting (`analyst_intake` fills `JobSpec`: levels, minimum years, core requirements; the job is stored first), score it (`analyst_scoring` submits skills 0-4, education and dated periods through `save_fit_result`), write the report. Code, not the model, computes experience from the periods, applies the core-requirement cap, the weights, the bucket and the ranking (section 6a) | [backend/agents/workflow/pipeline.py](backend/agents/workflow/pipeline.py) |
 | app.db | SQLite: append-only audit log, approvals, reports, drafts, uploads | [backend/harness/audit.py](backend/harness/audit.py), [backend/services/store.py](backend/services/store.py), [backend/services/approvals.py](backend/services/approvals.py) |
 | sessions.db | SQLite: chat history (ADK `SqliteSessionService`), kept in its own file so ADK's schema never touches app.db | [backend/app.py](backend/app.py), [config.py](config.py) `session_db` |
 | LLM provider | Gemini (native) or OpenRouter (LiteLLM), chosen in `settings.json`. Called by the Advisor, the Application agent, the Analyst steps of the scoring pipeline and the Research agent | [config.py](config.py) `build_llm` |
 | Qdrant | Long-term notes about the user | [backend/services/vector_memory.py](backend/services/vector_memory.py) |
-| Web and search | `fetch_url` (https only) and a Gemini search sub-agent, used by the Research agent | [backend/tools/research_tools.py](backend/tools/research_tools.py), [backend/tools/research_company_tool.py](backend/tools/research_company_tool.py) |
+| Web and search | The Research agent runs two independent searches, Google (a Gemini search sub-agent, opaque to the harness) and Tavily (`web_search`, the official SDK, one audited harness call per query), plus `fetch_url` (https only). The Advisor refuses a snapshot unless both searches were called and says when one only returned errors (section 6b) | [backend/tools/research_tools.py](backend/tools/research_tools.py), [backend/tools/research_company_tool.py](backend/tools/research_company_tool.py) |
 | SMTP | Mailpit in the demo; without `smtp_host` the message is written to an `.eml` file | [backend/services/mailer.py](backend/services/mailer.py) |
 
 Not in that list on purpose: the Research agent (a sub-agent of the Advisor, covered by a card), the Logs and Memory
@@ -82,6 +82,36 @@ by user id in code; embeddings are local (fastembed). The audit log keeps a fing
 not the text. Only the Memory page deletes. An empty `qdrant_url` turns the feature off.
 Code: [backend/tools/memory_tools.py](backend/tools/memory_tools.py).
 
+## 6a. Scoring (v2)
+
+The scorer gives `AssessedScores(skills, education)` (skills judged 0-4 per must-have: a certificate
+alone is a gap) and `periods` (start, end or "present", direct or adjacent relevance, a verbatim CV
+quote). `save_fit_result` first runs the evidence check (every quote is verbatim in its document,
+periods end after they start), then `build_result`: `services/experience.py` merges the periods
+(overlaps count once, direct beats adjacent, adjacent counts at half, nothing after today) into
+relevant years; experience is scored against the lowest level of the stored `JobSpec` (never a number
+from the model; 40-60 when the posting states no minimum); a missing core requirement caps skills at 60
+and the bucket at "stretch"; the weights are skills 0.5, experience 0.3, education 0.2 with empty
+dimensions dropped; buckets are 70+ strong, 40+ stretch. Code:
+[backend/services/fit_scoring.py](backend/services/fit_scoring.py),
+[backend/services/experience.py](backend/services/experience.py),
+[backend/security/evidence.py](backend/security/evidence.py). Diagram:
+[docs/diagrams/workflow-fit-scoring.html](../docs/diagrams/workflow-fit-scoring.html).
+
+## 6b. Research and next-step buttons
+
+- **Research.** The Advisor calls `researcher` with a company name only. It never sees the CV. Its
+  snapshot (`CompanySnapshot`) holds facts with a source, a date, a `kind` (company_stated,
+  third_party, company_db) and a topic. `agents/researcher/guard.py` reads the turn's events: a search
+  never called refuses the snapshot (`research_incomplete`); a search that only returned errors adds
+  `searches_failed`, which the Advisor must report. Search results are wrapped as untrusted data.
+  Not done: checking each fact's source against the URLs the searches returned.
+- **Next-step buttons.** `suggest_next_steps` (scope `chat:suggest`, Advisor only) returns up to three
+  `{label, query}` pairs, checked by the harness (no link, email address or long number). The Chat page
+  shows them under the latest reply; a click sends the query as a normal message. A message that
+  exactly matches an offered query is left out of what counts as the user's own words
+  (`adk_plugins/harness_plugin.py` `_user_text`), so a clicked button can never back a long-term note.
+
 ## 7. Configuration
 
 [config.py](config.py): `settings.json` is the source of truth with no defaults in code; `.env`
@@ -98,9 +128,12 @@ once. Required checks stop start-up; observability services only warn.
 
 ## 9. Evidence that exists
 
-- Tests: `uv run pytest` (416 at this commit), including harness steps without an LLM.
+- Tests: `uv run pytest` (483 on 2026-11-24), including harness steps without an LLM.
 - Attack suite: 18 cases through the real harness, results in
-  [docs/attack_table.md](../docs/attack_table.md); entry point `src/eval/attacks.py`.
+  [docs/attack_table.md](../docs/attack_table.md); entry point `src/eval/attacks.py`. A19 (a clicked
+  button used as proof of what the user said) is covered by tests, not by the suite.
+- Scoring evals on gpt-6-luna: `src/eval/ranking.py` on the main set (24 pairs) and on
+  `data/scoring_cases/` (12 pairs, with `--repeat`); numbers in [docs/progress.md](../docs/progress.md).
 - Metrics (`/metrics`), OpenTelemetry traces to Tempo, a Grafana dashboard, and the Logs page.
 
 ## 10. Findings and open points
@@ -118,6 +151,6 @@ once. Required checks stop start-up; observability services only warn.
 
 ## 11. Diagram
 
-An interactive diagram of section 2 to 4 was generated with Archify into `.archify/` (ignored by git,
-so regenerate it rather than expect it in the repo). Each component carries file and line ranges at
-the commit above.
+Interactive diagrams generated with Archify are committed in [docs/diagrams/](../docs/diagrams/README.md),
+with the date each one reflects. The runtime architecture diagram predates the Tavily search and the
+next-step buttons; regenerate it rather than edit it.
