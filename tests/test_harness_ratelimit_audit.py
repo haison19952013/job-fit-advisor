@@ -3,6 +3,7 @@
 import sqlite3
 
 import pytest
+import sqlalchemy.exc
 from pydantic import BaseModel, ConfigDict
 
 from src.backend.harness.audit import AuditLog, redact
@@ -161,7 +162,7 @@ def test_result_is_filled_in_once_after_execution():
     h.finish(d, "ok", 12.5, cost=0.001)
     row = audit.rows()[0]
     assert (row["result_status"], row["latency_ms"], row["cost"]) == ("ok", 12.5, 0.001)
-    with pytest.raises(sqlite3.DatabaseError, match="immutable"):
+    with pytest.raises(sqlalchemy.exc.DBAPIError, match="immutable"):
         h.finish(d, "error", 1.0)  # a second write is refused by the database
 
 
@@ -169,11 +170,11 @@ def test_log_is_append_only_at_the_database_level():
     h, audit = make()
     h.check(call())
     with pytest.raises(sqlite3.DatabaseError, match="append-only"):
-        audit._conn.execute("DELETE FROM audit")
+        audit._db.raw("DELETE FROM audit")
     with pytest.raises(sqlite3.DatabaseError, match="immutable"):
-        audit._conn.execute("UPDATE audit SET decision = 'deny'")
+        audit._db.raw("UPDATE audit SET decision = 'deny'")
     with pytest.raises(sqlite3.DatabaseError, match="immutable"):
-        audit._conn.execute("UPDATE audit SET agent_id = 'someone_else'")
+        audit._db.raw("UPDATE audit SET agent_id = 'someone_else'")
 
 
 def test_fails_closed_when_the_audit_log_cannot_be_written():

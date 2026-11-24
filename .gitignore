@@ -31,6 +31,8 @@ htmlcov/
 # Local data
 data/users.json
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 .adk/

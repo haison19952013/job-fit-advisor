@@ -322,25 +322,6 @@ def test_overall_is_the_weighted_average_of_skills_code_experience_and_education
     assert r.overall == round(100 * 0.5 + 60 * 0.3 + 0 * 0.2) == 68 and r.bucket == "stretch"
 
 
-def test_a_database_from_an_older_version_is_upgraded(tmp_path):
-    import sqlite3
-
-    path = str(tmp_path / "old.db")
-    old = sqlite3.connect(path)  # the documents table as it was before the flags column existed
-    old.execute(
-        "CREATE TABLE documents (user_id TEXT NOT NULL, doc_id TEXT NOT NULL, kind TEXT NOT NULL, "
-        "text TEXT NOT NULL, sha256 TEXT NOT NULL, PRIMARY KEY (user_id, doc_id))"
-    )
-    old.execute("INSERT INTO documents VALUES ('u', 'cv:a', 'cv', 'old text', 'x')")
-    old.commit()
-    old.close()
-
-    store = WorkStore(path)
-    assert store.get_document("u", "cv:a") == "old text" and store.get_flags("u", "cv:a") == []
-    store.put_document("u", "jd:b", "jd", "new text", ["ignore_instructions"])
-    assert store.get_flags("u", "jd:b") == ["ignore_instructions"]
-
-
 # ---- a dimension the posting says nothing about (education = null) ----------------------------
 
 

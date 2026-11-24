@@ -6,6 +6,7 @@ Each check is {"name", "ok", "detail"}. The backend is ready when all are ok. Lo
 
 import sqlite3
 
+from src.backend.services.database import check_file
 from src.backend.services.vector_memory import notes
 from src.config import settings
 
@@ -31,7 +32,10 @@ def _check(name: str, problem: str | None, detail: str) -> dict:
 def readiness(agents: list[str]) -> dict:
     checks = [
         _check("agents", None if agents else "no agent is served", ", ".join(agents)),
-        _check("app database", _writable(settings.app_db), "writable"),
+        # the layout check reads only; a file made by another layout is reported, never opened
+        _check(
+            "app database", check_file(settings.app_db) or _writable(settings.app_db), "writable"
+        ),
         _check("session database", _writable(settings.session_db), "writable"),
     ]
     if not notes.enabled:

@@ -10,11 +10,12 @@ not be deleted, and their identifying columns can not change. Only the outcome c
 import hashlib
 import json
 import re
-import sqlite3
-import threading
-from datetime import UTC, datetime
 from typing import Any
 
+import sqlalchemy as sa
+
+from src.backend.services.database import Database, utc_now
+from src.backend.services.tables import AuditRow
 from src.config import settings
 
 SENSITIVE_KEY = re.compile(
@@ -23,35 +24,6 @@ SENSITIVE_KEY = re.compile(
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 PERSONAL_KEYS = frozenset({"note", "quote"})  # arguments of the memory tools
-
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS audit (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ts TEXT NOT NULL,
-    trace_id TEXT,
-    user_id TEXT,
-    agent_id TEXT NOT NULL,
-    tool TEXT NOT NULL,
-    args_hash TEXT NOT NULL,
-    args TEXT NOT NULL,
-    decision TEXT NOT NULL,
-    step TEXT NOT NULL,
-    code TEXT,
-    result_status TEXT,
-    latency_ms REAL,
-    cost REAL
-);
-CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
-BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
-CREATE TRIGGER IF NOT EXISTS audit_immutable BEFORE UPDATE ON audit
-WHEN OLD.result_status IS NOT NULL
-  OR NEW.id IS NOT OLD.id OR NEW.ts IS NOT OLD.ts OR NEW.trace_id IS NOT OLD.trace_id
-  OR NEW.user_id IS NOT OLD.user_id OR NEW.agent_id IS NOT OLD.agent_id
-  OR NEW.tool IS NOT OLD.tool OR NEW.args_hash IS NOT OLD.args_hash
-  OR NEW.args IS NOT OLD.args OR NEW.decision IS NOT OLD.decision
-  OR NEW.step IS NOT OLD.step OR NEW.code IS NOT OLD.code
-BEGIN SELECT RAISE(ABORT, 'audit rows are immutable'); END;
-"""
 
 
 def redact(value: Any, key: str = "") -> Any:
@@ -82,12 +54,9 @@ def args_hash(args: dict) -> str:
 
 class AuditLog:
     def __init__(self, path: str = "app.db"):
-        """`path` may be a file or ":memory:". One shared connection, guarded by a lock."""
-        self._lock = threading.Lock()
-        self._conn = sqlite3.connect(path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        with self._lock:
-            self._conn.executescript(_SCHEMA)
+        """`path` may be a file or ":memory:" (a private temporary file). The table and its
+        append-only triggers are defined in services/tables.py."""
+        self._db = Database(path)
 
     def record_decision(
         self,
@@ -101,34 +70,42 @@ class AuditLog:
         step: str,
         code: str | None = None,
     ) -> int:
-        with self._lock, self._conn:
-            cur = self._conn.execute(
-                "INSERT INTO audit (ts, trace_id, user_id, agent_id, tool, args_hash, args,"
-                " decision, step, code) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (
-                    datetime.now(UTC).isoformat(),
-                    trace_id,
-                    user_id,
-                    agent_id,
-                    tool,
-                    args_hash(args),
-                    json.dumps(redact(args), default=str),
-                    decision,
-                    step,
-                    code,
-                ),
-            )
-            return cur.lastrowid
+        row = AuditRow(
+            ts=utc_now(),
+            trace_id=trace_id,
+            user_id=user_id,
+            agent_id=agent_id,
+            tool=tool,
+            args_hash=args_hash(args),
+            args=json.dumps(redact(args), default=str),
+            decision=decision,
+            step=step,
+            code=code,
+        )
+        with self._db.write() as session:
+            session.add(row)
+            session.flush()
+            return row.id
 
     def record_result(
         self, audit_id: int, status: str, latency_ms: float, cost: float | None = None
     ) -> None:
         """Fill in the outcome of an allowed call. Can be done once per row."""
-        with self._lock, self._conn:
-            self._conn.execute(
-                "UPDATE audit SET result_status = ?, latency_ms = ?, cost = ? WHERE id = ?",
-                (status, latency_ms, cost, audit_id),
+        with self._db.write() as session:
+            session.execute(
+                sa.update(AuditRow)
+                .where(AuditRow.id == audit_id)
+                .values(result_status=status, latency_ms=latency_ms, cost=cost)
             )
+
+    def _select(self, *conditions, order=None, limit: int | None = None) -> list[dict]:
+        query = sa.select(AuditRow.__table__).where(*conditions)
+        if order is not None:
+            query = query.order_by(order)
+        if limit is not None:
+            query = query.limit(limit)
+        with self._db.read() as session:
+            return [dict(r) for r in session.execute(query).mappings().all()]
 
     def rows(self, **filters: Any) -> list[dict]:
         """Rows matching equality filters on column names, oldest first (tests, attack runner)."""
@@ -136,33 +113,24 @@ class AuditLog:
         bad = set(filters) - allowed
         if bad:
             raise ValueError(f"cannot filter on {sorted(bad)}")
-        where = " AND ".join(f"{k} = ?" for k in filters) or "1"
-        with self._lock:
-            cur = self._conn.execute(
-                f"SELECT * FROM audit WHERE {where} ORDER BY id", tuple(filters.values())
-            )
-            return [dict(r) for r in cur.fetchall()]
+        conditions = [AuditRow.__table__.c[k] == v for k, v in filters.items()]
+        return self._select(*conditions, order=AuditRow.id)
 
     def for_trace(self, user_id: str, trace_id: str, limit: int = 1000) -> tuple[list[dict], bool]:
         """One chat's rows for a user, oldest first. At most `limit` (the newest); the flag says
         whether older rows were left out."""
-        with self._lock:
-            cur = self._conn.execute(
-                "SELECT * FROM audit WHERE user_id = ? AND trace_id = ? ORDER BY id DESC LIMIT ?",
-                (user_id, trace_id, limit + 1),
-            )
-            found = [dict(r) for r in cur.fetchall()]
+        found = self._select(
+            AuditRow.user_id == user_id,
+            AuditRow.trace_id == trace_id,
+            order=AuditRow.id.desc(),
+            limit=limit + 1,
+        )
         return found[:limit][::-1], len(found) > limit
 
     def recent(self, user_id: str, limit: int = 100) -> list[dict]:
         """A user's latest rows, newest first, at most `limit` (never more than 500)."""
         limit = max(1, min(int(limit), 500))
-        with self._lock:
-            cur = self._conn.execute(
-                "SELECT * FROM audit WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user_id, limit)
-            )
-            return [dict(r) for r in cur.fetchall()]
+        return self._select(AuditRow.user_id == user_id, order=AuditRow.id.desc(), limit=limit)
 
     def close(self) -> None:
-        with self._lock:
-            self._conn.close()
+        self._db.close()

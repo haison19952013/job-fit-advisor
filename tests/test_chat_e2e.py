@@ -298,26 +298,6 @@ def test_the_upload_route_attaches_a_file_to_the_chat_it_names():
     assert bad.status_code == 422
 
 
-def test_an_old_uploads_table_is_migrated_and_its_files_belong_to_no_chat(tmp_path):
-    import sqlite3
-
-    path = str(tmp_path / "old.db")
-    old = sqlite3.connect(path)
-    old.execute(
-        "CREATE TABLE uploads (user_id TEXT NOT NULL, file_id TEXT NOT NULL, kind TEXT NOT NULL,"
-        " name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-        " PRIMARY KEY (user_id, file_id))"
-    )
-    old.execute(
-        "INSERT INTO uploads (user_id, file_id, kind, name) VALUES ('u', 'a.txt', 'cv', 'a')"
-    )
-    old.commit()
-    old.close()
-    store = WorkStore(path)
-    assert store.get_upload("u", "a.txt") is not None  # the owner can still look it up
-    assert store.list_uploads("u", SESSION) == []  # but no chat sees it
-
-
 # ---- memory: written only by code, holds numbers and a hash, read through memory_read ---------
 
 
@@ -365,7 +345,7 @@ def test_a_poisoned_job_description_leaves_no_text_in_memory(env):
         ),
     )
     assert remember_score(EVAL_USER, "cv:me.txt", "jd:evil.txt")
-    stored = str(store._conn.execute("SELECT * FROM memory_history").fetchall())
+    stored = str(store._db.raw("SELECT * FROM memory_history"))
     assert "unpaid" not in stored and "Remember" not in stored and "rank" not in stored
 
 
