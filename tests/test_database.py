@@ -36,7 +36,8 @@ def test_a_new_file_gets_every_table_the_version_and_the_rules(tmp_path):
     assert db.raw("PRAGMA journal_mode") == [("wal",)]
     names = {r[0] for r in db.raw("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"documents", "fit_results", "reports", "memory_history", "jobs"} <= names
-    assert {"drafts", "sent_emails", "tool_approvals", "audit"} <= names
+    assert {"drafts", "tool_approvals", "audit"} <= names
+    assert "sent_emails" not in names  # the claim on a send is a column of drafts
     assert "approvals" not in names  # the old, unused table is gone
     assert "uploads" not in names  # an upload is a row of documents
     with db.engine.connect() as con:  # the rule is set on every connection the pool opens

@@ -13,6 +13,7 @@ The version of this layout is `SCHEMA_VERSION` in database.py; change a table an
 """
 
 from sqlalchemy import DDL, REAL, CheckConstraint, ForeignKeyConstraint, Index, Text, event
+from sqlalchemy import text as sql
 from sqlmodel import Field, SQLModel
 
 from src.backend.services.database import utc_now
@@ -107,29 +108,42 @@ class JobRow(SQLModel, table=True):
 
 
 class DraftRow(SQLModel, table=True):
-    """An email draft. Immutable: an edit is a new draft."""
+    """An email draft (immutable: an edit is a new draft) and, once someone tries to send it, the
+    claim on the one allowed send for its job.
+
+    A draft points at the job's document, not at its reading, so scoring the job again can never
+    clear the mark and let a second email go out. `send_claimed_at` is set when a send starts and
+    cleared if it fails (so the user can retry); `sent_via` says how it went out once it did.
+    The partial index lets one draft per job hold the claim: a second claim is refused by the database.
+    """
 
     __tablename__ = "drafts"
-    __table_args__ = (_STRICT,)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "jd_id"], ["documents.user_id", "documents.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint(
+            "sent_via IS NULL OR send_claimed_at IS NOT NULL", name="sent_via_needs_claim"
+        ),
+        Index(
+            "one_send_per_job",
+            "user_id",
+            "jd_id",
+            unique=True,
+            sqlite_where=sql("send_claimed_at IS NOT NULL"),
+        ),
+        _STRICT,
+    )
     user_id: str = Field(primary_key=True, sa_type=Text)
     draft_id: str = Field(primary_key=True, sa_type=Text)
     jd_id: str = Field(sa_type=Text)
     to_addr: str = Field(sa_type=Text)
     subject: str = Field(sa_type=Text)
     body: str = Field(sa_type=Text)
-    created_at: str = Field(default_factory=utc_now, sa_type=Text)
-
-
-class SentEmailRow(SQLModel, table=True):
-    """The one allowed send per job: the row is the claim, so a second claim is refused."""
-
-    __tablename__ = "sent_emails"
-    __table_args__ = (_STRICT,)
-    user_id: str = Field(primary_key=True, sa_type=Text)
-    jd_id: str = Field(primary_key=True, sa_type=Text)
-    draft_id: str = Field(sa_type=Text)
-    via: str = Field(sa_type=Text)
-    created_at: str = Field(default_factory=utc_now, sa_type=Text)
+    send_claimed_at: str | None = Field(default=None, sa_type=Text)
+    sent_via: str | None = Field(
+        default=None, sa_type=Text
+    )  # smtp, outbox ... (pending until done)
 
 
 class ApprovalRow(SQLModel, table=True):

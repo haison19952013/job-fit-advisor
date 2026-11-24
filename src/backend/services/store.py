@@ -27,7 +27,6 @@ from src.backend.services.tables import (
     JobRow,
     MemoryRow,
     ReportRow,
-    SentEmailRow,
 )
 
 log = logging.getLogger(__name__)
@@ -322,29 +321,47 @@ class WorkStore:
             }
 
     def claim_send(self, user_id: str, jd_id: str, draft_id: str, via: str = "pending") -> bool:
-        """Reserve the one allowed send for this job. False if it was already sent (or claimed)."""
+        """Reserve the one allowed send for this job, on this draft. False if the job was already
+        sent (or claimed) by any draft, or if this draft does not exist or is not for this job."""
         try:
             with self._db.write() as session:
-                session.add(SentEmailRow(user_id=user_id, jd_id=jd_id, draft_id=draft_id, via=via))
-        except sa.exc.IntegrityError:
+                claimed = session.execute(
+                    sa.update(DraftRow)
+                    .where(
+                        DraftRow.user_id == user_id,
+                        DraftRow.draft_id == draft_id,
+                        DraftRow.jd_id == jd_id,
+                        DraftRow.send_claimed_at.is_(None),
+                    )
+                    .values(send_claimed_at=utc_now(), sent_via=via)
+                )
+                return claimed.rowcount == 1
+        except sa.exc.IntegrityError:  # another draft of this job holds the claim
             return False
-        return True
 
     def finish_send(self, user_id: str, jd_id: str, via: str) -> None:
         with self._db.write() as session:
             session.execute(
-                sa.update(SentEmailRow)
-                .where(SentEmailRow.user_id == user_id, SentEmailRow.jd_id == jd_id)
-                .values(via=via)
+                sa.update(DraftRow)
+                .where(
+                    DraftRow.user_id == user_id,
+                    DraftRow.jd_id == jd_id,
+                    DraftRow.send_claimed_at.is_not(None),
+                )
+                .values(sent_via=via)
             )
 
     def release_send(self, user_id: str, jd_id: str) -> None:
         """Give the claim back after a failed send, so the user can try again."""
         with self._db.write() as session:
             session.execute(
-                sa.delete(SentEmailRow).where(
-                    SentEmailRow.user_id == user_id, SentEmailRow.jd_id == jd_id
+                sa.update(DraftRow)
+                .where(
+                    DraftRow.user_id == user_id,
+                    DraftRow.jd_id == jd_id,
+                    DraftRow.send_claimed_at.is_not(None),
                 )
+                .values(send_claimed_at=None, sent_via=None)
             )
 
     def close(self) -> None:

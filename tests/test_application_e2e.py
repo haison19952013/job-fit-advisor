@@ -296,7 +296,8 @@ def test_a_failed_send_gives_the_one_send_back(env, monkeypatch):
     s = Session(harness, happy_steps())
     run(s.start())
     run(s.answer(True))
-    assert store.claim_send(EVAL_USER, JD_ID, "x")  # the claim was released, so a retry is possible
+    draft_id = harness.approvals.list_for_user(EVAL_USER)[0]["payload"]["draft_id"]
+    assert store.claim_send(EVAL_USER, JD_ID, draft_id)  # the claim was released: a retry can go
 
 
 def test_the_application_agent_has_no_session_job_means_no_draft(env):

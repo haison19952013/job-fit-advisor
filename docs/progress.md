@@ -435,3 +435,10 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Tests:** 520 passed. New `tests/test_store_chain.py`: links refused, cross-user link refused, cascade, the kind/id rule, a clean start keeps other CVs' scores, re-reading a CV keeps its scores (the replace-on-conflict regression), uploads vs samples vs pasted text, and an isolation test for every store method (a new public method without an entry fails). Attack suite (offline): 18/18 blocked, 0 forbidden calls allowed, 0 of 59 sends without approval, as before.
 - **Not tested:** a live backend run and browser pages on the new layout; a real scoring run through the model.
 
+## Database rebuild, checkpoint S3 (2026-11-24, branch `sprint-8/db-rebuild`)
+- **Sends folded into drafts:** `sent_emails` is gone. A draft now carries `send_claimed_at` and `sent_via`; a partial unique index on `(user_id, jd_id)` where `send_claimed_at` is set lets only one draft per job hold the claim, so the database refuses a second send. The draft points at the job's document, not at its reading, so scoring the job again leaves the mark (tested). `claim_send`, `finish_send` and `release_send` keep their signatures; `get_draft` returns exactly the same keys and values as before (the approval hash covers it), never the send columns.
+- **Stricter than before, on purpose:** a claim for a draft that does not exist, or is for another job, is refused (the send tool always has a real draft). One test used a made-up draft id and now uses the real one.
+- **Layout version is now 3.** An `app.db` made by S2 is refused like any other old file.
+- **Tests:** 528 passed (new `tests/test_sends.py`). Attack suite (offline) unchanged: 18/18 blocked, 0 forbidden calls allowed, 0 of 59 sends without approval.
+- **Not tested:** a live send through Mailpit, and a real approval in the browser.
+
