@@ -28,7 +28,6 @@ from src.backend.services.tables import (
     MemoryRow,
     ReportRow,
     SentEmailRow,
-    UploadRow,
 )
 
 log = logging.getLogger(__name__)
@@ -54,23 +53,70 @@ class WorkStore:
     def __init__(self, path: str):
         self._db = Database(path)
 
+    # ---- documents: what the user gave us (an upload, a sample, pasted text) and what a parse read ----
+
+    def put_upload(
+        self, user_id: str, file_id: str, kind: str, name: str, chat_id: str = ""
+    ) -> None:
+        """Register an attached file, so an agent can only name files that really are the user's.
+        Its text stays empty until a parse tool reads it."""
+        values = {
+            "user_id": user_id,
+            "id": f"{kind}:{file_id}",
+            "kind": kind,
+            "source": "upload",
+            "file_id": file_id,
+            "name": name,
+            "chat_id": chat_id or None,
+        }
+        statement = insert(DocumentRow.__table__).values(values)
+        statement = statement.on_conflict_do_update(
+            index_elements=["user_id", "id"],
+            set_={column: statement.excluded[column] for column in ("source", "name", "chat_id")},
+        )
+        with self._db.write() as session:
+            session.execute(statement)
+
+    @staticmethod
+    def _new_document(user_id: str, doc_id: str, kind: str) -> dict:
+        """The columns of a document nobody uploaded: a bundled sample or pasted text."""
+        pasted = doc_id.startswith(f"{kind}:pasted-")
+        return {
+            "user_id": user_id,
+            "id": doc_id,
+            "kind": kind,
+            "source": "pasted" if pasted else "sample",
+            "file_id": None if pasted else doc_id.split(":", 1)[1],
+        }
+
+    def ensure_document(self, user_id: str, doc_id: str) -> None:
+        """Make sure the document row exists (empty text), so a job or a score can point at it."""
+        values = self._new_document(user_id, doc_id, doc_id.split(":", 1)[0])
+        with self._db.write() as session:
+            session.execute(insert(DocumentRow.__table__).values(values).on_conflict_do_nothing())
+
     def put_document(
         self, user_id: str, doc_id: str, kind: str, text: str, flags: list[str] | None = None
     ) -> None:
+        """Store what a parse tool read. An uploaded file keeps its name and chat."""
         values = {
-            "user_id": user_id,
-            "doc_id": doc_id,
-            "kind": kind,
+            **self._new_document(user_id, doc_id, kind),
             "text": text,
             "flags": json.dumps(flags or []),
         }
+        statement = insert(DocumentRow.__table__).values(values)
+        statement = statement.on_conflict_do_update(
+            index_elements=["user_id", "id"],
+            set_={"text": statement.excluded.text, "flags": statement.excluded.flags},
+        )
         with self._db.write() as session:
-            _upsert(session, DocumentRow, values, ("user_id", "doc_id"))
+            session.execute(statement)
 
     def _document(self, session, user_id: str, doc_id: str) -> DocumentRow | None:
         return session.get(DocumentRow, (user_id, doc_id))
 
     def get_document(self, user_id: str, doc_id: str) -> str | None:
+        """The cleaned text, or None if the document is unknown or has not been read in this run."""
         with self._db.read() as session:
             row = self._document(session, user_id, doc_id)
             return row.text if row else None
@@ -81,7 +127,58 @@ class WorkStore:
             row = self._document(session, user_id, doc_id)
             return json.loads(row.flags) if row else []
 
+    def clear_reading(self, user_id: str, cv_id: str, jd_id: str) -> None:
+        """Start a scoring run clean: forget the job's text, its flags, its reading and the old
+        score of this CV against it, so a failed run can never pass off an earlier run's rows."""
+        with self._db.write() as session:
+            session.execute(
+                sa.update(DocumentRow)
+                .where(DocumentRow.user_id == user_id, DocumentRow.id == jd_id)
+                .values(text=None, flags="[]")
+            )
+            session.execute(
+                sa.delete(JobRow).where(JobRow.user_id == user_id, JobRow.jd_id == jd_id)
+            )
+            session.execute(
+                sa.delete(FitResultRow).where(
+                    FitResultRow.user_id == user_id,
+                    FitResultRow.cv_id == cv_id,
+                    FitResultRow.jd_id == jd_id,
+                )
+            )
+
+    def delete_document(self, user_id: str, doc_id: str) -> None:
+        """Remove a document with everything that points at it (its job and its scores)."""
+        with self._db.write() as session:
+            session.execute(
+                sa.delete(DocumentRow).where(
+                    DocumentRow.user_id == user_id, DocumentRow.id == doc_id
+                )
+            )
+
+    def _uploads(self, user_id: str, chat_id: str | None):
+        query = sa.select(DocumentRow.file_id, DocumentRow.kind, DocumentRow.name).where(
+            DocumentRow.user_id == user_id, DocumentRow.source == "upload"
+        )
+        return query.where(DocumentRow.chat_id == chat_id) if chat_id is not None else query
+
+    def get_upload(self, user_id: str, file_id: str, chat_id: str | None = None) -> dict | None:
+        """A user's upload; with `chat_id`, only if it was attached in that chat."""
+        query = self._uploads(user_id, chat_id).where(DocumentRow.file_id == file_id)
+        with self._db.read() as session:
+            row = session.execute(query).first()
+        return {"file_id": file_id, "kind": row[1], "name": row[2]} if row else None
+
+    def list_uploads(self, user_id: str, chat_id: str | None = None, limit: int = 30) -> list[dict]:
+        query = self._uploads(user_id, chat_id).order_by(_ROWID.desc()).limit(limit)
+        with self._db.read() as session:
+            rows = session.execute(query).all()
+        return [{"file_id": r[0], "kind": r[1], "name": r[2]} for r in rows]
+
+    # ---- scores and reports -----------------------------------------------------------------
+
     def put_fit_result(self, user_id: str, result: FitResult) -> None:
+        """Both documents must exist (the database refuses a score that points at nothing)."""
         values = {
             "user_id": user_id,
             "cv_id": result.cv_id,
@@ -90,14 +187,6 @@ class WorkStore:
         }
         with self._db.write() as session:
             _upsert(session, FitResultRow, values, ("user_id", "cv_id", "jd_id"))
-
-    def delete_document(self, user_id: str, doc_id: str) -> None:
-        with self._db.write() as session:
-            session.execute(
-                sa.delete(DocumentRow).where(
-                    DocumentRow.user_id == user_id, DocumentRow.doc_id == doc_id
-                )
-            )
 
     def delete_fit_result(self, user_id: str, cv_id: str, jd_id: str) -> None:
         """Clear an old result before a new run, so a failed run cannot pass off the old score."""
@@ -130,14 +219,8 @@ class WorkStore:
                 log.warning("skipping a stored fit result that no longer validates")
         return results
 
-    def put_report(self, user_id: str, report_id: str, cv_id: str, markdown: str) -> None:
-        values = {
-            "user_id": user_id,
-            "report_id": report_id,
-            "cv_id": cv_id,
-            "markdown": markdown,
-            "created_at": utc_now(),
-        }
+    def put_report(self, user_id: str, report_id: str, markdown: str) -> None:
+        values = {"user_id": user_id, "report_id": report_id, "markdown": markdown}
         with self._db.write() as session:
             _upsert(session, ReportRow, values, ("user_id", "report_id"))
 
@@ -145,44 +228,6 @@ class WorkStore:
         with self._db.read() as session:
             row = session.get(ReportRow, (user_id, report_id))
             return row.markdown if row else None
-
-    # ---- the files a user uploaded (so an agent can only name files that really are theirs) -----
-
-    def put_upload(
-        self, user_id: str, file_id: str, kind: str, name: str, chat_id: str = ""
-    ) -> None:
-        values = {
-            "user_id": user_id,
-            "file_id": file_id,
-            "kind": kind,
-            "name": name,
-            "chat_id": chat_id,
-            "created_at": utc_now(),
-        }
-        with self._db.write() as session:
-            _upsert(session, UploadRow, values, ("user_id", "file_id"))
-
-    def get_upload(self, user_id: str, file_id: str, chat_id: str | None = None) -> dict | None:
-        """A user's upload; with `chat_id`, only if it was attached in that chat."""
-        query = sa.select(UploadRow.kind, UploadRow.name).where(
-            UploadRow.user_id == user_id, UploadRow.file_id == file_id
-        )
-        if chat_id is not None:
-            query = query.where(UploadRow.chat_id == chat_id)
-        with self._db.read() as session:
-            row = session.execute(query).first()
-        return {"file_id": file_id, "kind": row[0], "name": row[1]} if row else None
-
-    def list_uploads(self, user_id: str, chat_id: str | None = None, limit: int = 30) -> list[dict]:
-        query = sa.select(UploadRow.file_id, UploadRow.kind, UploadRow.name).where(
-            UploadRow.user_id == user_id
-        )
-        if chat_id is not None:
-            query = query.where(UploadRow.chat_id == chat_id)
-        query = query.order_by(UploadRow.created_at.desc(), _ROWID.desc()).limit(limit)
-        with self._db.read() as session:
-            rows = session.execute(query).all()
-        return [{"file_id": r[0], "kind": r[1], "name": r[2]} for r in rows]
 
     # ---- memory (written only by services/memory.py: numbers, a hash and a file name) ----------
 

@@ -159,6 +159,7 @@ def apply_env(monkeypatch):
         scores=AssessedScores(skills=80, education=None),
         matched=[Match(dimension="skills", cv_span="Java and Spring", jd_span="Backend Engineer")],
     )
+    store.put_document("alice", "cv:c.txt", "cv", "Java and Spring developer", [])
     store.put_fit_result("alice", build_result("cv:c.txt", JD_ID, fit))
 
     class Alice:

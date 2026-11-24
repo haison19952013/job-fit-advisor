@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from sqlalchemy import create_engine, event
 from sqlmodel import Session, SQLModel
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: uploads merged into documents, foreign keys along the document chain
 BUSY_WAIT_MS = 5000
 
 

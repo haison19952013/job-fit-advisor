@@ -93,6 +93,7 @@ async def run_scoring(
     cv_id, jd_id = f"cv:{cv_file}", f"jd:{jd_file}"
     get_store().delete_fit_result(user_id, cv_id, jd_id)  # an old score must not pass as this run's
     if spec is not None:
+        get_store().ensure_document(user_id, jd_id)  # the job points at its document
         get_store().put_job(user_id, jd_id, spec)
     app = App(
         name="scoring",
