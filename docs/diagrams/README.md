@@ -11,5 +11,5 @@ truth, so regenerate a diagram rather than edit it.
 | [workflow-harness-tool-call.html](workflow-harness-tool-call.html) | The six harness steps on one tool call, and where a call is refused | 2026-11-22 |
 | [sequence-apply-approval.html](sequence-apply-approval.html) | Applying to a job: draft, approval card, one-time approval, send | 2026-11-22 |
 | [workflow-fit-scoring.html](workflow-fit-scoring.html) | How a CV is scored against a job (scoring v2: periods, experience by code, core requirement) | 2026-11-24 |
-| [erd-data-model.html](erd-data-model.html) | The application database (`app.db`) | 2026-11-22 |
+| [erd-data-model.html](erd-data-model.html) | The application database (`app.db`, layout 3): the document chain with its foreign keys, and what is kept apart on purpose. Generated from `src/backend/services/tables.py` | 2026-11-24 |
 | [erd-sessions-db.html](erd-sessions-db.html) | The chat history database (`sessions.db`) | 2026-11-22 |

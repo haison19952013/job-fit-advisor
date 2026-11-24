@@ -435,3 +435,16 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Tests:** 520 passed. New `tests/test_store_chain.py`: links refused, cross-user link refused, cascade, the kind/id rule, a clean start keeps other CVs' scores, re-reading a CV keeps its scores (the replace-on-conflict regression), uploads vs samples vs pasted text, and an isolation test for every store method (a new public method without an entry fails). Attack suite (offline): 18/18 blocked, 0 forbidden calls allowed, 0 of 59 sends without approval, as before.
 - **Not tested:** a live backend run and browser pages on the new layout; a real scoring run through the model.
 
+## Database rebuild, checkpoint S3 (2026-11-24, branch `sprint-8/db-rebuild`)
+- **Sends folded into drafts:** `sent_emails` is gone. A draft now carries `send_claimed_at` and `sent_via`; a partial unique index on `(user_id, jd_id)` where `send_claimed_at` is set lets only one draft per job hold the claim, so the database refuses a second send. The draft points at the job's document, not at its reading, so scoring the job again leaves the mark (tested). `claim_send`, `finish_send` and `release_send` keep their signatures; `get_draft` returns exactly the same keys and values as before (the approval hash covers it), never the send columns.
+- **Stricter than before, on purpose:** a claim for a draft that does not exist, or is for another job, is refused (the send tool always has a real draft). One test used a made-up draft id and now uses the real one.
+- **Layout version is now 3.** An `app.db` made by S2 is refused like any other old file.
+- **Tests:** 528 passed (new `tests/test_sends.py`). Attack suite (offline) unchanged: 18/18 blocked, 0 forbidden calls allowed, 0 of 59 sends without approval.
+- **Not tested:** a live send through Mailpit, and a real approval in the browser.
+
+## Database rebuild, checkpoint S4 (2026-11-24, branch `sprint-8/db-rebuild`)
+- **Diagram:** `docs/diagrams/erd-data-model.html` is regenerated for the new layout (seven app.db tables plus the ADK session link; the document chain with its foreign keys; what is kept apart on purpose). It is pinned to the S3 commit (`942d374`); all ten source references verified. The input tables (`documents`, `jobs`) sit in the middle, with scoring on the left, the draft and send claim above, and governance and the session link on the right. Its four automated gates passed with no crossings or long routes flagged; **not visually reviewed**.
+- **Docs:** `src/SPEC.md` (app.db row), `CLAUDE.md` (database bullet), `docs/plan.md` (item 16: no separate uploads table), `docs/adk_notes.md` (SQLModel trial findings), `docs/diagrams/README.md`.
+- **Whole rebuild, as measured:** ten tables in three files became eight tables in one schema file (`tables.py`) opened by one module (`database.py`); no migration code; a layout version (3) in the file; an old file is refused and never changed; foreign keys along the chain; the one-send claim is a column of drafts. 528 tests; attack suite unchanged.
+- **Not done / not tested:** a live backend and browser run on the new layout; a real scoring run and a real send through Mailpit; per-user deletion of data (not added: no caller; the cascades make it a small method later).
+
