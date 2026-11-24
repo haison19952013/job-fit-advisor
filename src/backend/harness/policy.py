@@ -21,7 +21,15 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     # `memory:note` lets it save a short note the user said about themselves (tools/memory_tools.py);
     # the harness refuses a note that does not quote the user. It is not `memory:write`.
     "advisor": frozenset(
-        {"db:read", "fit:write", "approval:request", "memory:read", "memory:note", "web:search"}
+        {
+            "db:read",
+            "fit:write",
+            "approval:request",
+            "memory:read",
+            "memory:note",
+            "web:search",
+            "chat:suggest",
+        }
     ),
     "analyst": frozenset(
         {"cv:read", "jd:read", "db:read", "fit:write", "report:write", "memory:read"}

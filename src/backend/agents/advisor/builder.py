@@ -18,6 +18,7 @@ from src.backend.tools.chat_tools import (
     list_my_files,
     memory_read,
     prepare_application,
+    suggest_next_steps,
 )
 from src.backend.tools.memory_tools import recall, remember
 
@@ -48,6 +49,12 @@ How the chat works:
   with request "apply": that agent writes the draft and the user is asked to approve it. You cannot
   send email and you cannot choose a recipient. Say an email was sent only if job_application
   reports sent: true; the user's approval does that, not you. If the user rejects it, say so.
+- Next-step buttons: when the user has a clear next action, call suggest_next_steps once with one to
+  three steps, after your other tools and before your final answer. `label` is short ("Open the
+  report"), `query` is what the user would type ("Show me the full report"). Offer only what you can
+  do (scoring, the report, company research, an application, earlier scores), not what you already
+  did, and not when you are asking the user a question. Never offer a step that saves a note about
+  the user or sends an email: those happen only from the user's own words and approval.
 - If files are missing, ask the user to attach them. If a tool returns an error, explain it simply.
 """
 
@@ -112,6 +119,7 @@ def build_chat_agent(
             get_report,
             memory_read,
             prepare_application,
+            suggest_next_steps,
             *([remember, recall] if memory else []),
         ],
         sub_agents=list(sub_agents),

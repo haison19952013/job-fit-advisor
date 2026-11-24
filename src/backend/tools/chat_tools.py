@@ -13,6 +13,10 @@ never sends anything.
 - `memory_read`: what the user scored before (names, scores and counts; no document text).
 - `get_report`: the report text for follow-up questions, wrapped as untrusted data (it quotes
   the candidate's CV and the postings).
+- `suggest_next_steps`: up to a few buttons under the reply (a short label and the message it
+  sends). It only returns what it was given, checked; the Chat page draws the buttons. A click
+  sends the message as if typed, so a message the advisor offered never counts as the user's own
+  words for a long-term note (adk_plugins/harness_plugin.py `_user_text`).
 - `prepare_application`: confirm a scored job can be applied to and remember it for this chat
   (state `jd_file`: set by this code, never by the model). It sends nothing; the Advisor then calls
   `job_application`, whose send is held for the user's approval.
@@ -38,11 +42,31 @@ from src.backend.services import memory
 from src.backend.services.report import rank
 from src.backend.services.store import get_store
 from src.backend.tools.application_tools import _verified_recipient
+from src.backend.tools.memory_tools import LINK, LONG_NUMBER
 from src.config import settings
 
 _FILE_ID = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$"
 _REPORT_ID = r"^[0-9a-f]{32}$"
 _REPORT_ANSWER = re.compile(r"report_id: ([0-9a-f]{32})")
+
+
+class NextStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=2, max_length=settings.limits.suggestion_label_chars)
+    query: str = Field(min_length=3, max_length=settings.limits.suggestion_query_chars)
+
+    @field_validator("label", "query")
+    @classmethod
+    def _plain(cls, text: str) -> str:
+        # a button must not smuggle a link, an address or an identifier into the next message
+        if LINK.search(text) or LONG_NUMBER.search(text):
+            raise ValueError("no link, email address or long number in a suggestion")
+        return text
+
+
+class SuggestArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    steps: list[NextStep] = Field(min_length=1, max_length=settings.limits.max_suggestions)
 
 
 class NoArgs(BaseModel):
@@ -126,6 +150,14 @@ def prepare_application(jd_file: str, tool_context: ToolContext | None = None) -
     return {"ready": True, "jd_file": jd_file, "job": upload["name"]}
 
 
+def suggest_next_steps(steps: list[dict]) -> dict:
+    """Offer the user up to three next steps as buttons under your reply. Each step has a short
+    `label` (what the button says) and a `query` (the message it sends, written as the user would
+    say it), for example [{"label": "Open the report", "query": "Show me the full report"}]. Call
+    this once, after your other tools and before your final answer."""
+    return {"steps": steps}
+
+
 def make_score_jobs(harness: Harness):
     """`score_jobs` bound to the harness that checks the pipeline steps it starts."""
 
@@ -187,6 +219,14 @@ def make_score_jobs(harness: Harness):
 
 
 def register_chat_tools(registry: ToolRegistry) -> None:
+    registry.register(
+        ToolSpec(
+            "suggest_next_steps",
+            SuggestArgs,
+            frozenset({"chat:suggest"}),
+            rate_limit=rate_limit("suggest_next_steps"),
+        )
+    )
     registry.register(
         ToolSpec(
             "list_my_files", NoArgs, frozenset({"db:read"}), rate_limit=rate_limit("list_my_files")

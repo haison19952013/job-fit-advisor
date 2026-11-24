@@ -68,7 +68,7 @@ def model_error(events: list[dict]) -> str | None:
 
 def advisor_reply(events: list[dict]) -> dict:
     """What the page needs from the advisor's events: {"text", "report_id", "confirmation",
-    "apply_name", "error"}: its reply, the id of a report it just built (shown under the reply), the
+    "apply_name", "error", "suggestions"}: its reply, the id of a report it just built (shown under the reply), the
     approval request if the Application agent paused the turn to ask the user to approve its draft
     (see `find_confirmation`), the name of the job that application is for, and the model error
     code when it answered with nothing."""
@@ -79,6 +79,7 @@ def advisor_reply(events: list[dict]) -> dict:
         "report_id": results.get("score_jobs", {}).get("report_id"),
         "confirmation": find_confirmation(events),
         "apply_name": results.get("prepare_application", {}).get("job"),
+        "suggestions": results.get("suggest_next_steps", {}).get("steps", []),
     }
 
 
