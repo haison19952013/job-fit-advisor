@@ -24,6 +24,7 @@ from src.backend.api.middleware import ApiKeyAuthMiddleware
 from src.backend.harness.users import UserStore
 from src.backend.ops.readiness import readiness
 from src.backend.ops.tracing import setup_tracing
+from src.backend.services.database import check_file
 from src.backend.services.vector_memory import notes
 from src.config import settings
 
@@ -76,7 +77,10 @@ def create_app(apps: dict[str, App] | None = None) -> FastAPI:
     return backend
 
 
-app = create_app()
-
 if __name__ == "__main__":
+    # An app.db from another layout stops the start with a plain message (nothing is changed).
+    if problem := check_file(settings.app_db):
+        raise SystemExit(f"Cannot start: {problem}")
     uvicorn.run("src.backend.app:app", host="127.0.0.1", port=8000)
+else:
+    app = create_app()

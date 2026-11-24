@@ -231,27 +231,3 @@ def test_the_approvals_route_gives_each_row_a_time_and_its_chat(client):
     rows = client.get("/approvals", headers=ALICE).json()
     row = next(r for r in rows if r["trace_id"] == sid)
     assert row["kind"] == "approval" and "T" in row["ts"]
-
-
-def test_an_old_approvals_table_gets_the_chat_column_when_it_is_opened(tmp_path):
-    import sqlite3
-
-    from src.backend.services.approvals import SqliteApprovalStore
-
-    path = str(tmp_path / "old.db")
-    old = sqlite3.connect(path)
-    old.execute(
-        "CREATE TABLE tool_approvals (id TEXT NOT NULL, user_id TEXT NOT NULL, tool TEXT NOT NULL,"
-        " payload_hash TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',"
-        " created_at REAL NOT NULL, expires_at REAL NOT NULL, decided_at REAL,"
-        " PRIMARY KEY (id, user_id))"
-    )
-    old.execute(
-        "INSERT INTO tool_approvals VALUES ('c', 'alice', 'send', 'h', '{}', 'pending', 1, 9e9, NULL)"
-    )
-    old.commit()
-    old.close()
-    store = SqliteApprovalStore(path)
-    assert store.list_for_user("alice")[0]["trace_id"] is None  # old rows have no chat
-    store.create("c2", "alice", "send", "h", {}, 900, trace_id="abc")
-    assert store.list_for_user("alice", trace_id="abc")[0]["id"] == "c2"

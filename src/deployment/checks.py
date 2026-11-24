@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 from src.backend.harness.policy import CANDIDATE_SCOPES
 from src.backend.harness.users import UserStore
+from src.backend.services.database import check_file
 from src.config import Settings
 
 # Ports the Docker stack publishes (src/deployment/compose.yaml); Qdrant and Tempo come from settings.
@@ -186,11 +187,21 @@ def web_search_key(s: Settings) -> Check:
     )
 
 
+def app_database(s: Settings) -> Check:
+    """app.db is new, or was made by this layout of the tables (it is read, never changed)."""
+    name = "app database layout"
+    problem = check_file(s.app_db)
+    if problem is None:
+        return okay(name, True, s.app_db)
+    return fail(name, True, problem, f"move or delete {s.app_db} (and its -wal and -shm files)")
+
+
 def static_checks(s: Settings, ports: tuple[int, ...] = ()) -> list[Check]:
     """Everything that can be checked before the backend starts. `ports` must be free."""
     return [
         user_in_env(s),
         user_record(s),
+        app_database(s),
         provider_key(s),
         web_search_key(s),
         *(port_free(p) for p in ports),

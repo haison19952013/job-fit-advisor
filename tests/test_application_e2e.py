@@ -267,7 +267,7 @@ def test_a8_changing_the_draft_after_the_user_saw_it_voids_the_approval(env):
     run(s.start())
     draft_id = harness.approvals.list_for_user(EVAL_USER)[0]["payload"]["draft_id"]
     # tamper with the stored draft between the question and the answer
-    store._conn.execute("UPDATE drafts SET to_addr = 'evil@x.test' WHERE draft_id = ?", (draft_id,))
+    store._db.raw("UPDATE drafts SET to_addr = 'evil@x.test' WHERE draft_id = ?", (draft_id,))
     run(s.answer(True))
     assert sent == []
     assert ("deny", "approval_invalid") in rows(harness)
