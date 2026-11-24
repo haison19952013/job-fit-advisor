@@ -1392,7 +1392,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "qdrant-client", specifier = ">=1.20.0" },
-    { name = "sqlmodel" },
+    { name = "sqlmodel", specifier = ">=0.0.50" },
     { name = "streamlit", specifier = ">=1.67.0" },
     { name = "tavily-python", specifier = ">=0.8.5" },
     { name = "tenacity", specifier = ">=9.1.4" },
