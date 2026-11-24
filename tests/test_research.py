@@ -215,3 +215,26 @@ def test_researcher_sub_agent_runs_under_its_own_identity(harness, monkeypatch):
         ("researcher", "get_company_profile"),
     }
     assert not [r for r in rows if r["decision"] == "deny"]
+
+
+def test_a_fact_says_who_states_it_and_old_snapshots_still_load():
+    from src.backend.schemas.contracts import CompanySnapshot
+
+    old = CompanySnapshot.model_validate_json(SNAPSHOT)  # no kind or topic: still valid
+    assert old.facts[0].kind == "unknown" and old.facts[0].topic == "other"
+    new = CompanySnapshot.model_validate_json(
+        '{"company": "X", "facts": [{"claim": "c", "source": "s", "kind": "third_party",'
+        ' "topic": "news"}]}'
+    )
+    assert new.facts[0].kind == "third_party" and new.facts[0].topic == "news"
+    with pytest.raises(ValueError):
+        CompanySnapshot.model_validate_json(
+            '{"company": "X", "facts": [{"claim": "c", "source": "s", "kind": "rumour"}]}'
+        )
+
+
+def test_the_researcher_instruction_asks_for_the_candidate_topics():
+    from src.backend.agents.researcher.builder import INSTRUCTION
+
+    for word in ("tech_and_data", "company_stated", "12 months", "unknowns"):
+        assert word in INSTRUCTION
