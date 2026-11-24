@@ -117,16 +117,49 @@ def test_invalid_provider_rejected(tmp_path):
 def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
     from google.adk.models.lite_llm import LiteLlm
 
-    s = _settings(tmp_path, file_json={**COMMITTED, "openrouter_reasoning": False})
+    s = _settings(tmp_path, file_json={**COMMITTED, "openrouter_reasoning_effort": "off"})
     assert s.build_llm("gemini") == s.gemini_model
     llm = s.build_llm("openrouter")
     assert isinstance(llm, LiteLlm) and llm.model == s.openrouter_model
     # with reasoning off, the request says so, so replies stay clean JSON
     assert llm._additional_args["extra_body"] == {"reasoning": {"enabled": False}}
     on = _settings(
-        tmp_path, "OPENROUTER_REASONING=true\n", {**COMMITTED, "openrouter_reasoning": False}
+        tmp_path,
+        "OPENROUTER_REASONING_EFFORT=default\n",
+        {**COMMITTED, "openrouter_reasoning_effort": "off", "openrouter_reasoning_hide": False},
     )
-    assert "extra_body" not in on.build_llm("openrouter")._additional_args
+    assert (
+        "extra_body" not in on.build_llm("openrouter")._additional_args
+    )  # the model's own default
+
+
+@pytest.mark.parametrize(
+    "effort, hide, sent",
+    [
+        ("default", False, {}),
+        ("default", True, {"exclude": True}),
+        ("off", False, {"enabled": False}),
+        ("off", True, {"enabled": False}),  # nothing to hide when it does not reason
+        ("low", False, {"effort": "low"}),
+        ("high", True, {"effort": "high", "exclude": True}),
+        ("xhigh", False, {"effort": "xhigh"}),
+    ],
+)
+def test_the_reasoning_request_follows_effort_and_hide(tmp_path, effort, hide, sent):
+    s = _settings(
+        tmp_path,
+        file_json={
+            **COMMITTED,
+            "openrouter_reasoning_effort": effort,
+            "openrouter_reasoning_hide": hide,
+        },
+    )
+    assert s.openrouter_reasoning_request() == sent
+
+
+def test_an_unknown_reasoning_effort_is_refused(tmp_path):
+    with pytest.raises(ValueError):
+        _settings(tmp_path, "OPENROUTER_REASONING_EFFORT=extreme\n")
 
 
 def test_gemini_key_accepts_google_api_key_alias(tmp_path):

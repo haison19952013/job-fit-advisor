@@ -2,7 +2,8 @@
   "llm_provider": "gemini",
   "gemini_model": "gemini-3.5-flash",
   "openrouter_model": "openrouter/openai/gpt-6-luna",
-  "openrouter_reasoning": true,
+  "openrouter_reasoning_effort": "default",
+  "openrouter_reasoning_hide": false,
 
   "users_file": "data/users.json",
   "backend_url": "http://127.0.0.1:8000",
