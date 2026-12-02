@@ -5,6 +5,7 @@
  */
 
 import type { AdkEvent } from "./events";
+import { ApprovalView } from "./schemas";
 import { readTurn } from "./sse";
 
 export const REQUESTED_WITH = { "X-Requested-With": "job-fit-web" } as const;
@@ -71,6 +72,10 @@ export type ChatApi = {
   /** Send a message; every event goes to `onEvent` as it arrives; the events are returned at the end. */
   stream(sessionId: string, message: string, onEvent: (event: AdkEvent) => void): Promise<AdkEvent[]>;
   lastTurn(sessionId: string): Promise<LastTurnAnswer>;
+  /** What the approval request would send, and whether it is still pending. */
+  approval(approvalId: string): Promise<ApprovalView>;
+  /** The user's yes or no to the request the chat is paused on; returns the advisor's last words. */
+  confirm(sessionId: string, callId: string, confirmed: boolean): Promise<string>;
   report(reportId: string): Promise<string>;
 };
 
@@ -101,6 +106,19 @@ export const chatApi: ChatApi = {
   async lastTurn(sessionId) {
     const body = (await (await call(`/api/chat/${sessionId}/last-turn`)).json()) as LastTurnAnswer;
     return { running: body.running, events: body.events };
+  },
+  async approval(approvalId) {
+    return ApprovalView.parse(await (await call(`/api/approvals/${encodeURIComponent(approvalId)}`)).json());
+  },
+  async confirm(sessionId, callId, confirmed) {
+    // one attempt only: a second answer would be a second decision
+    const response = await call(`/api/chat/${sessionId}/confirm`, {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ call_id: callId, confirmed }),
+    });
+    const body: unknown = await response.json();
+    return typeof body === "object" && body !== null && "text" in body && typeof body.text === "string" ? body.text : "";
   },
   async report(reportId) {
     return (await call(`/api/reports/${reportId}`)).text();

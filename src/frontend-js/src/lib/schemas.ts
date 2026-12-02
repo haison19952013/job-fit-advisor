@@ -120,3 +120,22 @@ export const Ranking = z.array(RankingRow);
 export const Suggestion = z.object({ label: z.string(), query: z.string() });
 export type Suggestion = z.infer<typeof Suggestion>;
 export const Suggestions = z.array(Suggestion);
+
+/**
+ * What an approval request would send, as the card shows it. Only these three strings: anything else in the
+ * payload stays on the server. A payload without a `to` and a `subject` is not a draft the card can show.
+ */
+export const ApprovalDraft = z.object({
+  to: z.string(),
+  subject: z.string(),
+  body: z.string().default(""),
+});
+export type ApprovalDraft = z.infer<typeof ApprovalDraft>;
+
+/** The answer of `GET /api/approvals/[id]`: one approval, reduced to what the card needs. */
+export const ApprovalView = z.object({
+  status: ApprovalStatus,
+  expires_at: isoTime,
+  draft: ApprovalDraft.nullable(),
+});
+export type ApprovalView = z.infer<typeof ApprovalView>;

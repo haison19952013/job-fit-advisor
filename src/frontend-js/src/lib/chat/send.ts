@@ -66,6 +66,33 @@ export async function sendMessage({ api, sessionId, outgoing, dispatch, onSessio
 }
 
 /**
+ * Send the user's yes or no to the approval request in message `index`. The paused turn resumes and its last
+ * words replace the card. A failure keeps the card locked (the answer may or may not have registered, so it is
+ * never sent twice) and says what to do.
+ */
+export async function answerApproval(
+  api: ChatApi,
+  sessionId: string,
+  index: number,
+  callId: string,
+  confirmed: boolean,
+  dispatch: (action: ChatAction) => void,
+): Promise<void> {
+  dispatch({ type: "answering" });
+  try {
+    const text = await api.confirm(sessionId, callId, confirmed);
+    dispatch({ type: "answered", index, text: text || "(no answer)" });
+  } catch (error) {
+    const why = error instanceof ApiProblem ? error.message : "The server could not be reached.";
+    dispatch({
+      type: "answer_failed",
+      index,
+      text: `${why} Reload this chat to see whether your answer was received, or check the Logs page.`,
+    });
+  }
+}
+
+/**
  * Check on a turn that was running when the page was left. Returns true while it is still running; when it
  * has finished, the reply (or the "ended without an answer" message) is dispatched and it returns false.
  */

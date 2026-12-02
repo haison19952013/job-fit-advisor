@@ -34,6 +34,12 @@ function api(over: Partial<ChatApi> = {}): ChatApi {
     }),
     lastTurn: vi.fn(async () => ({ running: false, events: [said("Finished while away")] })),
     report: vi.fn(async () => "# Report\n\nA fine match."),
+    approval: vi.fn(async () => ({
+      status: "pending" as const,
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+      draft: { to: "jobs@acme.test", subject: "Application: Backend", body: "Dear team,\nI am keen." },
+    })),
+    confirm: vi.fn(async () => "Sent. Good luck!"),
     ...over,
   };
 }
@@ -256,16 +262,6 @@ describe("the chat", () => {
       <ChatView init={{ sessionId: ID, waiting: false, messages: [{ role: "assistant", text: "x", reportId: ID }] }} api={fake} />,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("Not found.");
-  });
-
-  it("explains a paused approval without a card yet", () => {
-    render(
-      <ChatView
-        init={{ sessionId: ID, waiting: false, messages: [{ role: "assistant", text: "Draft ready.", approval: { job: "Backend at Acme" } }] }}
-        api={api()}
-      />,
-    );
-    expect(screen.getByText(/Waiting for your approval to apply to Backend at Acme/)).toBeInTheDocument();
   });
 
   it("renders the user's words as text, not markup", () => {

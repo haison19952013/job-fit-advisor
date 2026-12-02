@@ -6,7 +6,7 @@ import { Composer } from "@/components/chat/composer";
 import { MessageList } from "@/components/chat/message-list";
 import { type ChatApi, chatApi } from "@/lib/browser";
 import { type ChatMessage, initialState, isPending, reduce } from "@/lib/chat/reducer";
-import { checkLastTurn, type Outgoing, sendMessage } from "@/lib/chat/send";
+import { answerApproval, checkLastTurn, type Outgoing, sendMessage } from "@/lib/chat/send";
 import { publish } from "@/lib/chat/session-store";
 
 export type ChatInit = { sessionId: string | null; messages: ChatMessage[]; waiting: boolean };
@@ -74,6 +74,13 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
   // a next-step button sends its message exactly as the advisor offered it
   const pick = useCallback((query: string) => send({ text: query, files: [], choice: "auto" }), [send]);
 
+  const answer = useCallback(
+    (index: number, callId: string, confirmed: boolean) => {
+      if (state.sessionId && !isPending(state)) void answerApproval(api, state.sessionId, index, callId, confirmed, dispatch);
+    },
+    [api, state],
+  );
+
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-3xl flex-col gap-4">
       <header>
@@ -90,6 +97,8 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
           waiting={state.phase === "waiting"}
           pending={pending}
           onPick={pick}
+          onAnswer={answer}
+          sessionId={state.sessionId}
           api={api}
         />
         <div ref={bottom} />

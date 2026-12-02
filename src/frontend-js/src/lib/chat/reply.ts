@@ -7,7 +7,7 @@ export type ReplyBody = {
   reportId?: string;
   ranking?: RankingRow[];
   /** The Application agent paused the turn for the user's approval; `job` is what it is for. */
-  approval?: { job: string };
+  approval?: { job: string; callId: string | null; approvalId: string | null };
   suggestions?: Suggestion[];
 };
 
@@ -29,7 +29,12 @@ export function buildReply(events: AdkEvent[]): ReplyBody {
   const ranking = Ranking.safeParse(toolResults(events).score_jobs?.ranking);
   if (ranking.success && ranking.data.length > 0) reply.ranking = ranking.data;
   if (turn.confirmation) {
-    reply.approval = { job: typeof turn.apply_name === "string" && turn.apply_name ? turn.apply_name : "this job" };
+    const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+    reply.approval = {
+      job: text(turn.apply_name) ?? "this job",
+      callId: text(turn.confirmation.call_id),
+      approvalId: text(turn.confirmation.approval_id),
+    };
   }
   const suggestions = Suggestions.safeParse(turn.suggestions);
   if (suggestions.success && suggestions.data.length > 0) reply.suggestions = suggestions.data;

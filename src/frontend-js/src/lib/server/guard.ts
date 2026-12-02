@@ -11,6 +11,9 @@ export const SESSION_ID = /^[0-9a-f]{32}$/;
 export const REPORT_ID = /^[0-9a-f]{32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const CALL_ID = /^[A-Za-z0-9_-]{1,100}$/; // the backend's pattern for an approval id and an ADK call id
+
+export const isCallId = (value: string) => CALL_ID.test(value);
 export const isSessionId = (value: string) => SESSION_ID.test(value);
 export const isReportId = (value: string) => REPORT_ID.test(value);
 export const isNoteId = (value: string) => UUID.test(value);
