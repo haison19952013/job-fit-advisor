@@ -1,0 +1,32 @@
+{
+  "name": "hand_content_and_parts_missing_or_null",
+  "events": [
+    {},
+    {
+      "content": null
+    },
+    {
+      "content": {
+        "parts": null
+      }
+    }
+  ],
+  "sse": "data: {}\n\ndata: {\"content\": null}\n\ndata: {\"content\": {\"parts\": null}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      [],
+      [],
+      []
+    ]
+  }
+}

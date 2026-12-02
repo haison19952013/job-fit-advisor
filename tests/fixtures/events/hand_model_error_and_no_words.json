@@ -1,0 +1,25 @@
+{
+  "name": "hand_model_error_and_no_words",
+  "events": [
+    {
+      "author": "advisor",
+      "errorCode": "PROHIBITED_CONTENT"
+    }
+  ],
+  "sse": "data: {\"author\": \"advisor\", \"errorCode\": \"PROHIBITED_CONTENT\"}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": "PROHIBITED_CONTENT",
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      []
+    ]
+  }
+}

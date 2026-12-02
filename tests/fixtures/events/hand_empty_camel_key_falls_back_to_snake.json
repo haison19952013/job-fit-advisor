@@ -1,0 +1,38 @@
+{
+  "name": "hand_empty_camel_key_falls_back_to_snake",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {},
+            "function_call": {
+              "name": "recall"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionCall\": {}, \"function_call\": {\"name\": \"recall\"}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      [
+        [
+          "call",
+          "recall"
+        ]
+      ]
+    ]
+  }
+}

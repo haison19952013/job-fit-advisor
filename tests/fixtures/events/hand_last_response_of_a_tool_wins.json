@@ -1,0 +1,64 @@
+{
+  "name": "hand_last_response_of_a_tool_wins",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "score_jobs",
+              "response": {
+                "report_id": "old"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "score_jobs",
+              "response": {
+                "report_id": "new"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"score_jobs\", \"response\": {\"report_id\": \"old\"}}}]}}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"score_jobs\", \"response\": {\"report_id\": \"new\"}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": "new",
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {
+      "score_jobs": {
+        "report_id": "new"
+      }
+    },
+    "steps": [
+      [
+        [
+          "result",
+          "score_jobs"
+        ]
+      ],
+      [
+        [
+          "result",
+          "score_jobs"
+        ]
+      ]
+    ]
+  }
+}

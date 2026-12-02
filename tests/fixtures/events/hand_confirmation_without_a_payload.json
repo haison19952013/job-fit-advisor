@@ -1,0 +1,42 @@
+{
+  "name": "hand_confirmation_without_a_payload",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "name": "adk_request_confirmation",
+              "id": "adk-3",
+              "args": {}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"adk_request_confirmation\", \"id\": \"adk-3\", \"args\": {}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": {
+        "call_id": "adk-3",
+        "approval_id": null
+      },
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      [
+        [
+          "call",
+          "adk_request_confirmation"
+        ]
+      ]
+    ]
+  }
+}

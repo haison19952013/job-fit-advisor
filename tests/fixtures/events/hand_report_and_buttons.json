@@ -1,0 +1,134 @@
+{
+  "name": "hand_report_and_buttons",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "name": "score_jobs",
+              "id": "c1",
+              "args": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "score_jobs",
+              "response": {
+                "report_id": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+                "ranking": []
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "name": "suggest_next_steps",
+              "id": "c1",
+              "args": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "suggest_next_steps",
+              "response": {
+                "steps": [
+                  {
+                    "label": "Research Acme",
+                    "query": "Research Acme"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "Ranked: Acme first."
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"score_jobs\", \"id\": \"c1\", \"args\": {}}}]}}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"score_jobs\", \"response\": {\"report_id\": \"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\", \"ranking\": []}}}]}}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"suggest_next_steps\", \"id\": \"c1\", \"args\": {}}}]}}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"suggest_next_steps\", \"response\": {\"steps\": [{\"label\": \"Research Acme\", \"query\": \"Research Acme\"}]}}}]}}\n\ndata: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"Ranked: Acme first.\"}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "Ranked: Acme first.",
+      "report_id": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": [
+        {
+          "label": "Research Acme",
+          "query": "Research Acme"
+        }
+      ]
+    },
+    "last_text": "Ranked: Acme first.",
+    "tool_results": {
+      "score_jobs": {
+        "report_id": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+        "ranking": []
+      },
+      "suggest_next_steps": {
+        "steps": [
+          {
+            "label": "Research Acme",
+            "query": "Research Acme"
+          }
+        ]
+      }
+    },
+    "steps": [
+      [
+        [
+          "call",
+          "score_jobs"
+        ]
+      ],
+      [
+        [
+          "result",
+          "score_jobs"
+        ]
+      ],
+      [
+        [
+          "call",
+          "suggest_next_steps"
+        ]
+      ],
+      [
+        [
+          "result",
+          "suggest_next_steps"
+        ]
+      ],
+      []
+    ]
+  }
+}

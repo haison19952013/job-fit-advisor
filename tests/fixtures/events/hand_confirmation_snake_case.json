@@ -1,0 +1,48 @@
+{
+  "name": "hand_confirmation_snake_case",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "function_call": {
+              "name": "adk_request_confirmation",
+              "id": "adk-2",
+              "args": {
+                "tool_confirmation": {
+                  "payload": {
+                    "approval_id": "a2"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"function_call\": {\"name\": \"adk_request_confirmation\", \"id\": \"adk-2\", \"args\": {\"tool_confirmation\": {\"payload\": {\"approval_id\": \"a2\"}}}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": {
+        "call_id": "adk-2",
+        "approval_id": "a2"
+      },
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      [
+        [
+          "call",
+          "adk_request_confirmation"
+        ]
+      ]
+    ]
+  }
+}

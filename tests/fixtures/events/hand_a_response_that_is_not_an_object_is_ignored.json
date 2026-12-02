@@ -1,0 +1,56 @@
+{
+  "name": "hand_a_response_that_is_not_an_object_is_ignored",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "score_jobs",
+              "response": "oops"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "recall",
+              "response": []
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"score_jobs\", \"response\": \"oops\"}}]}}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"recall\", \"response\": []}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      [
+        [
+          "result",
+          "score_jobs"
+        ]
+      ],
+      [
+        [
+          "result",
+          "recall"
+        ]
+      ]
+    ]
+  }
+}

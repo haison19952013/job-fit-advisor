@@ -1,0 +1,153 @@
+{
+  "name": "captured_approval_answered",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000001",
+              "name": "send_application_email",
+              "response": {
+                "sent": true,
+                "to": "jobs@acme.test"
+              }
+            }
+          }
+        ],
+        "role": "user"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000003",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "ok"
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1",
+        "outputFor": [
+          "advisor@1/job_application@1"
+        ],
+        "messageAsOutput": true
+      },
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000003",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000003",
+              "name": "job_application",
+              "response": {
+                "result": "ok"
+              }
+            }
+          }
+        ],
+        "role": "user"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "advisor",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1"
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "ok"
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "advisor",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1"
+      },
+      "id": "00000000-0000-4000-8000-000000000007",
+      "timestamp": 1700000000.0
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000001\", \"name\": \"send_application_email\", \"response\": {\"sent\": true, \"to\": \"jobs@acme.test\"}}}], \"role\": \"user\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000003\", \"id\": \"00000000-0000-4000-8000-000000000004\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"text\": \"ok\"}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\", \"outputFor\": [\"advisor@1/job_application@1\"], \"messageAsOutput\": true}, \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000003\", \"id\": \"00000000-0000-4000-8000-000000000005\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000003\", \"name\": \"job_application\", \"response\": {\"result\": \"ok\"}}}], \"role\": \"user\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"advisor\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1\"}, \"id\": \"00000000-0000-4000-8000-000000000006\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"text\": \"ok\"}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"advisor\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1\"}, \"id\": \"00000000-0000-4000-8000-000000000007\", \"timestamp\": 1700000000.0}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "ok",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "ok",
+    "tool_results": {
+      "send_application_email": {
+        "sent": true,
+        "to": "jobs@acme.test"
+      },
+      "job_application": {
+        "result": "ok"
+      }
+    },
+    "steps": [
+      [
+        [
+          "result",
+          "send_application_email"
+        ]
+      ],
+      [],
+      [
+        [
+          "result",
+          "job_application"
+        ]
+      ],
+      []
+    ]
+  }
+}

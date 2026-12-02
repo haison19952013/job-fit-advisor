@@ -1,0 +1,32 @@
+{
+  "name": "hand_text_with_other_characters",
+  "events": [
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "Zürich — 日本語 \"quoted\" \\ back"
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"Z\\u00fcrich \\u2014 \\u65e5\\u672c\\u8a9e \\\"quoted\\\" \\\\ back\"}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "Zürich — 日本語 \"quoted\" \\ back",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "Zürich — 日本語 \"quoted\" \\ back",
+    "tool_results": {},
+    "steps": [
+      []
+    ]
+  }
+}
