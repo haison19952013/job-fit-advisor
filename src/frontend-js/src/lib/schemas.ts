@@ -112,6 +112,10 @@ export const RankingRow = z.object({
   job: z.string(),
   overall: z.number(),
   bucket: z.string(),
+  // the dimensions the overall is made of; null when the posting does not ask for one, absent in older answers
+  skills: z.number().nullish(),
+  experience: z.number().nullish(),
+  education: z.number().nullish(),
 });
 export type RankingRow = z.infer<typeof RankingRow>;
 export const Ranking = z.array(RankingRow);

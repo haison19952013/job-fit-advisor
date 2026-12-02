@@ -218,7 +218,7 @@ describe("the chat", () => {
   it("draws the ranking and the report of a reply", async () => {
     const fake = api({
       stream: vi.fn(async (_i, _m, onEvent) => {
-        const score = {
+        const score: AdkEvent = {
           content: {
             parts: [
               {
@@ -227,7 +227,7 @@ describe("the chat", () => {
                   response: {
                     report_id: ID,
                     ranking: [
-                      { job: "Backend at Acme", jd_file: "j1", overall: 82, bucket: "strong_fit" },
+                      { job: "Backend at Acme", jd_file: "j1", overall: 82, bucket: "strong_fit", skills: 90, experience: 77, education: null },
                       { job: "Data at Beta", jd_file: "j2", overall: 41, bucket: "poor_fit" },
                     ],
                   },
@@ -248,6 +248,11 @@ describe("the chat", () => {
     expect(within(ranking).getByText(/1\. Backend at Acme/)).toBeInTheDocument();
     expect(within(ranking).getByText("strong fit")).toBeInTheDocument();
     expect(within(ranking).getByText("41/100")).toBeInTheDocument();
+    // the dimensions of the first row; the second row (an older answer) has none
+    expect(within(ranking).getByText("90/100")).toBeInTheDocument();
+    expect(within(ranking).getByText("77/100")).toBeInTheDocument();
+    expect(within(ranking).getAllByText("not asked")).toHaveLength(1); // education is null, not missing
+    expect(within(ranking).getAllByText("Skills")).toHaveLength(1);
     expect(await screen.findByText("A fine match.")).toBeInTheDocument();
     expect(fake.report).toHaveBeenCalledWith(ID);
   });
