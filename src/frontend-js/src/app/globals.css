@@ -3,30 +3,44 @@
 /* next-themes puts the class "dark" on <html> */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * The palette. Every text/background pair was checked against WCAG AA (4.5:1 for text, 3:1 for the accent as
+ * a UI part) in both themes with a script, so a change here should be checked the same way. Colour is never
+ * the only signal in the pages: status pills and badges always carry words.
+ */
 :root {
-  --background: #fafafa;
-  --foreground: #18181b;
+  --background: #f7f7fb;
+  --foreground: #16161d;
   --card: #ffffff;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --border: #e4e4e7;
-  --primary: #4338ca;
+  --muted: #efeff6;
+  --muted-foreground: #565667;
+  --border: #dcdce8;
+  --input: #cfcfdf;
+  --ring: #6366f1;
+  --radius: 0.625rem;
+  --primary: #4f46e5;
   --primary-foreground: #ffffff;
+  --secondary: #e8e8f3;
+  --secondary-foreground: #26263a;
   --ok: #15803d;
-  --warn: #b45309;
+  --warn: #a16207;
   --danger: #b91c1c;
   color-scheme: light;
 }
 
 .dark {
-  --background: #0b0b0f;
-  --foreground: #f4f4f5;
-  --card: #15151b;
-  --muted: #1d1d25;
-  --muted-foreground: #a1a1aa;
-  --border: #2a2a33;
-  --primary: #818cf8;
-  --primary-foreground: #0b0b0f;
+  --background: #0b0b11;
+  --foreground: #ececf3;
+  --card: #14141c;
+  --muted: #1c1c27;
+  --muted-foreground: #a3a3b8;
+  --border: #2a2a39;
+  --input: #34344a;
+  --ring: #8b90f9;
+  --primary: #8b90f9;
+  --primary-foreground: #0b0b11;
+  --secondary: #222230;
+  --secondary-foreground: #ececf3;
   --ok: #4ade80;
   --warn: #fbbf24;
   --danger: #f87171;
@@ -37,22 +51,39 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-destructive: var(--danger);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* a soft wash of the accent colour at the top of every page */
+  background-image: radial-gradient(60rem 26rem at 55% -8rem, color-mix(in oklab, var(--primary) 11%, transparent), transparent 70%);
+  background-repeat: no-repeat;
   color: var(--foreground);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* a keyboard user always sees where they are. The shadcn components (they carry a data-slot) draw their own
+   rounded focus ring, so they are left out; the plain links and buttons get this one. */
+:focus-visible:not([data-slot]) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -39,7 +39,7 @@ export function LogFilters({
     <form
       method="get"
       action="/logs"
-      className="space-y-4 rounded-xl border border-border bg-card p-4"
+      className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm"
       aria-busy={pending}
       onSubmit={(event) => event.preventDefault()}
     >

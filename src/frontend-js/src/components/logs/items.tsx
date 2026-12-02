@@ -26,7 +26,7 @@ function ChatLink({ session }: { session: string | null }) {
 export function MessageRow({ item }: { item: MessageItem }) {
   const you = item.role === "user";
   return (
-    <article className="rounded-xl border border-border bg-card p-4">
+    <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <header className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{you ? "You" : "Advisor"}</span>
         <LocalTime value={item.ts} />
@@ -39,7 +39,7 @@ export function MessageRow({ item }: { item: MessageItem }) {
 export function ToolCallCard({ item, withChat }: { item: ToolCallItem; withChat: boolean }) {
   const outcome = verdict(item);
   return (
-    <article className="rounded-xl border border-border bg-card p-4">
+    <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-sm font-medium">
           {item.agent} <span className="text-muted-foreground">→</span> <span className="font-mono">{item.tool}</span>
@@ -64,7 +64,7 @@ export function ApprovalCard({ item, withChat }: { item: ApprovalItem; withChat:
   const to = String(item.payload.to ?? "?");
   const subject = String(item.payload.subject ?? "");
   return (
-    <article className="rounded-xl border border-border border-dashed bg-card p-4">
+    <article className="rounded-2xl border border-dashed border-border bg-card p-4">
       <header className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-sm font-medium">
           approval <span className="text-muted-foreground">→</span> <span className="font-mono">{item.tool}</span>

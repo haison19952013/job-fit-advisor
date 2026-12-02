@@ -48,7 +48,7 @@ export function NoteList({ notes }: { notes: Note[] }) {
       )}
       <ul className="space-y-3" aria-busy={pending || working}>
         {shown.map((note) => (
-          <li key={note.id} className="rounded-xl border border-border bg-card p-4">
+          <li key={note.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <p className="whitespace-pre-wrap break-words text-sm">{note.note}</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
@@ -60,7 +60,7 @@ export function NoteList({ notes }: { notes: Note[] }) {
                   <Button variant="ghost" onClick={() => setAsking(null)} disabled={working}>
                     Cancel
                   </Button>
-                  <Button variant="danger" onClick={() => remove(note.id)} disabled={working} autoFocus>
+                  <Button variant="destructive" onClick={() => remove(note.id)} disabled={working} autoFocus>
                     {working ? "Deleting…" : "Delete"}
                   </Button>
                 </div>

@@ -36,7 +36,7 @@ function SubScore({ label, value }: { label: string; value: number | null | unde
 /** The ranking as a card: one row per job with its bucket in words and its overall score as a bar. */
 export function RankingCard({ ranking }: { ranking: RankingRow[] }) {
   return (
-    <ol aria-label="Ranking" className="space-y-2 rounded-xl border border-border bg-card p-3">
+    <ol aria-label="Ranking" className="space-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm">
       {ranking.map((row, index) => {
         const score = clamp(row.overall);
         const withDimensions = DIMENSIONS.some(({ key }) => key in row);
@@ -87,7 +87,7 @@ export function ReportCard({ reportId, api = chatApi }: { reportId: string; api?
   }, [api, reportId]);
 
   return (
-    <details open className="rounded-xl border border-border bg-card p-3">
+    <details open className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <summary className="cursor-pointer text-sm font-medium">Full report</summary>
       <div className="mt-2">
         {loaded === null ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { Composer } from "@/components/chat/composer";
 import { MessageList } from "@/components/chat/message-list";
@@ -21,6 +21,7 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
   const [state, dispatch] = useReducer(reduce, init, (i) =>
     initialState({ sessionId: i.sessionId, messages: i.messages, phase: i.waiting ? "waiting" : "idle" }),
   );
+  const [draft, setDraft] = useState("");
   const pending = isPending(state);
   const bottom = useRef<HTMLDivElement>(null);
   const wasPending = useRef(pending);
@@ -83,13 +84,7 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-3xl flex-col gap-4">
-      <header>
-        <h1 className="text-2xl font-semibold">Job-fit advisor</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Attach your CV and the job descriptions to the chat, then ask me to score them. I never send an email without
-          your approval.
-        </p>
-      </header>
+      <h1 className="sr-only">Chat</h1>
       <div className="flex-1">
         <MessageList
           messages={state.messages}
@@ -98,13 +93,14 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
           pending={pending}
           onPick={pick}
           onAnswer={answer}
+          onExample={setDraft}
           sessionId={state.sessionId}
           api={api}
         />
         <div ref={bottom} />
       </div>
-      <div className="sticky bottom-0 bg-background pt-2 pb-4">
-        <Composer disabled={pending} onSend={send} />
+      <div className="sticky bottom-0 -mx-2 bg-gradient-to-t from-background via-background/95 to-transparent px-2 pt-4 pb-4">
+        <Composer disabled={pending} onSend={send} value={draft} onValueChange={setDraft} />
       </div>
     </div>
   );

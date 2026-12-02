@@ -10,7 +10,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
       <Notice tone="error" title="Something went wrong">
         This page could not be shown. Your data is not affected.
       </Notice>
-      <Button onClick={reset}>Try again</Button>
+      <Button variant="outline" onClick={reset}>Try again</Button>
     </section>
   );
 }

@@ -20,7 +20,7 @@ export function Notice({
   children?: ReactNode;
 }) {
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl border p-4 text-sm", TONES[tone])}>
+    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-2xl border p-4 text-sm", TONES[tone])}>
       {title && <p className="font-medium">{title}</p>}
       {children && <div className={cn("text-muted-foreground", title && "mt-1")}>{children}</div>}
     </div>

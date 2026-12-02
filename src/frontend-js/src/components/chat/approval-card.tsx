@@ -13,17 +13,17 @@ type Loaded = { view: ApprovalView } | { none: true };
 /** Whole seconds left until `expiresAt`, counting down once a second; display only (the backend decides). */
 export function useSecondsLeft(expiresAt: string | null): number | null {
   const target = expiresAt ? Date.parse(expiresAt) : Number.NaN;
-  const left = () => Math.ceil((target - Date.now()) / 1000);
-  const [seconds, setSeconds] = useState<number | null>(Number.isNaN(target) ? null : left);
+  // The clock is state and the seconds are worked out from it while rendering, so the first render after the
+  // approval has loaded already shows a countdown (it is corrected by the effect straight after).
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (Number.isNaN(target)) return;
-    const tick = () => setSeconds(left());
+    const tick = () => setNow(Date.now());
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `left` only reads `target`
   }, [target]);
-  return seconds;
+  return Number.isNaN(target) ? null : Math.ceil((target - now) / 1000);
 }
 
 export const clock = (seconds: number) =>
@@ -66,7 +66,7 @@ export function ApprovalCard({ approval, text, error, busy, onAnswer, api = chat
   const left = useSecondsLeft(view?.expires_at ?? null);
   const expired = view !== null && (view.status === "expired" || (left !== null && left <= 0));
 
-  const frame = "space-y-3 rounded-xl border border-border bg-card p-4";
+  const frame = "space-y-3 rounded-2xl border border-warn/40 bg-card p-4 shadow-sm";
   if (!approval.approvalId || !approval.callId) {
     return (
       <div className={frame}>
@@ -126,10 +126,10 @@ export function ApprovalCard({ approval, text, error, busy, onAnswer, api = chat
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={locked || expired} onClick={() => answer(true)}>
+        <Button disabled={locked || expired} onClick={() => answer(true)}>
           Approve and send
         </Button>
-        <Button disabled={locked} onClick={() => answer(false)}>
+        <Button variant="outline" disabled={locked} onClick={() => answer(false)}>
           Reject
         </Button>
       </div>
