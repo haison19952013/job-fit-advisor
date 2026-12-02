@@ -7,6 +7,9 @@
 
   "users_file": "data/users.json",
   "backend_url": "http://127.0.0.1:8000",
+  "frontend": "streamlit",
+  "streamlit_port": 8501,
+  "next_port": 8502,
   "app_db": "app.db",
   "session_db": "data/sessions.db",
   "artifacts_dir": "data/artifacts",
@@ -49,6 +52,7 @@
     "qdrant_timeout_s": 10,
     "import_probe_timeout_s": 120,
     "readiness_timeout_s": 180,
+    "frontend_request_timeout_s": 300,
     "empty_turn_retries": 3
   },
 
