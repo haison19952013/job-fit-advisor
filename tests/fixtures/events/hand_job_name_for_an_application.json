@@ -1,0 +1,76 @@
+{
+  "name": "hand_job_name_for_an_application",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "prepare_application",
+              "response": {
+                "job": "Backend Engineer at Acme"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "name": "adk_request_confirmation",
+              "id": "adk-1",
+              "args": {
+                "toolConfirmation": {
+                  "payload": {
+                    "approval_id": "a1"
+                  },
+                  "confirmed": null
+                },
+                "originalFunctionCall": {
+                  "name": "send_application_email"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"prepare_application\", \"response\": {\"job\": \"Backend Engineer at Acme\"}}}]}}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"adk_request_confirmation\", \"id\": \"adk-1\", \"args\": {\"toolConfirmation\": {\"payload\": {\"approval_id\": \"a1\"}, \"confirmed\": null}, \"originalFunctionCall\": {\"name\": \"send_application_email\"}}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": {
+        "call_id": "adk-1",
+        "approval_id": "a1"
+      },
+      "apply_name": "Backend Engineer at Acme",
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {
+      "prepare_application": {
+        "job": "Backend Engineer at Acme"
+      }
+    },
+    "steps": [
+      [
+        [
+          "result",
+          "prepare_application"
+        ]
+      ],
+      [
+        [
+          "call",
+          "adk_request_confirmation"
+        ]
+      ]
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "hand_an_earlier_error_is_not_the_end",
+  "events": [
+    {
+      "errorCode": "X"
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "name": "list_my_files",
+              "id": "c1",
+              "args": {}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"errorCode\": \"X\"}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"list_my_files\", \"id\": \"c1\", \"args\": {}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {},
+    "steps": [
+      [],
+      [
+        [
+          "call",
+          "list_my_files"
+        ]
+      ]
+    ]
+  }
+}

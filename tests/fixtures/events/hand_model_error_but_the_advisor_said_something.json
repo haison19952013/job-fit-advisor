@@ -1,0 +1,37 @@
+{
+  "name": "hand_model_error_but_the_advisor_said_something",
+  "events": [
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "partial"
+          }
+        ]
+      }
+    },
+    {
+      "author": "advisor",
+      "errorCode": "MAX_TOKENS"
+    }
+  ],
+  "sse": "data: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"partial\"}]}}\n\ndata: {\"author\": \"advisor\", \"errorCode\": \"MAX_TOKENS\"}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "partial",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "partial",
+    "tool_results": {},
+    "steps": [
+      [],
+      []
+    ]
+  }
+}

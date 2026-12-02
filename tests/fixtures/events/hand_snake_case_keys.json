@@ -1,0 +1,63 @@
+{
+  "name": "hand_snake_case_keys",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "function_call": {
+              "name": "score_jobs",
+              "id": "c1",
+              "args": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "function_response": {
+              "name": "score_jobs",
+              "response": {
+                "report_id": "s1"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"function_call\": {\"name\": \"score_jobs\", \"id\": \"c1\", \"args\": {}}}]}}\n\ndata: {\"content\": {\"parts\": [{\"function_response\": {\"name\": \"score_jobs\", \"response\": {\"report_id\": \"s1\"}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": "s1",
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {
+      "score_jobs": {
+        "report_id": "s1"
+      }
+    },
+    "steps": [
+      [
+        [
+          "call",
+          "score_jobs"
+        ]
+      ],
+      [
+        [
+          "result",
+          "score_jobs"
+        ]
+      ]
+    ]
+  }
+}

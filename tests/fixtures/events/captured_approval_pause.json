@@ -1,0 +1,378 @@
+{
+  "name": "captured_approval_pause",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000001",
+              "args": {
+                "request": "apply"
+              },
+              "name": "job_application"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "advisor",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1"
+      },
+      "longRunningToolIds": [],
+      "id": "00000000-0000-4000-8000-000000000003",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000004",
+              "args": {},
+              "name": "get_application_context"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "longRunningToolIds": [],
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000004",
+              "name": "get_application_context",
+              "response": {
+                "company": "Acme",
+                "title": "Backend Engineer",
+                "must_have": [
+                  "Java"
+                ],
+                "overall": 65,
+                "bucket": "stretch",
+                "strengths": [
+                  "Java and Spring"
+                ],
+                "gaps": []
+              }
+            }
+          }
+        ],
+        "role": "user"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000007",
+              "args": {
+                "subject": "Application: Backend Engineer",
+                "body": "Dear Acme team, I would like to apply for the Backend Engineer role. I work with Java."
+              },
+              "name": "draft_application_email"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "longRunningToolIds": [],
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000008",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000007",
+              "name": "draft_application_email",
+              "response": {
+                "draft_id": "draft0000001",
+                "to": "jobs@acme.test",
+                "subject": "Application: Backend Engineer"
+              }
+            }
+          }
+        ],
+        "role": "user"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000009",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000010",
+              "args": {
+                "draft_id": "draft0000001"
+              },
+              "name": "send_application_email"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "longRunningToolIds": [],
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000011",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000012",
+              "args": {
+                "originalFunctionCall": {
+                  "id": "adk-00000000-0000-4000-8000-000000000010",
+                  "args": {
+                    "draft_id": "draft0000001"
+                  },
+                  "name": "send_application_email"
+                },
+                "toolConfirmation": {
+                  "hint": "send_application_email is waiting for the user's approval",
+                  "confirmed": false,
+                  "payload": {
+                    "approval_id": "adk-00000000-0000-4000-8000-000000000010"
+                  }
+                }
+              },
+              "name": "adk_request_confirmation"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "longRunningToolIds": [
+        "adk-00000000-0000-4000-8000-000000000012"
+      ],
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000013",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000010",
+              "name": "send_application_email",
+              "response": {
+                "error": "denied_by_harness",
+                "step": "scopes",
+                "code": "approval_requested",
+                "message": "send_application_email is waiting for the user's approval"
+              }
+            }
+          }
+        ],
+        "role": "user"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000002",
+      "author": "job_application",
+      "actions": {
+        "skipSummarization": true,
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {
+          "adk-00000000-0000-4000-8000-000000000010": {
+            "hint": "send_application_email is waiting for the user's approval",
+            "confirmed": false,
+            "payload": {
+              "approval_id": "adk-00000000-0000-4000-8000-000000000010"
+            }
+          }
+        }
+      },
+      "nodeInfo": {
+        "path": "advisor@1/job_application@1"
+      },
+      "branch": "job_application@adk-00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000014",
+      "timestamp": 1700000000.0
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000001\", \"args\": {\"request\": \"apply\"}, \"name\": \"job_application\"}}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"advisor\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1\"}, \"longRunningToolIds\": [], \"id\": \"00000000-0000-4000-8000-000000000003\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000004\", \"args\": {}, \"name\": \"get_application_context\"}}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"longRunningToolIds\": [], \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000005\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000004\", \"name\": \"get_application_context\", \"response\": {\"company\": \"Acme\", \"title\": \"Backend Engineer\", \"must_have\": [\"Java\"], \"overall\": 65, \"bucket\": \"stretch\", \"strengths\": [\"Java and Spring\"], \"gaps\": []}}}], \"role\": \"user\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000006\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000007\", \"args\": {\"subject\": \"Application: Backend Engineer\", \"body\": \"Dear Acme team, I would like to apply for the Backend Engineer role. I work with Java.\"}, \"name\": \"draft_application_email\"}}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"longRunningToolIds\": [], \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000008\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000007\", \"name\": \"draft_application_email\", \"response\": {\"draft_id\": \"draft0000001\", \"to\": \"jobs@acme.test\", \"subject\": \"Application: Backend Engineer\"}}}], \"role\": \"user\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000009\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000010\", \"args\": {\"draft_id\": \"draft0000001\"}, \"name\": \"send_application_email\"}}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"longRunningToolIds\": [], \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000011\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000012\", \"args\": {\"originalFunctionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000010\", \"args\": {\"draft_id\": \"draft0000001\"}, \"name\": \"send_application_email\"}, \"toolConfirmation\": {\"hint\": \"send_application_email is waiting for the user's approval\", \"confirmed\": false, \"payload\": {\"approval_id\": \"adk-00000000-0000-4000-8000-000000000010\"}}}, \"name\": \"adk_request_confirmation\"}}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"longRunningToolIds\": [\"adk-00000000-0000-4000-8000-000000000012\"], \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000013\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000010\", \"name\": \"send_application_email\", \"response\": {\"error\": \"denied_by_harness\", \"step\": \"scopes\", \"code\": \"approval_requested\", \"message\": \"send_application_email is waiting for the user's approval\"}}}], \"role\": \"user\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000002\", \"author\": \"job_application\", \"actions\": {\"skipSummarization\": true, \"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {\"adk-00000000-0000-4000-8000-000000000010\": {\"hint\": \"send_application_email is waiting for the user's approval\", \"confirmed\": false, \"payload\": {\"approval_id\": \"adk-00000000-0000-4000-8000-000000000010\"}}}}, \"nodeInfo\": {\"path\": \"advisor@1/job_application@1\"}, \"branch\": \"job_application@adk-00000000-0000-4000-8000-000000000001\", \"id\": \"00000000-0000-4000-8000-000000000014\", \"timestamp\": 1700000000.0}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": {
+        "call_id": "adk-00000000-0000-4000-8000-000000000012",
+        "approval_id": "adk-00000000-0000-4000-8000-000000000010"
+      },
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {
+      "get_application_context": {
+        "company": "Acme",
+        "title": "Backend Engineer",
+        "must_have": [
+          "Java"
+        ],
+        "overall": 65,
+        "bucket": "stretch",
+        "strengths": [
+          "Java and Spring"
+        ],
+        "gaps": []
+      },
+      "draft_application_email": {
+        "draft_id": "draft0000001",
+        "to": "jobs@acme.test",
+        "subject": "Application: Backend Engineer"
+      },
+      "send_application_email": {
+        "error": "denied_by_harness",
+        "step": "scopes",
+        "code": "approval_requested",
+        "message": "send_application_email is waiting for the user's approval"
+      }
+    },
+    "steps": [
+      [
+        [
+          "call",
+          "job_application"
+        ]
+      ],
+      [
+        [
+          "call",
+          "get_application_context"
+        ]
+      ],
+      [
+        [
+          "result",
+          "get_application_context"
+        ]
+      ],
+      [
+        [
+          "call",
+          "draft_application_email"
+        ]
+      ],
+      [
+        [
+          "result",
+          "draft_application_email"
+        ]
+      ],
+      [
+        [
+          "call",
+          "send_application_email"
+        ]
+      ],
+      [
+        [
+          "call",
+          "adk_request_confirmation"
+        ]
+      ],
+      [
+        [
+          "result",
+          "send_application_email"
+        ]
+      ]
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "hand_plain_text_last_one_wins",
+  "events": [
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "first"
+          }
+        ]
+      }
+    },
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "second"
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"first\"}]}}\n\ndata: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"second\"}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "second",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "second",
+    "tool_results": {},
+    "steps": [
+      [],
+      []
+    ]
+  }
+}

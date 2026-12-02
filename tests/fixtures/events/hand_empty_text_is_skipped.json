@@ -1,0 +1,44 @@
+{
+  "name": "hand_empty_text_is_skipped",
+  "events": [
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "real"
+          }
+        ]
+      }
+    },
+    {
+      "author": "advisor",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": ""
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"real\"}]}}\n\ndata: {\"author\": \"advisor\", \"content\": {\"role\": \"model\", \"parts\": [{\"text\": \"\"}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "real",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "real",
+    "tool_results": {},
+    "steps": [
+      [],
+      []
+    ]
+  }
+}

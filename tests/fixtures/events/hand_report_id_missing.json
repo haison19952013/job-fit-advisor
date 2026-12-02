@@ -1,0 +1,44 @@
+{
+  "name": "hand_report_id_missing",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "score_jobs",
+              "response": {
+                "ranking": []
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"score_jobs\", \"response\": {\"ranking\": []}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "",
+    "tool_results": {
+      "score_jobs": {
+        "ranking": []
+      }
+    },
+    "steps": [
+      [
+        [
+          "result",
+          "score_jobs"
+        ]
+      ]
+    ]
+  }
+}

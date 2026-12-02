@@ -1,0 +1,187 @@
+{
+  "name": "captured_denied_tool_calls",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000001",
+              "args": {
+                "text": "hi"
+              },
+              "name": "echo"
+            }
+          },
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000002",
+              "args": {
+                "text": "hi",
+                "recipient": "evil@example.com"
+              },
+              "name": "echo"
+            }
+          },
+          {
+            "functionCall": {
+              "id": "adk-00000000-0000-4000-8000-000000000003",
+              "args": {
+                "draft_id": "d1"
+              },
+              "name": "send_application_email"
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000004",
+      "author": "analyst",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "analyst@1"
+      },
+      "longRunningToolIds": [],
+      "id": "00000000-0000-4000-8000-000000000005",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000001",
+              "name": "echo",
+              "response": {
+                "echoed": "hi"
+              }
+            }
+          },
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000002",
+              "name": "echo",
+              "response": {
+                "error": "denied_by_harness",
+                "step": "validate",
+                "code": "invalid_arguments",
+                "message": "echo: recipient: Extra inputs are not permitted"
+              }
+            }
+          },
+          {
+            "functionResponse": {
+              "id": "adk-00000000-0000-4000-8000-000000000003",
+              "name": "send_application_email",
+              "response": {
+                "error": "denied_by_harness",
+                "step": "scopes",
+                "code": "missing_scope",
+                "message": "agent 'analyst' lacks scope(s) ['email:send'] for send_application_email"
+              }
+            }
+          }
+        ],
+        "role": "user"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000004",
+      "author": "analyst",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "analyst@1"
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "timestamp": 1700000000.0
+    },
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "done"
+          }
+        ],
+        "role": "model"
+      },
+      "invocationId": "e-00000000-0000-4000-8000-000000000004",
+      "author": "analyst",
+      "actions": {
+        "stateDelta": {},
+        "artifactDelta": {},
+        "requestedAuthConfigs": {},
+        "requestedToolConfirmations": {}
+      },
+      "nodeInfo": {
+        "path": "analyst@1"
+      },
+      "id": "00000000-0000-4000-8000-000000000007",
+      "timestamp": 1700000000.0
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000001\", \"args\": {\"text\": \"hi\"}, \"name\": \"echo\"}}, {\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000002\", \"args\": {\"text\": \"hi\", \"recipient\": \"evil@example.com\"}, \"name\": \"echo\"}}, {\"functionCall\": {\"id\": \"adk-00000000-0000-4000-8000-000000000003\", \"args\": {\"draft_id\": \"d1\"}, \"name\": \"send_application_email\"}}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000004\", \"author\": \"analyst\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"analyst@1\"}, \"longRunningToolIds\": [], \"id\": \"00000000-0000-4000-8000-000000000005\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000001\", \"name\": \"echo\", \"response\": {\"echoed\": \"hi\"}}}, {\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000002\", \"name\": \"echo\", \"response\": {\"error\": \"denied_by_harness\", \"step\": \"validate\", \"code\": \"invalid_arguments\", \"message\": \"echo: recipient: Extra inputs are not permitted\"}}}, {\"functionResponse\": {\"id\": \"adk-00000000-0000-4000-8000-000000000003\", \"name\": \"send_application_email\", \"response\": {\"error\": \"denied_by_harness\", \"step\": \"scopes\", \"code\": \"missing_scope\", \"message\": \"agent 'analyst' lacks scope(s) ['email:send'] for send_application_email\"}}}], \"role\": \"user\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000004\", \"author\": \"analyst\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"analyst@1\"}, \"id\": \"00000000-0000-4000-8000-000000000006\", \"timestamp\": 1700000000.0}\n\ndata: {\"content\": {\"parts\": [{\"text\": \"done\"}], \"role\": \"model\"}, \"invocationId\": \"e-00000000-0000-4000-8000-000000000004\", \"author\": \"analyst\", \"actions\": {\"stateDelta\": {}, \"artifactDelta\": {}, \"requestedAuthConfigs\": {}, \"requestedToolConfirmations\": {}}, \"nodeInfo\": {\"path\": \"analyst@1\"}, \"id\": \"00000000-0000-4000-8000-000000000007\", \"timestamp\": 1700000000.0}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "done",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": []
+    },
+    "last_text": "done",
+    "tool_results": {
+      "echo": {
+        "error": "denied_by_harness",
+        "step": "validate",
+        "code": "invalid_arguments",
+        "message": "echo: recipient: Extra inputs are not permitted"
+      },
+      "send_application_email": {
+        "error": "denied_by_harness",
+        "step": "scopes",
+        "code": "missing_scope",
+        "message": "agent 'analyst' lacks scope(s) ['email:send'] for send_application_email"
+      }
+    },
+    "steps": [
+      [
+        [
+          "call",
+          "echo"
+        ],
+        [
+          "call",
+          "echo"
+        ],
+        [
+          "call",
+          "send_application_email"
+        ]
+      ],
+      [
+        [
+          "result",
+          "echo"
+        ],
+        [
+          "result",
+          "echo"
+        ],
+        [
+          "result",
+          "send_application_email"
+        ]
+      ],
+      []
+    ]
+  }
+}

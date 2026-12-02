@@ -1,0 +1,44 @@
+{
+  "name": "hand_buttons_value_null_is_kept",
+  "events": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionResponse": {
+              "name": "suggest_next_steps",
+              "response": {
+                "steps": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sse": "data: {\"content\": {\"parts\": [{\"functionResponse\": {\"name\": \"suggest_next_steps\", \"response\": {\"steps\": null}}}]}}\n\n",
+  "expected": {
+    "advisor_reply": {
+      "error": null,
+      "text": "",
+      "report_id": null,
+      "confirmation": null,
+      "apply_name": null,
+      "suggestions": null
+    },
+    "last_text": "",
+    "tool_results": {
+      "suggest_next_steps": {
+        "steps": null
+      }
+    },
+    "steps": [
+      [
+        [
+          "result",
+          "suggest_next_steps"
+        ]
+      ]
+    ]
+  }
+}
