@@ -8,6 +8,7 @@ import {
   ChatList,
   ChatLog,
   type ChatSummary,
+  LastTurn,
   type Note,
   NoteList,
   type ToolCallItem,
@@ -58,3 +59,11 @@ export const recentToolCalls = (limit: number): Promise<ToolCallItem[]> =>
 export const listApprovals = (): Promise<ApprovalItem[]> => read("/approvals", ApprovalList);
 
 export const listNotes = (): Promise<Note[]> => read("/memory", NoteList);
+
+/** The advisor's chat agent. The browser never names an agent: every chat route uses this one. */
+export const CHAT_AGENT = "advisor";
+
+export function lastTurn(sessionId: string): Promise<LastTurn> {
+  if (!isSessionId(sessionId)) return Promise.reject(new BackendError(404));
+  return read(`/ai/sessions/${sessionId}?agent=${CHAT_AGENT}`, LastTurn);
+}

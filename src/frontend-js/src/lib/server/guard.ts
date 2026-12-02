@@ -52,6 +52,14 @@ export function checkStateChanging(headers: Headers): Ok | Refusal {
   return { ok: true };
 }
 
+/** The extension of an upload we pass on: only the two types the backend accepts. */
+export function uploadProblem(name: string, size: number, maxBytes: number): number | null {
+  if (!/\.(pdf|txt)$/i.test(name)) return 415;
+  if (size > maxBytes) return 413;
+  if (size === 0) return 422;
+  return null;
+}
+
 const OWN_CODES: Record<number, string> = {
   401: "The frontend's API key was rejected. Check USER_API_KEY.",
   404: "Not found.",

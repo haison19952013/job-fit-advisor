@@ -99,3 +99,24 @@ export const ChatList = z.array(ChatSummary);
 export const ToolCallList = z.array(ToolCallItem);
 export const ApprovalList = z.array(ApprovalItem);
 export const NoteList = z.array(Note);
+
+/** The chat's latest turn (`GET /ai/sessions/{id}`): whether it is still running and the ADK events so far. */
+export const LastTurn = z.object({
+  running: z.boolean(),
+  events: z.array(z.record(z.string(), z.unknown())),
+});
+export type LastTurn = z.infer<typeof LastTurn>;
+
+/** One row of `score_jobs.ranking` (src/backend/tools/chat_tools.py): the job, its score and its bucket. */
+export const RankingRow = z.object({
+  job: z.string(),
+  overall: z.number(),
+  bucket: z.string(),
+});
+export type RankingRow = z.infer<typeof RankingRow>;
+export const Ranking = z.array(RankingRow);
+
+/** A next-step button the advisor offered. `query` is what a click sends, word for word. */
+export const Suggestion = z.object({ label: z.string(), query: z.string() });
+export type Suggestion = z.infer<typeof Suggestion>;
+export const Suggestions = z.array(Suggestion);
