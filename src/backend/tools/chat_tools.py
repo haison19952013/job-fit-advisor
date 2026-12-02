@@ -209,6 +209,10 @@ def make_score_jobs(harness: Harness):
                     "jd_file": r.jd_id[3:],
                     "overall": r.overall,
                     "bucket": r.bucket,
+                    # the three dimensions the overall is made of (None: the posting does not ask for it)
+                    "skills": r.scores.skills,
+                    "experience": r.scores.experience,
+                    "education": r.scores.education,
                 }
                 for r in rank(results)
             ],

@@ -507,3 +507,9 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - Checks: frontend 408 tests (35 new: card, routes, reducer, send), lint, typecheck, `next build` pass; bundles contain no key or server-only code (grepped). A deliberate bug (removing the card's double-click guard) was first NOT caught by the tests because the parent locks the card in time; a test of the card on its own was added and then caught it.
 - **Verified by the owner in a browser (2026-12-02):** a real turn that scored a CV, asked for approval and, after Approve, sent the application email; the card was replaced by the advisor's "has been sent" reply.
 - **Not verified:** the Reject path and the expiry countdown against the live backend; how the card looks and how the countdown feels in a browser; behaviour when the browser clock differs from the server's (only the display changes); keyboard and screen-reader use beyond the markup.
+
+## Scoring: sub-scores in the ranking (2026-12-02, branch `scoring/ranking-subscores`)
+- `score_jobs` (src/backend/tools/chat_tools.py) now returns `skills`, `experience` and `education` with each ranking row, read from the stored fit result (`null` when the posting does not ask for skills or education; experience is always scored). The overall, the bucket and the order are unchanged; the Advisor still receives no document text. A test compares each row with the stored result.
+- Frontend: the ranking card (`report-card.tsx`) shows the three dimensions as small bars under each job, "not asked" for a `null`, and nothing for an older answer without them (`RankingRow` in `schemas.ts`; the fields are optional).
+- Checks: `uv run pytest` 570 passed, ruff clean, offline attack suite 18/18 blocked (0% success, 0 sends without approval); frontend 408 tests, lint, typecheck pass. No model was called.
+- **Not verified:** a real scoring run shows the bars (only the stored-result comparison and component test); how the bars look.

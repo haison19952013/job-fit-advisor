@@ -134,6 +134,16 @@ def test_chat_lists_files_scores_them_and_returns_a_ranking_but_no_document_text
         "jd_02_northwind_junior_analyst.txt",
         "jd_03_northwind_staff_robotics.txt",
     ]
+    # each row carries the dimensions the overall is made of, as the stored result has them
+    stored = {r.jd_id[3:]: r for r in store.fit_results(EVAL_USER)}
+    for row in result["ranking"]:
+        scores = stored[row["jd_file"]].scores
+        assert (row["skills"], row["experience"], row["education"]) == (
+            scores.skills,
+            scores.experience,
+            scores.education,
+        )
+        assert isinstance(row["experience"], int)  # experience is always scored
     assert "Job fit report" not in str(result)  # the report text is not handed to the chat model
     assert store.get_report(EVAL_USER, result["report_id"]).startswith("# Job fit report")
 
