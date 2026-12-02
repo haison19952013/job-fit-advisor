@@ -38,6 +38,7 @@ from pydantic_settings import (
 from src.paths import ENV_FILE, ROOT, SETTINGS_FILE
 
 Provider = Literal["gemini", "openrouter"]
+Frontend = Literal["streamlit", "next"]
 # How hard an OpenRouter model reasons: "default" sends nothing (the model's own default), "off"
 # disables reasoning, the rest are OpenRouter's `reasoning.effort` levels.
 ReasoningEffort = Literal["default", "off", "minimal", "low", "medium", "high", "xhigh"]
@@ -101,6 +102,11 @@ class Limits(BaseModel):
     )
     readiness_timeout_s: float = Field(
         description="How long the launcher waits for the backend to report ready (seconds)."
+    )
+    frontend_request_timeout_s: int = Field(
+        gt=0,
+        description="Longest the Next.js server waits for one backend call (seconds); a chat turn "
+        "is one call, so keep it above turn_timeout_s.",
     )
     empty_turn_retries: int = Field(
         ge=0,
@@ -193,6 +199,14 @@ class Settings(BaseSettings):
         description="Users file (hashed API keys, scopes); create users with scripts/add_user.py."
     )
     backend_url: str = Field(description="Where the frontend finds the backend.")
+    frontend: Frontend = Field(
+        description="Which frontend scripts/deploy.py starts: streamlit (src/frontend) or next "
+        "(src/frontend-js, built first with npm run build). `--frontend` overrides it for one run."
+    )
+    streamlit_port: int = Field(gt=0, lt=65536, description="Port of the Streamlit frontend.")
+    next_port: int = Field(
+        gt=0, lt=65536, description="Port of the Next.js frontend (3000 is Grafana's)."
+    )
     app_db: str = Field(description="SQLite file: audit log, approvals, work store.")
     session_db: str = Field(
         description="Chat history lives in its own file so ADK's session schema never touches app_db."

@@ -277,24 +277,102 @@ def test_a_model_that_skips_the_tool_only_warns(tmp_path, monkeypatch):
 # ---- the launcher --------------------------------------------------------------------------------
 
 
+LAUNCH_SETTINGS = SimpleNamespace(frontend="streamlit", streamlit_port=8501, next_port=8502)
+
+
 def test_the_launcher_does_not_start_anything_when_a_required_check_fails(monkeypatch):
     bad = [checks.fail("user in .env", True, "missing USER_ID", "add it")]
-    monkeypatch.setattr(preflight, "load_settings", lambda: (SimpleNamespace(), None))
-    monkeypatch.setattr(checks, "static_checks", lambda s, ports=(): bad)
+    monkeypatch.setattr(preflight, "load_settings", lambda: (LAUNCH_SETTINGS, None))
+    monkeypatch.setattr(checks, "static_checks", lambda s, ports=(), frontend=None: bad)
 
     def no_spawn(*a, **k):
         raise AssertionError("must not start a process")
 
     monkeypatch.setattr(launcher, "spawn", no_spawn)
     assert launcher.main([]) == 1
+    assert launcher.main(["--frontend", "next"]) == 1
 
 
 def test_the_launcher_asks_for_the_ports_it_will_use(monkeypatch):
     seen = {}
-    monkeypatch.setattr(preflight, "load_settings", lambda: (SimpleNamespace(), None))
-    monkeypatch.setattr(checks, "static_checks", lambda s, ports=(): seen.update(ports=ports) or [])
+    monkeypatch.setattr(preflight, "load_settings", lambda: (LAUNCH_SETTINGS, None))
+    monkeypatch.setattr(
+        checks,
+        "static_checks",
+        lambda s, ports=(), frontend=None: seen.update(ports=ports, frontend=frontend) or [],
+    )
     assert launcher.preflight_before_start()
-    assert seen["ports"] == (launcher.BACKEND_PORT, launcher.FRONTEND_PORT)
+    assert seen == {"ports": (launcher.BACKEND_PORT, 8501), "frontend": "streamlit"}
+    # the flag wins over the setting, and the port is the chosen frontend's
+    assert launcher.preflight_before_start("next")
+    assert seen == {"ports": (launcher.BACKEND_PORT, 8502), "frontend": "next"}
+
+
+# ---- the Next.js frontend's checks ---------------------------------------------------------------
+
+NEXT_CHECKS = ("Node.js (Next.js frontend)", "Next.js frontend installed", "Next.js frontend built")
+
+
+def fake_node(monkeypatch, stdout: str | None):
+    """A Node that answers `--version` with `stdout`; None means there is no node on the PATH."""
+    monkeypatch.setattr(checks, "_which", lambda name: None if stdout is None else "/usr/bin/node")
+    monkeypatch.setattr(checks, "_run_for_output", lambda cmd: stdout or "")
+
+
+def test_node_must_be_new_enough_and_the_hint_says_what_to_do(monkeypatch):
+    fake_node(monkeypatch, "v24.13.0\n")
+    assert checks.node_installed(required=True).ok
+    fake_node(monkeypatch, "v22.1.0\n")
+    old = checks.node_installed(required=True)
+    assert not old.ok and "needs 24" in old.detail and "install Node" in old.hint
+    fake_node(monkeypatch, None)
+    assert "not found" in checks.node_installed(required=True).detail
+    fake_node(monkeypatch, "not a version")
+    assert not checks.node_installed(required=True).ok  # an answer we cannot read is not a pass
+
+
+def test_the_build_check_looks_for_the_build_id_and_names_the_commands(tmp_path, monkeypatch):
+    monkeypatch.setattr(checks, "FRONTEND_JS_DIR", tmp_path)
+    missing = checks.frontend_built(required=True)
+    assert not missing.ok and "npm run build" in missing.hint and "src/frontend-js" in missing.hint
+    (tmp_path / ".next").mkdir()
+    (tmp_path / ".next" / "BUILD_ID").write_text("x")
+    assert checks.frontend_built(required=True).ok
+
+
+def test_the_dependency_check_looks_for_the_next_binary(tmp_path, monkeypatch):
+    monkeypatch.setattr(checks, "FRONTEND_JS_DIR", tmp_path)
+    assert not checks.frontend_dependencies(required=False).ok
+    binary = tmp_path / "node_modules" / "next" / "dist" / "bin"
+    binary.mkdir(parents=True)
+    (binary / "next").write_text("")
+    assert checks.frontend_dependencies(required=False).ok
+
+
+def test_the_next_checks_are_required_only_for_the_frontend_that_starts(tmp_path, monkeypatch):
+    monkeypatch.setattr(checks, "http_ok", lambda url: False)
+    monkeypatch.setattr(checks, "tcp_open", lambda host, port: False)
+    fake_node(monkeypatch, None)  # nothing is installed: every Next.js check fails
+    monkeypatch.setattr(checks, "FRONTEND_JS_DIR", tmp_path / "empty")  # (here they really exist)
+    s = fake_settings(
+        tmp_path, frontend="streamlit", app_db=str(tmp_path / "app.db"), search_api_key=None
+    )
+
+    def required(kind):
+        got = {c.name: c for c in checks.static_checks(s, frontend=kind)}
+        assert all(not got[name].ok for name in NEXT_CHECKS)
+        return {name: got[name].required for name in NEXT_CHECKS}
+
+    off = dict.fromkeys(NEXT_CHECKS, False)
+    assert required("streamlit") == off  # the setting's own frontend; Next only warns
+    assert required(None) == off  # no flag: the setting
+    assert required("next") == dict.fromkeys(NEXT_CHECKS, True)
+    # `next dev` compiles on demand, so it needs node and the packages but no build
+    assert required("next-dev") == {
+        NEXT_CHECKS[0]: True,
+        NEXT_CHECKS[1]: True,
+        NEXT_CHECKS[2]: False,
+    }
 
 
 def test_a_settings_error_is_reported_not_raised(monkeypatch):

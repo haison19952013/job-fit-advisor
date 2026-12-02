@@ -5,7 +5,10 @@ or a model in tests. `required` ones stop the launcher; the others only warn (ob
 """
 
 import json
+import re
+import shutil
 import socket
+import subprocess
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -15,6 +18,9 @@ from src.backend.harness.policy import CANDIDATE_SCOPES
 from src.backend.harness.users import UserStore
 from src.backend.services.database import check_file
 from src.config import Settings
+from src.paths import FRONTEND_JS_DIR, ROOT
+
+FRONTEND_JS_REL = FRONTEND_JS_DIR.relative_to(ROOT).as_posix()  # for the hints
 
 # Ports the Docker stack publishes (src/deployment/compose.yaml); Qdrant and Tempo come from settings.
 PROMETHEUS = "http://localhost:9090/-/ready"
@@ -196,8 +202,78 @@ def app_database(s: Settings) -> Check:
     return fail(name, True, problem, f"move or delete {s.app_db} (and its -wal and -shm files)")
 
 
-def static_checks(s: Settings, ports: tuple[int, ...] = ()) -> list[Check]:
-    """Everything that can be checked before the backend starts. `ports` must be free."""
+NODE_MIN_MAJOR = 24  # the same as "engines" in src/frontend-js/package.json
+
+
+def _which(name: str) -> str | None:  # one place to fake in tests
+    return shutil.which(name)
+
+
+def _run_for_output(cmd: list[str]) -> str:
+    return subprocess.run(
+        cmd, capture_output=True, text=True, timeout=TIMEOUT_S * 3, check=False
+    ).stdout
+
+
+def node_version() -> tuple[int, ...] | None:
+    """The installed Node's version as numbers, or None when there is none (or it will not answer)."""
+    node = _which("node")
+    if node is None:
+        return None
+    try:
+        out = _run_for_output([node, "--version"])
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)\s*", out)
+    return tuple(int(n) for n in found.groups()) if found else None
+
+
+def node_installed(required: bool) -> Check:
+    name = "Node.js (Next.js frontend)"
+    version = node_version()
+    hint = f"install Node {NODE_MIN_MAJOR} or newer (https://nodejs.org)"
+    if version is None:
+        return fail(name, required, "node was not found", hint)
+    text = ".".join(str(n) for n in version)
+    if version[0] < NODE_MIN_MAJOR:
+        return fail(name, required, f"found {text}, needs {NODE_MIN_MAJOR} or newer", hint)
+    return okay(name, required, text)
+
+
+def frontend_built(required: bool) -> Check:
+    """`next start` serves a finished build; the launcher never builds (it takes a minute)."""
+    name = "Next.js frontend built"
+    if (FRONTEND_JS_DIR / ".next" / "BUILD_ID").is_file():
+        return okay(name, required, str(FRONTEND_JS_DIR / ".next"))
+    return fail(
+        name,
+        required,
+        "no build found",
+        f"cd {FRONTEND_JS_REL} && npm ci && npm run build",
+    )
+
+
+def frontend_dependencies(required: bool) -> Check:
+    name = "Next.js frontend installed"
+    if (FRONTEND_JS_DIR / "node_modules" / "next" / "dist" / "bin" / "next").is_file():
+        return okay(name, required)
+    return fail(
+        name,
+        required,
+        "node_modules is missing",
+        f"cd {FRONTEND_JS_REL} && npm ci",
+    )
+
+
+def static_checks(
+    s: Settings, ports: tuple[int, ...] = (), frontend: str | None = None
+) -> list[Check]:
+    """Everything that can be checked before the backend starts. `ports` must be free.
+
+    `frontend` is the one this run will start (default: the setting). The Next.js checks are
+    required only when it is the one starting; otherwise they only tell you where it stands."""
+    kind = frontend or s.frontend
+    uses_next = kind in ("next", "next-dev")
     return [
         user_in_env(s),
         user_record(s),
@@ -210,6 +286,9 @@ def static_checks(s: Settings, ports: tuple[int, ...] = ()) -> list[Check]:
         prometheus(),
         grafana(),
         mailpit(s),
+        node_installed(required=uses_next),
+        frontend_dependencies(required=uses_next),
+        frontend_built(required=kind == "next"),  # `next dev` compiles on demand
     ]
 
 

@@ -1,8 +1,13 @@
-"""Start the backend (:8000) and the Streamlit frontend (:8501) with one command.
+"""Start the backend (:8000) and a frontend with one command.
 
-    uv run python scripts/deploy.py                 (a shim for this module)
-    uv run python scripts/deploy.py --smoke         (also use the stack once: memory, a chat, a tool call)
-    uv run python scripts/deploy.py --no-preflight  (skip the readiness checks)
+    uv run python scripts/deploy.py                  (a shim for this module; the frontend from settings.json)
+    uv run python scripts/deploy.py --frontend next  (the Next.js frontend, :8502; build it first, see below)
+    uv run python scripts/deploy.py --smoke          (also use the stack once: memory, a chat, a tool call)
+    uv run python scripts/deploy.py --no-preflight   (skip the readiness checks)
+
+Frontends: `streamlit` (src/frontend, :8501), `next` (src/frontend-js, :8502, served from its build:
+`cd src/frontend-js && npm ci && npm run build` once, and again after changing it) and `next-dev`
+(the same with `next dev`, which compiles on demand and needs no build).
 
 Before starting it checks settings, the user, the model key and the Docker services; before printing
 the URLs it waits for the backend's /readyz (src/deployment/preflight.py).
@@ -13,6 +18,8 @@ if either one exits on its own, the other is stopped too.
 
 import argparse
 import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -20,22 +27,49 @@ import time
 import urllib.request
 from pathlib import Path
 
+from src.paths import FRONTEND_JS_DIR
+
 ROOT = (
     Path(__file__).resolve().parents[2]
 )  # cwd for children, so relative paths like app.db land in the repo
+WEB_DIR = FRONTEND_JS_DIR
+NEXT_BIN = WEB_DIR / "node_modules" / "next" / "dist" / "bin" / "next"
 BACKEND_PORT = 8000
 BACKEND_URL = f"http://127.0.0.1:{BACKEND_PORT}"
-FRONTEND_PORT = 8501
+FRONTENDS = ("streamlit", "next", "next-dev")
+FRONTEND_HEALTH_TIMEOUT_S = 90.0  # a cold `next dev` compiles the first page on demand
+# What a child must not inherit unless it needs it: provider and service keys, tokens, secrets.
+_SECRET_NAME = re.compile(r"(_API_KEY|_SECRET|_TOKEN|_PASSWORD)$", re.IGNORECASE)
 
 
 def _pump(name: str, proc: subprocess.Popen) -> None:
     for line in proc.stdout:
-        print(f"[{name}] {line.rstrip()}", flush=True)
+        text = f"[{name}] {line.rstrip()}"
+        try:
+            print(text, flush=True)
+        except UnicodeEncodeError:
+            # A console that cannot show a character (Next.js prints "▲"). If this thread died, the
+            # child's output pipe would fill up and the child would block.
+            encoding = getattr(sys.stdout, "encoding", None) or "ascii"
+            print(text.encode(encoding, "replace").decode(encoding), flush=True)
 
 
-def spawn(name: str, cmd: list[str], extra_env: dict[str, str] | None = None) -> subprocess.Popen:
-    """Start `cmd`, merging stderr into stdout and printing each line prefixed with `[name]`."""
-    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", **(extra_env or {})}
+def spawn(
+    name: str,
+    cmd: list[str],
+    extra_env: dict[str, str] | None = None,
+    cwd: Path = ROOT,
+    drop_secrets: bool = False,
+    kill_tree: bool = False,
+) -> subprocess.Popen:
+    """Start `cmd`, merging stderr into stdout and printing each line prefixed with `[name]`.
+
+    `drop_secrets` starts the child without the launcher's own `*_API_KEY`-style variables (it gets
+    only what `extra_env` hands it); `kill_tree` makes `stop()` end its child processes too."""
+    inherited = {
+        k: v for k, v in os.environ.items() if not (drop_secrets and _SECRET_NAME.search(k))
+    }
+    env = {**inherited, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", **(extra_env or {})}
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -44,11 +78,12 @@ def spawn(name: str, cmd: list[str], extra_env: dict[str, str] | None = None) ->
         encoding="utf-8",
         errors="replace",
         env=env,
-        cwd=ROOT,
+        cwd=cwd,
     )
     pump = threading.Thread(target=_pump, args=(name, proc), daemon=True)
     pump.start()
     proc.pump = pump  # type: ignore[attr-defined]  # joined in stop() so no tail output is lost
+    proc.kill_tree = kill_tree  # type: ignore[attr-defined]
     return proc
 
 
@@ -83,10 +118,79 @@ def frontend_env() -> dict[str, str]:
     return {"USER_ID": settings.user_id, **env} if settings.user_id else env
 
 
+def frontend_port(kind: str, settings) -> int:
+    return settings.next_port if kind in ("next", "next-dev") else settings.streamlit_port
+
+
+def next_command(kind: str, port: int) -> list[str]:
+    """`node .../next start` (or `dev`), run directly: through `npm` on Windows a `cmd` wrapper sits
+    between us and node, and stopping the launcher would leave node running."""
+    node = shutil.which("node")
+    if node is None:
+        raise FileNotFoundError("node was not found on PATH (the preflight check says so too)")
+    verb = "dev" if kind == "next-dev" else "start"
+    return [node, str(NEXT_BIN), verb, "-H", "127.0.0.1", "-p", str(port)]
+
+
+def next_env(settings) -> dict[str, str]:
+    """All the Next.js server gets: the backend, the user's key (it adds the key to every backend call
+    and never sends it to the browser), and the limits it enforces before a call reaches the backend.
+    No user id: the backend knows the user from the key."""
+    env = {
+        "BACKEND_URL": settings.backend_url,
+        "REQUEST_TIMEOUT_S": str(settings.limits.frontend_request_timeout_s),
+        "MAX_UPLOAD_BYTES": str(settings.limits.max_upload_bytes),
+        "NEXT_TELEMETRY_DISABLED": "1",
+    }
+    key = frontend_env().get("USER_API_KEY")  # prints a warning when there is none
+    return {**env, "USER_API_KEY": key} if key else env
+
+
+def start_frontend(kind: str, settings) -> tuple[subprocess.Popen, str]:
+    """Start the chosen frontend. Returns the process and the URL to print."""
+    port = frontend_port(kind, settings)
+    if kind == "streamlit":
+        proc = spawn(
+            "frontend",
+            [
+                sys.executable,
+                "-m",
+                "streamlit",
+                "run",
+                str(ROOT / "src" / "frontend" / "Chat.py"),
+                "--server.port",
+                str(port),
+                "--server.headless",
+                "true",
+            ],
+            extra_env=frontend_env(),
+        )
+    else:
+        # Its own folder is the working directory, so Next.js reads no `.env` of the repository, and
+        # the launcher's other secrets (model keys) are not handed on.
+        proc = spawn(
+            "frontend",
+            next_command(kind, port),
+            extra_env=next_env(settings),
+            cwd=WEB_DIR,
+            drop_secrets=True,
+            kill_tree=True,
+        )
+    return proc, f"http://localhost:{port}"
+
+
+def _end_tree(p: subprocess.Popen) -> None:
+    """On Windows `terminate()` ends only that process; `taskkill /T` ends its children as well."""
+    subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, check=False)
+
+
 def stop(procs: list[subprocess.Popen]) -> None:
     for p in procs:
         if p.poll() is None:
-            p.terminate()
+            if getattr(p, "kill_tree", False) and sys.platform == "win32":
+                _end_tree(p)
+            else:
+                p.terminate()
     for p in procs:
         try:
             p.wait(timeout=10)
@@ -97,15 +201,18 @@ def stop(procs: list[subprocess.Popen]) -> None:
             pump.join(timeout=5)
 
 
-def preflight_before_start() -> bool:
-    """The checks that need nothing running. False (after printing why) when a required one fails."""
+def preflight_before_start(frontend: str | None = None) -> bool:
+    """The checks that need nothing running. False (after printing why) when a required one fails.
+    `frontend` is the one this run will start (default: the setting)."""
     from src.deployment import checks, preflight
 
     settings, problem = preflight.load_settings()
     if settings is None:
         return preflight.report("Preflight", [problem])
+    kind = frontend or settings.frontend
+    ports = (BACKEND_PORT, frontend_port(kind, settings))
     return preflight.report(
-        "Preflight (before start)", checks.static_checks(settings, (BACKEND_PORT, FRONTEND_PORT))
+        "Preflight (before start)", checks.static_checks(settings, ports, frontend=kind)
     )
 
 
@@ -130,8 +237,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--smoke", action="store_true", help="after start-up, run the smoke test")
     parser.add_argument("--no-preflight", action="store_true", help="skip every readiness check")
+    parser.add_argument(
+        "--frontend",
+        choices=FRONTENDS,
+        help="which frontend to start (default: `frontend` in settings.json)",
+    )
     args = parser.parse_args(argv)
-    if not args.no_preflight and not preflight_before_start():
+    if not args.no_preflight and not preflight_before_start(args.frontend):
         print("Not starting: fix the FAIL lines above (or use --no-preflight).", file=sys.stderr)
         return 1
     procs: list[subprocess.Popen] = []
@@ -145,23 +257,24 @@ def main(argv: list[str] | None = None) -> int:
             print("Not starting the frontend: the backend is not ready.", file=sys.stderr)
             return 1
 
-        frontend = spawn(
-            "frontend",
-            [
-                sys.executable,
-                "-m",
-                "streamlit",
-                "run",
-                str(ROOT / "src" / "frontend" / "Chat.py"),
-                "--server.port",
-                str(FRONTEND_PORT),
-                "--server.headless",
-                "true",
-            ],
-            extra_env=frontend_env(),
-        )
+        from src.config import settings
+
+        kind = args.frontend or settings.frontend
+        frontend, frontend_url = start_frontend(kind, settings)
         procs.append(frontend)
-        print(f"\nBackend:  {BACKEND_URL}/docs\nFrontend: http://localhost:{FRONTEND_PORT}\n")
+        if kind != "streamlit":
+            # The Next.js server's own /api/health asks the backend, so a 200 proves the whole chain:
+            # this server, its key and the backend (a 500 names the setting that is missing).
+            port = frontend_port(kind, settings)
+            if not wait_healthy(
+                f"http://127.0.0.1:{port}/api/health", FRONTEND_HEALTH_TIMEOUT_S, proc=frontend
+            ):
+                print(
+                    "The Next.js frontend did not come up (see the [frontend] log).",
+                    file=sys.stderr,
+                )
+                return 1
+        print(f"\nBackend:  {BACKEND_URL}/docs\nFrontend: {frontend_url}\n")
 
         while all(p.poll() is None for p in procs):
             time.sleep(1)
