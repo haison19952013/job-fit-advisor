@@ -7,7 +7,7 @@ import type { AdkEvent } from "@/lib/events";
 import { kindOf, stepLabel } from "@/lib/chat/labels";
 import { type ChatAction, type ChatState, initialState, isPending, reduce } from "@/lib/chat/reducer";
 import { buildReply, NO_ANSWER_AFTER_RESTART, resumedReply } from "@/lib/chat/reply";
-import { checkLastTurn, EMPTY_MESSAGE, sendMessage, sentText, shownText } from "@/lib/chat/send";
+import { answerApproval, checkLastTurn, EMPTY_MESSAGE, sendMessage, sentText, shownText } from "@/lib/chat/send";
 import { TurnFailed } from "@/lib/sse";
 
 const eventsOf = (name: string) =>
@@ -79,8 +79,8 @@ describe("the advisor's reply", () => {
   });
 
   it("names the job an application is for, or says this job", () => {
-    expect(buildReply(eventsOf("hand_job_name_for_an_application")).approval).toEqual({ job: "Backend Engineer at Acme" });
-    expect(buildReply(eventsOf("hand_confirmation_without_a_payload")).approval).toEqual({ job: "this job" });
+    expect(buildReply(eventsOf("hand_job_name_for_an_application")).approval).toEqual({ job: "Backend Engineer at Acme", callId: "adk-1", approvalId: "a1" });
+    expect(buildReply(eventsOf("hand_confirmation_without_a_payload")).approval).toEqual({ job: "this job", callId: "adk-3", approvalId: null });
   });
 
   it("a turn found again with nothing in it ended without an answer", () => {
@@ -114,7 +114,7 @@ describe("the chat state", () => {
     ]);
     expect(isPending(state)).toBe(false);
     expect(state.live).toEqual([]);
-    expect(state.messages.at(-1)).toEqual({ role: "assistant", text: "hello", steps: ["Looking at your notes"], seconds: 3 });
+    expect(state.messages.at(-1)).toEqual({ role: "assistant", text: "hello", steps: [{ label: "Looking at your notes" }], seconds: 3 });
   });
 
   it("a reply found after leaving the page has no steps or time", () => {
@@ -169,6 +169,8 @@ function fakeApi(over: Partial<ChatApi> = {}): ChatApi & { log: string[] } {
     }),
     lastTurn: vi.fn(async () => ({ running: false, events: [said("Hi again")] })),
     report: vi.fn(async () => "# report"),
+    approval: vi.fn(async () => ({ status: "pending" as const, expires_at: "2030-01-01T00:00:00+00:00", draft: null })),
+    confirm: vi.fn(async () => "done"),
     ...over,
   };
 }
@@ -274,5 +276,92 @@ describe("a turn left running", () => {
     });
     expect(await checkLastTurn(api, "a".repeat(32), dispatch)).toBe(false);
     expect(dispatch).toHaveBeenCalledWith({ type: "fail", text: "Something went wrong: The server could not be reached." });
+  });
+});
+
+describe("answering an approval", () => {
+  const asked: ChatState = initialState({
+    sessionId: "a".repeat(32),
+    messages: [{ role: "assistant", text: "Draft ready.", approval: { job: "Acme", callId: "c1", approvalId: "ap1" } }],
+  });
+  const run = (actions: ChatAction[]) => actions.reduce(reduce, asked);
+
+  it("replaces the card with the advisor's words and frees the page", () => {
+    const state = run([{ type: "answering" }, { type: "answered", index: 0, text: "Sent." }]);
+    expect(isPending(run([{ type: "answering" }]))).toBe(true);
+    expect(isPending(state)).toBe(false);
+    expect(state.messages[0]?.approval).toBeUndefined();
+    expect(state.messages[0]?.answer).toBe("Sent.");
+  });
+
+  it("keeps the card, with the reason, when the answer could not be sent", () => {
+    const state = run([{ type: "answering" }, { type: "answer_failed", index: 0, text: "Nope." }]);
+    expect(state.messages[0]?.approval).toBeDefined();
+    expect(state.messages[0]?.approvalError).toBe("Nope.");
+    expect(isPending(state)).toBe(false);
+  });
+
+  it("only touches the message it was asked about", () => {
+    const two = { ...asked, messages: [...asked.messages, { role: "assistant" as const, text: "later" }] };
+    const state = reduce(two, { type: "answered", index: 0, text: "Sent." });
+    expect(state.messages[1]).toEqual({ role: "assistant", text: "later" });
+  });
+
+  it("sends one answer and reports the result", async () => {
+    const actions: ChatAction[] = [];
+    const api = fakeApi({ confirm: vi.fn(async () => "Sent.") });
+    await answerApproval(api, "a".repeat(32), 0, "c1", true, (a) => actions.push(a));
+    expect(api.confirm).toHaveBeenCalledWith("a".repeat(32), "c1", true);
+    expect(actions).toEqual([{ type: "answering" }, { type: "answered", index: 0, text: "Sent." }]);
+  });
+
+  it("an empty answer is shown as no answer", async () => {
+    const actions: ChatAction[] = [];
+    const api = fakeApi({ confirm: vi.fn(async () => "") });
+    await answerApproval(api, "a".repeat(32), 0, "c1", false, (a) => actions.push(a));
+    expect(actions.at(-1)).toEqual({ type: "answered", index: 0, text: "(no answer)" });
+  });
+
+  it("a failure says what to do and is not retried", async () => {
+    const actions: ChatAction[] = [];
+    const confirm = vi.fn(async () => {
+      throw new ApiProblem("This chat is still answering, or the approval was already answered.", 409);
+    });
+    await answerApproval(fakeApi({ confirm }), "a".repeat(32), 0, "c1", true, (a) => actions.push(a));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(actions.at(-1)).toMatchObject({ type: "answer_failed", index: 0 });
+    expect(JSON.stringify(actions.at(-1))).toContain("Reload this chat");
+  });
+});
+
+describe("a refused tool call in the step list", () => {
+  const denied = (step: unknown) => ({
+    content: {
+      parts: [{ functionResponse: { name: "send_application_email", response: { error: "denied_by_harness", step } } }],
+    },
+  });
+  const play = (actions: unknown[]) => actions.reduce<ChatState>((s, a) => reduce(s, a as ChatAction), initialState());
+  const refusedWith = (step: unknown) =>
+    play([{ type: "begin" }, { type: "event", event: call("send_application_email") }, { type: "event", event: denied(step) }]).live;
+
+  it("is marked with the step that refused it", () => {
+    expect(refusedWith("scopes")[0]).toMatchObject({ done: true, refused: "scopes" });
+  });
+  it("is marked as the harness when the step is not one of the six", () => {
+    expect(refusedWith("<b>x</b>")[0]?.refused).toBe("the harness");
+    expect(refusedWith(undefined)[0]?.refused).toBe("the harness");
+  });
+  it("is not marked when the call went through", () => {
+    const live = play([{ type: "begin" }, { type: "event", event: call("recall") }, { type: "event", event: result("recall") }]).live;
+    expect(live[0]?.refused).toBeUndefined();
+  });
+  it("is kept with the reply", () => {
+    const state = play([
+      { type: "begin" },
+      { type: "event", event: call("send_application_email") },
+      { type: "event", event: denied("auth") },
+      { type: "reply", body: { text: "no" }, seconds: 1 },
+    ]);
+    expect(state.messages[0]?.steps).toEqual([{ label: stepLabel("send_application_email"), refused: "auth" }]);
   });
 });

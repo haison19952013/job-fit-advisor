@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/server/backend", () => ({
@@ -5,7 +6,9 @@ vi.mock("@/lib/server/backend", () => ({
   config: () => ({ backendUrl: "http://127.0.0.1:8000", apiKey: "SECRET-KEY", requestTimeoutMs: 300000, maxUploadBytes: 1000 }),
 }));
 
+import { GET as approvalRoute } from "@/app/api/approvals/[id]/route";
 import { GET as chats } from "@/app/api/chats/route";
+import { POST as confirm } from "@/app/api/chat/[id]/confirm/route";
 import { POST as createChat } from "@/app/api/chat/route";
 import { POST as upload } from "@/app/api/chat/[id]/files/route";
 import { GET as lastTurn } from "@/app/api/chat/[id]/last-turn/route";
@@ -32,6 +35,7 @@ describe("every route that changes something", () => {
   const calls: [string, () => Promise<Response>][] = [
     ["create chat", () => createChat(post("/api/chat", foreign))],
     ["upload", () => upload(post(`/api/chat/${ID}/files?kind=cv`, foreign, new FormData()), params(ID))],
+    ["confirm", () => confirm(post(`/api/chat/${ID}/confirm`, foreign, JSON.stringify({ call_id: "c1", confirmed: true })), params(ID))],
     ["turn", () => turn(post(`/api/chat/${ID}/turn`, foreign, JSON.stringify({ message: "hi" })), params(ID))],
   ];
   it.each(calls)("refuses a page from another site: %s", async (_name, run) => {
@@ -162,5 +166,102 @@ describe("the read routes", () => {
     fetchMock.mockResolvedValueOnce(json({ detail: "bad key SECRET-KEY" }, 401));
     const response = await lastTurn(new Request("http://127.0.0.1:8502/x"), params(ID));
     expect(await response.text()).not.toContain("SECRET-KEY");
+  });
+});
+
+describe("POST /api/chat/[id]/confirm", () => {
+  const send = (body: unknown, id = ID) => confirm(post(`/api/chat/${id}/confirm`, own, JSON.stringify(body)), params(id));
+  const events = [{ author: "advisor", content: { parts: [{ text: "Sent. Good luck!" }] } }];
+
+  it("passes the yes or no to the advisor's chat and returns only the last words", async () => {
+    fetchMock.mockResolvedValueOnce(json(events));
+    const response = await send({ call_id: "adk-1", confirmed: true, agent: "analyst", session_id: "x" });
+    expect(await response.json()).toEqual({ text: "Sent. Good luck!" });
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/ai/confirm");
+    expect(JSON.parse(init.body as string)).toEqual({ agent: "advisor", session_id: ID, call_id: "adk-1", confirmed: true });
+  });
+
+  it("sends a no as a no", async () => {
+    fetchMock.mockResolvedValueOnce(json(events));
+    await send({ call_id: "adk-1", confirmed: false });
+    expect(JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string).confirmed).toBe(false);
+  });
+
+  it("refuses a call id or a chat id that is not one, and an answer that is not true or false", async () => {
+    const bad = [
+      { confirmed: true },
+      { call_id: "bad id!", confirmed: true },
+      { call_id: "x".repeat(101), confirmed: true },
+      { call_id: "a", confirmed: "yes" },
+      { call_id: "a" },
+    ];
+    for (const body of bad) expect((await send(body)).status).toBe(422);
+    expect((await send({ call_id: "a", confirmed: true }, "../x")).status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("says in our words that the approval was already answered, and asks the backend only once", async () => {
+    fetchMock.mockResolvedValueOnce(json({ detail: "no approval request with that id in this chat" }, 409));
+    const response = await send({ call_id: "adk-1", confirmed: true });
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("already answered");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns a backend answer that is not a list of events into a 502", async () => {
+    fetchMock.mockResolvedValueOnce(json({ unexpected: true }));
+    expect((await send({ call_id: "adk-1", confirmed: true })).status).toBe(502);
+  });
+
+  it("reads the captured answer of a real approval", async () => {
+    const path = new URL("../../../../tests/fixtures/events/captured_approval_answered.json", import.meta.url);
+    const real = JSON.parse(readFileSync(path, "utf-8")) as { events: unknown[]; expected: { last_text: string } };
+    fetchMock.mockResolvedValueOnce(json(real.events));
+    const response = await send({ call_id: "adk-1", confirmed: true });
+    expect(await response.json()).toEqual({ text: real.expected.last_text });
+  });
+});
+
+describe("GET /api/approvals/[id]", () => {
+  const row = (id: string, status = "pending") => ({
+    kind: "approval",
+    ts: "2026-12-01T10:00:00+00:00",
+    id,
+    user_id: "demo-user",
+    tool: "send_application_email",
+    payload_hash: "deadbeef",
+    payload: { to: "jobs@acme.test", subject: "Hi", body: "Dear team", extra: "kept on the server" },
+    status,
+    created_at: "2026-12-01T10:00:00+00:00",
+    expires_at: "2026-12-01T10:15:00+00:00",
+    decided_at: null,
+    trace_id: ID,
+  });
+  const get = (id: string) => approvalRoute(new Request("http://127.0.0.1:8502/x"), params(id));
+
+  it("returns the matching approval cut down to what the card shows", async () => {
+    fetchMock.mockResolvedValueOnce(json([row("other"), row("call-7")]));
+    const body = await (await get("call-7")).json();
+    expect(body).toEqual({
+      status: "pending",
+      expires_at: "2026-12-01T10:15:00+00:00",
+      draft: { to: "jobs@acme.test", subject: "Hi", body: "Dear team" },
+    });
+    const text = JSON.stringify(body);
+    for (const hidden of ["demo-user", "deadbeef", "kept on the server", "other"]) expect(text).not.toContain(hidden);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/approvals");
+  });
+
+  it("has no draft when the payload is not one", async () => {
+    fetchMock.mockResolvedValueOnce(json([{ ...row("call-7"), payload: { to: 5 } }]));
+    expect((await (await get("call-7")).json()).draft).toBeNull();
+  });
+
+  it("is a 404 for an approval that is not there or an id that is not one", async () => {
+    fetchMock.mockResolvedValueOnce(json([row("call-7")]));
+    expect((await get("call-8")).status).toBe(404);
+    expect((await get("../x")).status).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
