@@ -1,3 +1,5 @@
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
@@ -8,7 +10,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Job-Fit Advisor", template: "%s · Job-Fit Advisor" },
+  title: { default: "Fitwise", template: "%s · Fitwise" },
   description: "Score your CV against job postings, with every tool call checked and logged.",
 };
 
@@ -17,7 +19,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>
+      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem nonce={nonce}>
           <Shell>{children}</Shell>
         </ThemeProvider>

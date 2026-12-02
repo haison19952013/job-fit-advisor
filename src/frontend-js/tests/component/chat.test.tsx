@@ -194,8 +194,12 @@ describe("the chat", () => {
     const jd = new File(["y"], "backend.txt");
     fireEvent.change(input, { target: { files: [cv, jd] } });
     const list = screen.getByRole("list", { name: "Attached files" });
-    expect(within(list).getByText(/my-resume\.pdf · CV/)).toBeInTheDocument();
-    expect(within(list).getByText(/backend\.txt · job description/)).toBeInTheDocument();
+    const chips = within(list).getAllByRole("listitem");
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveTextContent("my-resume.pdf");
+    expect(chips[0]).toHaveTextContent("CV");
+    expect(chips[1]).toHaveTextContent("backend.txt");
+    expect(chips[1]).toHaveTextContent("job description");
     fireEvent.click(screen.getByRole("button", { name: /send/i }));
     await waitFor(() => expect(fake.stream).toHaveBeenCalled());
     expect(fake.upload).toHaveBeenNthCalledWith(1, ID, cv, "cv");
@@ -316,18 +320,18 @@ describe("the sidebar", () => {
     vi.stubGlobal("fetch", fetchMock);
   });
 
-  it("links to New session and to each recent chat, with the first words on hover", async () => {
+  it("links to New chat and to each recent chat, with the first words on hover", async () => {
     render(<ChatSidebar />);
     const link = await screen.findByTitle("score these jobs");
     expect(link).toHaveAttribute("href", `/chat/${ID}`);
-    expect(screen.getByRole("link", { name: /New session/ })).toHaveAttribute("href", "/chat");
+    expect(screen.getByRole("link", { name: /New chat/ })).toHaveAttribute("href", "/chat");
   });
 
   it("is locked while a turn runs", async () => {
     render(<ChatSidebar />);
     await screen.findByTitle("older");
     act(() => publish({ busy: true }));
-    expect(screen.queryByRole("link", { name: /New session/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /New chat/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /\d/ })).toBeNull();
   });
 
@@ -347,11 +351,11 @@ describe("the sidebar", () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
   });
 
-  it("shows only New session when the list cannot be read", async () => {
+  it("shows only New chat when the list cannot be read", async () => {
     fetchMock.mockImplementation(async () => new Response("{}", { status: 502 }));
     render(<ChatSidebar />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(screen.getByRole("link", { name: /New session/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /New chat/ })).toBeInTheDocument();
     expect(screen.queryByText("Recent chats")).toBeNull();
   });
 });

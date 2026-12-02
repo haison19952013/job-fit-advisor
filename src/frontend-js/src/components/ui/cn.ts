@@ -1,4 +1,2 @@
-/** Joins class names, skipping anything that is not a string (`cond && "class"`). */
-export function cn(...parts: (string | false | null | undefined)[]): string {
-  return parts.filter(Boolean).join(" ");
-}
+/** The one `cn` lives in `@/lib/utils` (shadcn's path); this keeps the older imports working. */
+export { cn } from "@/lib/utils";
