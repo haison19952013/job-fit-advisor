@@ -1,0 +1,8 @@
+{
+  "name": "memory_no_such_note",
+  "request": "DELETE /memory/{unknown uuid}",
+  "status": 404,
+  "body": {
+    "detail": "no such note"
+  }
+}

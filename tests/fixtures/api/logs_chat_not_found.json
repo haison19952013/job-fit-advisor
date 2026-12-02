@@ -1,0 +1,8 @@
+{
+  "name": "logs_chat_not_found",
+  "request": "GET /logs/chats/{unknown}",
+  "status": 404,
+  "body": {
+    "detail": "chat not found"
+  }
+}

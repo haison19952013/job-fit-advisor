@@ -1,0 +1,475 @@
+{
+  "name": "logs_tool_calls",
+  "request": "GET /logs/tool-calls?limit=100",
+  "status": 200,
+  "body": [
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:08+00:00",
+      "session_id": "00000000000000000000000000000001",
+      "agent": "analyst",
+      "tool": "echo",
+      "args": {
+        "text": "x"
+      },
+      "decision": "allow",
+      "code": null,
+      "result": "exception:ValueError",
+      "latency_ms": 12.0,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "error",
+          "detail": "exception:ValueError in 5 ms"
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:07+00:00",
+      "session_id": "00000000000000000000000000000001",
+      "agent": "job_application",
+      "tool": "send_application_email",
+      "args": {
+        "draft_id": "d"
+      },
+      "decision": "deny",
+      "code": "approval_requested",
+      "result": null,
+      "latency_ms": null,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "pending_approval",
+          "detail": "this action needs your approval; it waits for your answer"
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "not_reached",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:06+00:00",
+      "session_id": "00000000000000000000000000000001",
+      "agent": "analyst",
+      "tool": "(unknown tool)",
+      "args": {},
+      "decision": "deny",
+      "code": "unknown_tool",
+      "result": null,
+      "latency_ms": null,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "denied",
+          "detail": "the tool is not registered"
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "not_reached",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:05+00:00",
+      "session_id": "00000000000000000000000000000002",
+      "agent": "analyst",
+      "tool": "send_application_email",
+      "args": {
+        "draft_id": "d1"
+      },
+      "decision": "deny",
+      "code": "missing_scope",
+      "result": null,
+      "latency_ms": null,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "denied",
+          "detail": "the agent does not hold the permission this tool needs"
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "not_reached",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:04+00:00",
+      "session_id": "00000000000000000000000000000002",
+      "agent": "analyst",
+      "tool": "echo",
+      "args": {
+        "text": "hi",
+        "recipient": "[EMAIL]"
+      },
+      "decision": "deny",
+      "code": "invalid_arguments",
+      "result": null,
+      "latency_ms": null,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "denied",
+          "detail": "the arguments did not match the tool's schema"
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "not_reached",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:03+00:00",
+      "session_id": "00000000000000000000000000000002",
+      "agent": "analyst",
+      "tool": "echo",
+      "args": {
+        "text": "hi"
+      },
+      "decision": "allow",
+      "code": null,
+      "result": "ok",
+      "latency_ms": 12.0,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "passed",
+          "detail": "finished in 0 ms"
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:02+00:00",
+      "session_id": "00000000000000000000000000000001",
+      "agent": "analyst",
+      "tool": "send_application_email",
+      "args": {
+        "draft_id": "d1"
+      },
+      "decision": "deny",
+      "code": "missing_scope",
+      "result": null,
+      "latency_ms": null,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "denied",
+          "detail": "the agent does not hold the permission this tool needs"
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "not_reached",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:01+00:00",
+      "session_id": "00000000000000000000000000000001",
+      "agent": "analyst",
+      "tool": "echo",
+      "args": {
+        "text": "hi",
+        "recipient": "[EMAIL]"
+      },
+      "decision": "deny",
+      "code": "invalid_arguments",
+      "result": null,
+      "latency_ms": null,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "denied",
+          "detail": "the arguments did not match the tool's schema"
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "not_reached",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "not_reached",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "kind": "tool_call",
+      "ts": "2026-01-01T00:00:00+00:00",
+      "session_id": "00000000000000000000000000000001",
+      "agent": "analyst",
+      "tool": "echo",
+      "args": {
+        "text": "hi"
+      },
+      "decision": "allow",
+      "code": null,
+      "result": "ok",
+      "latency_ms": 12.0,
+      "steps": [
+        {
+          "step": "validate",
+          "label": "Arguments",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "auth",
+          "label": "Who is calling",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "scopes",
+          "label": "Permission",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "rate_limit",
+          "label": "Rate limit",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "step": "audit",
+          "label": "Audit log",
+          "status": "passed",
+          "detail": "recorded"
+        },
+        {
+          "step": "execute",
+          "label": "Run the tool",
+          "status": "passed",
+          "detail": "finished in 0 ms"
+        }
+      ]
+    }
+  ]
+}

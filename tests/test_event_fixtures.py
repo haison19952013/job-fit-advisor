@@ -43,9 +43,10 @@ _HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
 _ISO_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
 
 
-def stabilise(events: list[dict]) -> list[dict]:
+def stabilise(events, keep_times: bool = False):
     """The same events with every value that changes from run to run replaced by a numbered stand-in
-    (the same id gets the same stand-in everywhere), so a captured fixture is reproducible."""
+    (the same id gets the same stand-in everywhere), so a captured fixture is reproducible.
+    `keep_times` leaves ISO times alone (the caller has already made them stable and in order)."""
     seen: dict[str, str] = {}
 
     def stand_in(match: re.Match, shape: str) -> str:
@@ -68,7 +69,8 @@ def stabilise(events: list[dict]) -> list[dict]:
     def fix_text(text: str) -> str:
         for real, fake in drafts.items():
             text = text.replace(real, fake)
-        text = _ISO_TIME.sub("2026-01-01T00:00:00+00:00", text)
+        if not keep_times:
+            text = _ISO_TIME.sub("2026-01-01T00:00:00+00:00", text)
         text = _UUID.sub(lambda m: stand_in(m, "00000000-0000-4000-8000-{:012d}"), text)
         text = _HEX64.sub(lambda m: stand_in(m, "{:064d}"), text)
         return _HEX32.sub(lambda m: stand_in(m, "{:032d}"), text)

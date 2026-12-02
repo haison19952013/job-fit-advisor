@@ -1,0 +1,23 @@
+{
+  "name": "logs_chats",
+  "request": "GET /logs/chats",
+  "status": 200,
+  "body": [
+    {
+      "session_id": "00000000000000000000000000000001",
+      "user": "alice",
+      "agent": "harness_demo",
+      "created": "2026-01-01T00:00:02+00:00",
+      "last_update": "2026-01-01T00:00:03+00:00",
+      "title": "go"
+    },
+    {
+      "session_id": "00000000000000000000000000000002",
+      "user": "alice",
+      "agent": "harness_demo",
+      "created": "2026-01-01T00:00:00+00:00",
+      "last_update": "2026-01-01T00:00:01+00:00",
+      "title": "go"
+    }
+  ]
+}
