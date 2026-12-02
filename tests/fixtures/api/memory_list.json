@@ -1,0 +1,19 @@
+{
+  "name": "memory_list",
+  "request": "GET /memory",
+  "status": 200,
+  "body": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "preference",
+      "note": "Prefers remote roles in Europe.",
+      "created_at": 1700000001.0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "background",
+      "note": "Writes Rust and Go; five years in backend work.",
+      "created_at": 1700000000.0
+    }
+  ]
+}

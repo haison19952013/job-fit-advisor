@@ -1,0 +1,8 @@
+{
+  "name": "memory_unavailable",
+  "request": "GET /memory (Qdrant is not running)",
+  "status": 503,
+  "body": {
+    "detail": "long-term memory is not available"
+  }
+}

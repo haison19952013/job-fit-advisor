@@ -18,7 +18,8 @@ export default defineConfig({
     ],
   },
   test: {
-    environment: "node",
+    environment: "node", // component tests switch to jsdom with a `@vitest-environment jsdom` comment
     include: ["tests/**/*.test.{ts,tsx}"],
+    setupFiles: ["./tests/setup.ts"],
   },
 });

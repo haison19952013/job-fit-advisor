@@ -66,3 +66,8 @@ const OWN_CODES: Record<number, string> = {
 export function userMessage(status: number): string {
   return OWN_CODES[status] ?? "The backend failed this request. Please try again.";
 }
+
+/** The status the browser sees: one of ours as it is, anything else (a 500, a gateway error) as 502. */
+export function publicStatus(status: number): number {
+  return status in OWN_CODES ? status : 502;
+}

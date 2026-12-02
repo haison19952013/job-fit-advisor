@@ -1,0 +1,41 @@
+{
+  "name": "approvals",
+  "request": "GET /approvals",
+  "status": 200,
+  "body": [
+    {
+      "id": "call-second",
+      "user_id": "alice",
+      "tool": "send_application_email",
+      "payload_hash": "h",
+      "payload": {
+        "to": "other@acme.test",
+        "subject": "Hi"
+      },
+      "status": "pending",
+      "created_at": "2026-01-01T00:00:01+00:00",
+      "expires_at": "2026-01-01T00:00:03+00:00",
+      "decided_at": null,
+      "trace_id": "00000000000000000000000000000001",
+      "kind": "approval",
+      "ts": "2026-01-01T00:00:01+00:00"
+    },
+    {
+      "id": "call-00000000000000000000000000000002",
+      "user_id": "alice",
+      "tool": "send_application_email",
+      "payload_hash": "h",
+      "payload": {
+        "to": "jobs@acme.test",
+        "subject": "Hi"
+      },
+      "status": "pending",
+      "created_at": "2026-01-01T00:00:00+00:00",
+      "expires_at": "2026-01-01T00:00:02+00:00",
+      "decided_at": null,
+      "trace_id": "00000000000000000000000000000002",
+      "kind": "approval",
+      "ts": "2026-01-01T00:00:00+00:00"
+    }
+  ]
+}
