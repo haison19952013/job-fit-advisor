@@ -50,3 +50,12 @@ tool_calls.jsonl
 data/uploads/
 data/artifacts/
 data/outbox/
+
+# Next.js frontend (src/frontend-js): installed packages and build output
+node_modules/
+.next/
+out/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts

@@ -454,3 +454,11 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - Its four automated gates passed and all 24 source links are verified; no crossings or detours flagged. **Not visually reviewed.**
 - Still dated 2026-11-22 and not regenerated: the harness tool-call workflow, the apply-approval sequence and the sessions ERD (the harness steps and the approval flow did not change).
 
+## Next.js frontend, stage 1: scaffold (2026-12-02, branch `sprint-8/frontend-js-scaffold`)
+- New folder `src/frontend-js/` (Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, Tailwind 4, exact pins, `package-lock.json` committed). It is opt-in and unused so far: Streamlit stays the frontend until the last stage. Plan: stages 1-9 in the approved plan (Streamlit stays selectable until after demo day).
+- Built: app shell with light/dark/system theme and the three page placeholders; `src/proxy.ts` (refuses a Host header that is not this machine, sets a Content-Security-Policy with a nonce); `lib/server/backend.ts` (the only reader of `USER_API_KEY`, server-only), `config.ts` (no defaults; the backend URL must be local), `guard.ts` (CSRF check, id patterns, fixed error texts); `/api/health`.
+- Checks run: `npm run typecheck`, `lint`, `test` (40 unit tests) and `build` pass; `uv run pytest` 528 passed; `ruff check` clean. Port 8502 (3000 is Grafana). Next 16 does pick up `proxy.ts` (the build lists "Proxy (Middleware)").
+- Pins differ from the plan: TypeScript 5.9.3, ESLint 9.39.5, Vitest 4.1.12, jsdom 27.4.0 (newer majors are under two weeks old or need Node 24.15; this machine has 24.13).
+- Windows trap: run from a `f:\` path, vitest loaded twice and every `describe` failed ("reading 'config'"); `npm test` therefore goes through `scripts/run-vitest.mjs`, which starts vitest in the canonical `F:\` path.
+- **Not verified:** the running server was not probed (curl was denied), so the security headers, the 403 on a wrong Host and `/api/health` are tested by unit tests only; the look in a browser; the optional `pyproject.toml` wheel exclude for `src/frontend-js` (edits to that file are denied; ruff already skips `node_modules`).
+
