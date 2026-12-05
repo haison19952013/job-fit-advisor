@@ -1,15 +1,57 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { isLoopbackHost } from "@/lib/server/guard";
+import { type FrontendConfig, ConfigError, parseConfig } from "@/lib/server/config";
+import { isAllowedHost } from "@/lib/server/guard";
+import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
 /**
  * Runs before every page and route (Next 16 calls this file `proxy`; it was `middleware`):
- *  - refuses a Host header that is not this machine (DNS rebinding),
+ *  - refuses a Host header that is not this machine or a configured public host (DNS rebinding),
+ *  - in login mode, lets only the sign-in page and route through without a valid session: pages
+ *    redirect to /login, API calls get 401,
  *  - sets a Content-Security-Policy with a fresh nonce for the page's own scripts.
  */
-export function proxy(request: NextRequest) {
-  if (!isLoopbackHost(request.headers.get("host"))) {
+
+// Reachable without signing in: the form, the sign-in call, and the launcher's health probe.
+const OPEN_PATHS = new Set(["/login", "/api/login", "/api/health"]);
+
+let cached: FrontendConfig | undefined;
+function loadConfig(): FrontendConfig | undefined {
+  try {
+    cached ??= parseConfig(process.env);
+    return cached;
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      console.error("frontend server is not set up:", error.message);
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+export async function proxy(request: NextRequest) {
+  const cfg = loadConfig();
+  // Misconfigured: fail closed (the route handlers would report the missing setting, but a page must not render).
+  if (!cfg) return new NextResponse("The frontend server is not set up. See its log.", { status: 500 });
+  if (!isAllowedHost(request.headers.get("host"), cfg.publicHosts)) {
     return new NextResponse("Unknown host", { status: 403 });
+  }
+
+  const { pathname } = request.nextUrl;
+  if (cfg.login && !OPEN_PATHS.has(pathname)) {
+    const user = await verifySession(
+      request.cookies.get(SESSION_COOKIE)?.value,
+      cfg.login.sessionSecret,
+      Math.floor(Date.now() / 1000),
+    );
+    if (!user) {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+      }
+      const login = new URL("/login", request.url);
+      if (pathname !== "/") login.searchParams.set("next", pathname + request.nextUrl.search);
+      return NextResponse.redirect(login);
+    }
   }
 
   const nonce = btoa(crypto.randomUUID());
@@ -32,6 +74,7 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("content-security-policy", csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("content-security-policy", csp);
+  response.headers.set("cache-control", "no-store");
   return response;
 }
 

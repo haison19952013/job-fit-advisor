@@ -1,0 +1,7 @@
+{
+  "fixture": {
+    "password": "scrypt$16384$8$1$32c88838d9fbcdc7fed729a040c94528$5fbba5c7d26cdff51d4bd2896a2509b8bfd59a3cecc6a610dd996ea14ec404bd",
+    "api_key": "fixture-api-key-0123456789",
+    "name": "Fixture"
+  }
+}

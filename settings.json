@@ -6,6 +6,7 @@
   "openrouter_reasoning_hide": false,
 
   "users_file": "data/users.json",
+  "web_users_file": "data/web_users.json",
   "backend_url": "http://127.0.0.1:8000",
   "frontend": "next",
   "streamlit_port": 8501,

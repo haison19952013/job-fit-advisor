@@ -27,6 +27,7 @@ def fake_settings(tmp_path: Path, **over) -> SimpleNamespace:
         "user_id": "demo",
         "user_api_key": SecretStr(key),
         "users_file": tmp_path / "users.json",
+        "web_users_file": tmp_path / "web_users.json",
         "llm_provider": "openrouter",
         "active_model": "openrouter/x",
         "provider_key": lambda: SecretStr("k"),
@@ -283,7 +284,9 @@ LAUNCH_SETTINGS = SimpleNamespace(frontend="streamlit", streamlit_port=8501, nex
 def test_the_launcher_does_not_start_anything_when_a_required_check_fails(monkeypatch):
     bad = [checks.fail("user in .env", True, "missing USER_ID", "add it")]
     monkeypatch.setattr(preflight, "load_settings", lambda: (LAUNCH_SETTINGS, None))
-    monkeypatch.setattr(checks, "static_checks", lambda s, ports=(), frontend=None: bad)
+    monkeypatch.setattr(
+        checks, "static_checks", lambda s, ports=(), frontend=None, tunnel=False: bad
+    )
 
     def no_spawn(*a, **k):
         raise AssertionError("must not start a process")
@@ -299,7 +302,9 @@ def test_the_launcher_asks_for_the_ports_it_will_use(monkeypatch):
     monkeypatch.setattr(
         checks,
         "static_checks",
-        lambda s, ports=(), frontend=None: seen.update(ports=ports, frontend=frontend) or [],
+        lambda s, ports=(), frontend=None, tunnel=False: (
+            seen.update(ports=ports, frontend=frontend) or []
+        ),
     )
     assert launcher.preflight_before_start()
     assert seen == {"ports": (launcher.BACKEND_PORT, 8501), "frontend": "streamlit"}

@@ -114,6 +114,7 @@ def test_a_child_can_start_in_another_folder(tmp_path, capsys):
 
 
 def next_settings(**over):
+    from pathlib import Path
     from types import SimpleNamespace
 
     limits = SimpleNamespace(frontend_request_timeout_s=300, max_upload_bytes=5242880)
@@ -123,6 +124,7 @@ def next_settings(**over):
         "frontend": "streamlit",
         "streamlit_port": 8501,
         "next_port": 8502,
+        "web_users_file": Path("no-such-dir") / "web_users.json",  # no file: single-user mode
     }
     return SimpleNamespace(**{**base, **over})
 

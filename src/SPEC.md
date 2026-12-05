@@ -60,7 +60,19 @@ inside the same chat, and its tool calls go through the same harness under its o
    replaced by fixed sentences), reject a cross-origin POST/DELETE, and are served only to a loopback Host. A
    build check greps the browser bundles for the key. The approval card receives only to, subject and body of
    the draft; the payload hash and other users' data never reach the browser, and the user's answer is sent
-   once and never retried. Local only: exposing port 8502 through a tunnel is not decided and not covered.
+   once and never retried. **Sign-in and public exposure (2026-12-05):** when `data/web_users.json` exists the
+   app asks for a user name and password (`scripts/add_user.py NAME --web-login`; scrypt hashes). The server keeps
+   each user's own API key beside the hash and adds that user's key to that user's backend calls, so what a signed-in
+   user may do is exactly the backend's answer for that key (their scopes: a user without `email:send` is refused
+   with `user_missing_scope`, visible in Logs). The browser holds only a signed, HttpOnly, SameSite=Strict session
+   cookie (8 h, new secret every start); sign-in is throttled (5 wrong passwords per name and 30 in total per 5 min)
+   and gives one fixed answer for an unknown name and a wrong password. `scripts/deploy.py --tunnel` opens
+   cloudflared quick tunnels for the app, Grafana, Mailpit and Qdrant only; the app then accepts that one public
+   host name besides loopback (`PUBLIC_HOSTS`, refused without a sign-in), and every other path needs a session.
+   Grafana, Mailpit and Qdrant must already refuse a request without credentials (`compose.public.yaml`): the
+   preflight stops the launch when one answers openly. The backend, Prometheus and SMTP are never tunnelled.
+   Without the users file the app stays single-user and local. Not covered: a stolen session cookie stays valid
+   until it expires (no server-side session list); the tunnel's own TLS and availability are Cloudflare's.
 2. **Model output is untrusted.** Only the harness decides, in code. Agents have no secret; their
    identity is the agent name ADK reports, which selects a scope set in
    [backend/harness/policy.py](backend/harness/policy.py). A call needs its scope on the agent side

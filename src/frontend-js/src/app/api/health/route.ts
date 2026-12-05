@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { backendFetch } from "@/lib/server/backend";
+import { backendPublicFetch } from "@/lib/server/backend";
 import { ConfigError } from "@/lib/server/config";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** Is the backend reachable from this server? Public on the backend (no key needed), so it also proves the wiring. */
 export async function GET() {
   try {
-    const response = await backendFetch("/healthz");
+    const response = await backendPublicFetch("/healthz");
     return NextResponse.json({ backend: response.ok ? "up" : "down" }, { status: response.ok ? 200 : 502 });
   } catch (error) {
     if (error instanceof ConfigError) {

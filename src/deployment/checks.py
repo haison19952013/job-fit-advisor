@@ -4,6 +4,7 @@ Each check is a plain function that returns a `Check` and never raises, so they 
 or a model in tests. `required` ones stop the launcher; the others only warn (observability).
 """
 
+import base64
 import json
 import re
 import shutil
@@ -73,36 +74,36 @@ def port_free(port: int) -> Check:
     return okay(name, True)
 
 
-def user_in_env(s: Settings) -> Check:
+def user_in_env(s: Settings, required: bool = True) -> Check:
     missing = [n for n, v in (("USER_ID", s.user_id), ("USER_API_KEY", s.user_api_key)) if not v]
     if missing:
         return fail(
             "user in .env",
-            True,
+            required,
             "missing " + ", ".join(missing),
             "uv run python scripts/add_user.py demo-user, then put USER_ID and USER_API_KEY in .env",
         )
-    return okay("user in .env", True, s.user_id)
+    return okay("user in .env", required, s.user_id)
 
 
-def user_record(s: Settings) -> Check:
+def user_record(s: Settings, required: bool = True) -> Check:
     """The `.env` key must belong to `.env`'s user in users.json, with every scope a chat can need."""
     name = "user and scopes"
     if not s.user_id or not s.user_api_key:
-        return fail(name, True, "no user to look up", "set USER_ID and USER_API_KEY first")
+        return fail(name, required, "no user to look up", "set USER_ID and USER_API_KEY first")
     store = UserStore(s.users_file)
     key = s.user_api_key.get_secret_value()
     if store.lookup(key) is None:
         return fail(
             name,
-            True,
+            required,
             f"USER_API_KEY matches no user in {s.users_file.name}",
             "uv run python scripts/add_user.py USER --rotate, and put the new key in .env",
         )
     if store.lookup(key) != s.user_id:
         return fail(
             name,
-            True,
+            required,
             f"the key belongs to {store.lookup(key)!r}, not to USER_ID {s.user_id!r}",
             "make USER_ID and USER_API_KEY come from the same user",
         )
@@ -110,11 +111,11 @@ def user_record(s: Settings) -> Check:
     if missing:
         return fail(
             name,
-            True,
+            required,
             f"{s.user_id} lacks: {', '.join(missing)}",
             f"add them to this user's scopes in {s.users_file.name}",
         )
-    return okay(name, True, f"{s.user_id} holds all {len(CANDIDATE_SCOPES)} scopes")
+    return okay(name, required, f"{s.user_id} holds all {len(CANDIDATE_SCOPES)} scopes")
 
 
 def provider_key(s: Settings) -> Check:
@@ -266,7 +267,7 @@ def frontend_dependencies(required: bool) -> Check:
 
 
 def static_checks(
-    s: Settings, ports: tuple[int, ...] = (), frontend: str | None = None
+    s: Settings, ports: tuple[int, ...] = (), frontend: str | None = None, tunnel: bool = False
 ) -> list[Check]:
     """Everything that can be checked before the backend starts. `ports` must be free.
 
@@ -274,9 +275,11 @@ def static_checks(
     required only when it is the one starting; otherwise they only tell you where it stands."""
     kind = frontend or s.frontend
     uses_next = kind in ("next", "next-dev")
+    # With a web sign-in the frontend uses each user's own key, so `.env`'s single user is optional.
+    single_user = not (uses_next and s.web_users_file.exists())
     return [
-        user_in_env(s),
-        user_record(s),
+        user_in_env(s, required=single_user),
+        user_record(s, required=single_user),
         app_database(s),
         provider_key(s),
         web_search_key(s),
@@ -289,6 +292,7 @@ def static_checks(
         node_installed(required=uses_next),
         frontend_dependencies(required=uses_next),
         frontend_built(required=kind == "next"),  # `next dev` compiles on demand
+        *(tunnel_checks(s, kind) if tunnel else []),
     ]
 
 
@@ -327,3 +331,107 @@ def table(checks: list[Check]) -> str:
         if not c.ok and c.hint:
             lines.append(f"         -> {c.hint}")
     return "\n".join(lines)
+
+
+# ---- public exposure (scripts/deploy.py --tunnel) -----------------------------------------------
+
+# Services that would be reachable from the internet, each with a URL that answers 200 without
+# credentials when the service is open: (label, url, the variable that protects it).
+EXPOSED_SERVICES = (
+    ("Grafana", "http://localhost:3000/api/org", "GRAFANA_ADMIN_PASSWORD"),
+    ("Mailpit", "http://localhost:8025/api/v1/info", "MAILPIT_UI_AUTH"),
+    ("Qdrant", "http://localhost:6333/collections", "QDRANT_API_KEY"),
+)
+PUBLIC_STACK_HINT = (
+    "docker compose -f src/deployment/compose.yaml -f src/deployment/compose.public.yaml up -d "
+    "(with {var} set)"
+)
+
+
+def http_status(url: str, basic: tuple[str, str] | None = None) -> int | None:
+    """The HTTP status of a GET (with HTTP basic credentials when given), or None when nothing answers."""
+    request = urllib.request.Request(url)
+    if basic:
+        token = base64.b64encode(f"{basic[0]}:{basic[1]}".encode()).decode()
+        request.add_header("Authorization", f"Basic {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except OSError:
+        return None
+
+
+def service_is_protected(label: str, url: str, var: str) -> Check:
+    """A service that is about to get a public address must refuse a request without credentials."""
+    name = f"{label} asks for credentials"
+    status = http_status(url)
+    if status is None:
+        return fail(
+            name, False, "not running, so nothing to show there", PUBLIC_STACK_HINT.format(var=var)
+        )
+    if status in (401, 403):
+        return okay(name, True)
+    return fail(
+        name,
+        True,
+        f"answered {status} without credentials: it would be public and open",
+        PUBLIC_STACK_HINT.format(var=var),
+    )
+
+
+def grafana_default_login_refused() -> Check:
+    """Grafana keeps the admin password in its database from the first start, so a container made
+    before the override still accepts admin/admin. Only that known default is tried (one request)."""
+    name = "Grafana refuses the default login"
+    status = http_status("http://localhost:3000/api/org", basic=("admin", "admin"))
+    if status is None:
+        return fail(name, False, "not running", "start the public stack first")
+    if status == 200:
+        return fail(
+            name,
+            True,
+            "admin/admin still works: the container kept its first password",
+            "docker compose -f src/deployment/compose.yaml -f src/deployment/compose.public.yaml "
+            "up -d --force-recreate grafana (GRAFANA_ADMIN_PASSWORD set in that shell)",
+        )
+    return okay(name, True)
+
+
+def web_user_names(s: Settings) -> list[str]:
+    try:
+        raw = json.loads(s.web_users_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return sorted(raw) if isinstance(raw, dict) else []
+
+
+def tunnel_checks(s: Settings, frontend: str) -> list[Check]:
+    """What --tunnel needs: cloudflared, the Next.js frontend with at least one web user, and every
+    exposed service already behind a login (an open one stops the launch)."""
+    found = shutil.which("cloudflared") is not None
+    users = web_user_names(s)
+    return [
+        okay("cloudflared installed", True)
+        if found
+        else fail(
+            "cloudflared installed",
+            True,
+            "cloudflared was not found on PATH",
+            "winget install Cloudflare.cloudflared",
+        ),
+        okay("tunnel serves Next.js", True)
+        if frontend != "streamlit"
+        else fail("tunnel serves Next.js", True, "Streamlit has no sign-in", "use --frontend next"),
+        okay("web sign-in users", True, ", ".join(users))
+        if users
+        else fail(
+            "web sign-in users",
+            True,
+            f"no users in {s.web_users_file.name}",
+            "uv run python scripts/add_user.py alice --web-login",
+        ),
+        *(service_is_protected(*service) for service in EXPOSED_SERVICES),
+        grafana_default_login_refused(),
+    ]
