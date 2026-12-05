@@ -9,7 +9,9 @@ import { ALL, type LogParams, logHref } from "@/lib/logs";
 export type ChatOption = { id: string; created: string; title: string };
 
 const FIELD =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-primary";
+  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs transition-colors hover:border-ring/60 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring";
+const CHECK =
+  "flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 transition-colors hover:bg-muted has-[:checked]:border-primary/50 has-[:checked]:bg-primary/10";
 
 /**
  * The filters of the Logs page. They live in the address (so a filtered view can be linked and the
@@ -93,8 +95,8 @@ export function LogFilters({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <label className="flex items-center gap-2">
+      <div className="flex flex-wrap gap-2 text-sm">
+        <label className={CHECK}>
           <input
             type="checkbox"
             name="problems"
@@ -105,7 +107,7 @@ export function LogFilters({
           />
           Only refused, paused or failed calls (and unused approvals)
         </label>
-        <label className="flex items-center gap-2">
+        <label className={CHECK}>
           <input
             type="checkbox"
             name="approvals"

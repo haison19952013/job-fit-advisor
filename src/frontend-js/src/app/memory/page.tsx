@@ -1,8 +1,10 @@
+import { Brain } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { NoteList } from "@/components/memory/note-list";
 import { Notice } from "@/components/ui/notice";
+import { PageHeader } from "@/components/ui/page-header";
 import type { Note } from "@/lib/schemas";
 import { BackendError, listNotes } from "@/lib/server/api";
 import { explainFailure } from "@/lib/server/respond";
@@ -26,13 +28,10 @@ export default async function MemoryPage() {
   const loaded = await load();
   return (
     <section className="mx-auto max-w-3xl space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold">Memory</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Short notes the advisor saved from what you told it. It uses them in later chats. Delete any note you do not
-          want kept.
-        </p>
-      </header>
+      <PageHeader icon={Brain} title="Memory">
+        Short notes the advisor saved from what you told it. It uses them in later chats. Delete any note you do not
+        want kept.
+      </PageHeader>
 
       {"problem" in loaded ? (
         <Notice tone="error" title="Your notes could not be loaded">

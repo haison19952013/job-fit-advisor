@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 
 import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import { deleteNote } from "@/lib/browser";
 import type { Note } from "@/lib/schemas";
 
@@ -48,11 +49,17 @@ export function NoteList({ notes }: { notes: Note[] }) {
       )}
       <ul className="space-y-3" aria-busy={pending || working}>
         {shown.map((note) => (
-          <li key={note.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <p className="whitespace-pre-wrap break-words text-sm">{note.note}</p>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                {note.kind} · saved <LocalTime value={note.created_at} style="minute" />
+          <li
+            key={note.id}
+            className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
+          >
+            <p className="whitespace-pre-wrap break-words text-[0.95rem] leading-relaxed">{note.note}</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Pill tone="muted">{note.kind}</Pill>
+                <span>
+                  saved <LocalTime value={note.created_at} style="minute" />
+                </span>
               </p>
               {asking === note.id ? (
                 <div className="flex items-center gap-2" role="group" aria-label="Confirm deleting this note">
