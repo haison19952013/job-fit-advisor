@@ -534,3 +534,4 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - `settings.json` `frontend` is now `"next"`: `uv run python scripts/deploy.py` starts the Next.js app (port 8502; needs `npm ci && npm run build` once in `src/frontend-js/`, and preflight stops with a hint if it is not built). Streamlit is one flag away (`--frontend streamlit`, port 8501) and is deleted only after demo day. Docs updated to say so.
 - Checks: `uv run pytest` 570 passed, ruff clean, preflight reports Node 24.13, packages installed and the build present.
 - **Not verified:** the Reject path and the approval countdown against the live backend; the full click-through after this switch (owner); dark theme and narrow window of all pages.
+- **Update (2026-12-05, owner):** the Reject path and the approval countdown were checked against the live backend and work. Still not verified: dark theme and narrow window of every page, SSE unbuffered end to end, keyboard order.
