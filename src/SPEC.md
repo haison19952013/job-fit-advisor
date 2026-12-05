@@ -8,7 +8,7 @@ file describes the implementation. The diagrams that go with it are in
 
 ## 1. The system in one paragraph
 
-A candidate chats with an **Advisor** agent through a Streamlit page. The Advisor can score a CV
+A candidate chats with an **Advisor** agent through a web page (Streamlit, or the new Next.js app "Fitwise"; section 2). The Advisor can score a CV
 against job postings (a deterministic ADK `Workflow` that calls two Analyst agents), research a
 company, remember facts about the user, and prepare a job application. A second agent drafts and, only
 after the user's approval, sends the application email. Every tool call of every agent passes one
@@ -19,7 +19,7 @@ audit log, traces, approvals, memory); job matching is the vehicle.
 
 | Component | What it is | Where |
 |---|---|---|
-| Streamlit UI | The candidate's browser page: Chat (with a New session button, the ten latest chats named by creation time, and next-step buttons under the latest reply), Logs and Memory; holds the API key; talks to the backend only through one HTTP client | [frontend/client.py](frontend/client.py), [frontend/Chat.py](frontend/Chat.py) |
+| Web UI (two, one runs) | The candidate's browser page: Chat (a new chat, the ten latest chats named by creation time, next-step buttons under the latest reply, the approval card), Logs and Memory. **Streamlit** (port 8501, the default until the final switch) holds the API key and talks to the backend through one HTTP client. **Next.js "Fitwise"** (`frontend-js/`, port 8502, `deploy.py --frontend next`) is a backend-for-frontend: pages are server components and the browser calls only fixed route handlers; one server-only module holds the key; every POST/DELETE needs the same origin plus an `X-Requested-With` header; `proxy.ts` refuses a non-loopback Host and sets a nonce CSP; the backend's SSE stream is passed through. Neither imports backend code | [frontend/client.py](frontend/client.py), [frontend/Chat.py](frontend/Chat.py), [frontend-js/src/lib/server/backend.ts](frontend-js/src/lib/server/backend.ts), [frontend-js/src/lib/server/guard.ts](frontend-js/src/lib/server/guard.ts), [frontend-js/src/proxy.ts](frontend-js/src/proxy.ts) |
 | Backend API | Our own FastAPI app (`/ai`, `/files`, `/reports`, `/approvals`, `/logs`, `/memory`, `/healthz`, `/readyz`, `/metrics`); API-key middleware; a chat turn runs as a background task with a timeout | [backend/app.py](backend/app.py), [backend/api/middleware.py](backend/api/middleware.py), [backend/api/ai.py](backend/api/ai.py) |
 | Advisor agent | The orchestrator: the only agent that talks to the user. Tools: list files, `score_jobs`, `get_report`, `memory_read`, `prepare_application`, `suggest_next_steps`, `remember`, `recall`; sub-agents: the Research agent (`researcher`) and the Application agent (`job_application`) | [backend/agents/advisor/](backend/agents/advisor/) |
 | Application agent | LLM sub-agent of the Advisor for one prepared job; drafts and sends the email (the send waits for the user's approval, answered in the same chat) | [backend/agents/job_application/](backend/agents/job_application/), [backend/tools/application_tools.py](backend/tools/application_tools.py) |
@@ -54,7 +54,13 @@ inside the same chat, and its tool calls go through the same harness under its o
 ## 4. Trust boundaries
 
 1. **Browser to backend.** Every route except `/healthz`, `/readyz`, `/metrics` and the docs needs
-   a valid `X-API-Key`. The frontend never imports backend code or reads the database.
+   a valid `X-API-Key`. The frontend never imports backend code or reads the database. In the Next.js
+   app the browser never holds the key: it reaches the backend only through route handlers that each make one
+   fixed backend call (ids checked with the backend's patterns, the agent set by the server, backend error text
+   replaced by fixed sentences), reject a cross-origin POST/DELETE, and are served only to a loopback Host. A
+   build check greps the browser bundles for the key. The approval card receives only to, subject and body of
+   the draft; the payload hash and other users' data never reach the browser, and the user's answer is sent
+   once and never retried. Local only: exposing port 8502 through a tunnel is not decided and not covered.
 2. **Model output is untrusted.** Only the harness decides, in code. Agents have no secret; their
    identity is the agent name ADK reports, which selects a scope set in
    [backend/harness/policy.py](backend/harness/policy.py). A call needs its scope on the agent side
@@ -124,11 +130,16 @@ where it came from.
 [deployment/](deployment/) holds the launcher, user setup and the Docker stack. `scripts/deploy.py`
 runs a preflight (settings, user and scopes, model key, free ports, Docker services), waits for
 `GET /readyz` (databases writable, agents served, memory loaded), and with `--smoke` uses the stack
-once. Required checks stop start-up; observability services only warn.
+once. Required checks stop start-up; observability services only warn. `--frontend streamlit|next|next-dev`
+chooses the page (`next` needs `npm ci && npm run build` in `frontend-js/` once; preflight checks Node and the
+build only for the frontend that starts). Frontend checks: `npm run lint`, `npm run typecheck`, `npm test`.
+Contract fixtures (`tests/fixtures/events`, `tests/fixtures/api`) are written from real backend runs and read by
+both the Python client and the TypeScript code, so the two frontends and the backend cannot drift unnoticed.
 
 ## 9. Evidence that exists
 
-- Tests: `uv run pytest` (483 on 2026-11-24), including harness steps without an LLM.
+- Tests: `uv run pytest` (570 on 2026-12-03), including harness steps without an LLM; the Next.js app has
+  413 tests (unit, route handlers with CSRF and key-leak cases, component tests).
 - Attack suite: 18 cases through the real harness, results in
   [docs/attack_table.md](../docs/attack_table.md); entry point `src/eval/attacks.py`. A19 (a clicked
   button used as proof of what the user said) is covered by tests, not by the suite.
@@ -140,8 +151,9 @@ once. Required checks stop start-up; observability services only warn.
 
 - The harness path was read in the code and is covered by tests; it was not re-run live in this
   review.
-- **Not verified here:** `scripts/deploy.py --smoke` against a real model; the Memory and Logs pages
-  in a browser; Grafana and Tempo with real model traces.
+- **Not verified here:** `scripts/deploy.py --smoke` against a real model; Grafana and Tempo with real model
+  traces. Next.js app: the Reject path and the approval countdown against the live backend, that the SSE stream
+  is unbuffered end to end, keyboard order, and browser end-to-end tests (Playwright was cut for time).
 - Streamlit listens on all interfaces (its log shows `:::8501`) and holds the user's API key. The
   backend listens on 127.0.0.1 only. Starting Streamlit with `--server.address 127.0.0.1` would
   close this; not done yet.
@@ -153,5 +165,7 @@ once. Required checks stop start-up; observability services only warn.
 
 Interactive diagrams generated with Archify are committed in [docs/diagrams/](../docs/diagrams/README.md),
 with the date each one reflects. A diagram is a picture of the code at that date: regenerate it
-rather than edit it. The runtime architecture diagram and the data-model diagram were regenerated on
-2026-11-24; the harness, approval-sequence and sessions diagrams still date from 2026-11-22.
+rather than edit it. The runtime architecture and approval-sequence diagrams exist in two versions, one per web
+UI (`-streamlit` and `-nextjs`; only the one being presented matters); the Next.js ones were generated on
+2026-12-05 and the Streamlit ones are the earlier versions. The data-model and scoring diagrams date from 2026-11-24; the harness and sessions diagrams
+from 2026-11-22.
