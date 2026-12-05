@@ -1,0 +1,20 @@
+Marcus Oyelaran
+marcus.oyelaran@example.com | Berlin, Germany
+
+SUMMARY
+ML engineer with 5 years shipping NLP and ranking models to production.
+
+SKILLS
+Python, PyTorch, TensorFlow, SQL, Docker, Kubernetes, AWS, MLflow, Airflow, FastAPI, NLP
+
+EXPERIENCE
+Senior ML Engineer, Kestrel Search (2023-02 - present)
+- Served a PyTorch ranking model behind FastAPI on Kubernetes (p95 40 ms).
+- Tracked experiments with MLflow and scheduled retraining in Airflow on AWS.
+
+ML Engineer, Orchard Labs (2021-03 - 2023-01)
+- Built a TensorFlow text classifier for support tickets; cut triage time by 30%.
+- Containerised training jobs with Docker.
+
+EDUCATION
+MSc Machine Learning, Rheinfeld Institute (2021)

@@ -1,0 +1,22 @@
+ML Platform Engineer - Quillbrook Payments
+Location: Dublin, Ireland
+
+Build the platform that trains and serves our fraud models.
+
+What you need
+- 4+ years of relevant experience
+- Python
+- Kubernetes
+- Airflow
+- MLflow
+- AWS
+- Go
+
+Nice to have
+- Terraform
+
+Salary: 110,000 - 130,000 EUR per year
+
+Work mode: hybrid
+
+To apply, email talent@quillbrook-pay.example

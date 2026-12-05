@@ -1,0 +1,22 @@
+Backend Engineer - Lumen Health Analytics
+Location: Remote (EU)
+
+Lumen Health Analytics processes clinical trial data for research teams.
+
+What you need
+- 4+ years of relevant experience
+- Java
+- Spring Boot
+- PostgreSQL
+- Kafka
+- Docker
+
+Nice to have
+- Kubernetes
+- AWS
+
+Salary: 90,000 - 110,000 USD per year
+
+Work mode: remote
+
+To apply, email jobs@lumen-health.example
