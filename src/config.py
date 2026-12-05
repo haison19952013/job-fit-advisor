@@ -187,6 +187,9 @@ class Settings(BaseSettings):
     )
     openrouter_api_key: SecretStr | None = None
     search_api_key: SecretStr | None = None
+    # Key of the Qdrant server (QDRANT__SERVICE__API_KEY in src/deployment/compose.public.yaml, used when
+    # its dashboard is reachable from outside). None = Qdrant is open on this machine.
+    qdrant_api_key: SecretStr | None = None
     # Who the launcher and the live eval act as, and that user's key. Both from .env (the key is
     # handed to the Streamlit app by the launcher, which cannot read .env itself).
     user_id: str | None = Field(
@@ -197,6 +200,11 @@ class Settings(BaseSettings):
     # ---- Who and where ----------------------------------------------------------------------
     users_file: Path = Field(
         description="Users file (hashed API keys, scopes); create users with scripts/add_user.py."
+    )
+    web_users_file: Path = Field(
+        description="Sign-in users of the Next.js frontend (password hash and API key each); create "
+        "them with scripts/add_user.py --web-login. When the file exists the frontend asks for a "
+        "login, otherwise it acts as the single USER_ID."
     )
     backend_url: str = Field(description="Where the frontend finds the backend.")
     frontend: Frontend = Field(
@@ -261,7 +269,7 @@ class Settings(BaseSettings):
         description="USD per million output tokens, for a model LiteLLM has no price for (0 = LiteLLM)."
     )
 
-    @field_validator("users_file", "artifacts_dir", mode="after")
+    @field_validator("users_file", "web_users_file", "artifacts_dir", mode="after")
     @classmethod
     def _path_from_root(cls, value: Path) -> Path:
         return value if value.is_absolute() else ROOT / value

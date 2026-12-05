@@ -27,6 +27,17 @@ export function isLoopbackHost(host: string | null): boolean {
   return LOOPBACK_HOSTNAMES.has((name ?? "").toLowerCase());
 }
 
+/**
+ * True for this machine, or for a host name this app was told it is served under (a tunnel's address;
+ * `PUBLIC_HOSTS`, only accepted together with a login). Exact match on the name, any port: a rebinding
+ * domain or a look-alike (`app.example.com.evil.test`) is refused.
+ */
+export function isAllowedHost(host: string | null, publicHosts: readonly string[]): boolean {
+  if (isLoopbackHost(host)) return true;
+  if (!host || publicHosts.length === 0) return false;
+  return publicHosts.includes((host.split(":")[0] ?? "").toLowerCase());
+}
+
 export type Refusal = { ok: false; status: number; message: string };
 export type Ok = { ok: true };
 

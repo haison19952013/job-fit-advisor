@@ -4,6 +4,7 @@
     uv run python scripts/deploy.py --frontend next  (the Next.js frontend, :8502; build it first, see below)
     uv run python scripts/deploy.py --smoke          (also use the stack once: memory, a chat, a tool call)
     uv run python scripts/deploy.py --no-preflight   (skip the readiness checks)
+    uv run python scripts/deploy.py --tunnel         (also public cloudflared addresses, see tunnel.py)
 
 Frontends: `streamlit` (src/frontend, :8501), `next` (src/frontend-js, :8502, served from its build:
 `cd src/frontend-js && npm ci && npm run build` once, and again after changing it) and `next-dev`
@@ -19,6 +20,7 @@ if either one exits on its own, the other is stopped too.
 import argparse
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from src.deployment.tunnel import MONITOR_SERVICES, Tunnel, start_tunnel
 from src.paths import FRONTEND_JS_DIR
 
 ROOT = (
@@ -42,8 +45,10 @@ FRONTEND_HEALTH_TIMEOUT_S = 90.0  # a cold `next dev` compiles the first page on
 _SECRET_NAME = re.compile(r"(_API_KEY|_SECRET|_TOKEN|_PASSWORD)$", re.IGNORECASE)
 
 
-def _pump(name: str, proc: subprocess.Popen) -> None:
+def _pump(name: str, proc: subprocess.Popen, on_line=None) -> None:
     for line in proc.stdout:
+        if on_line is not None:
+            on_line(line)
         text = f"[{name}] {line.rstrip()}"
         try:
             print(text, flush=True)
@@ -61,8 +66,10 @@ def spawn(
     cwd: Path = ROOT,
     drop_secrets: bool = False,
     kill_tree: bool = False,
+    on_line=None,
 ) -> subprocess.Popen:
     """Start `cmd`, merging stderr into stdout and printing each line prefixed with `[name]`.
+    `on_line(line)` sees every line first (the tunnel code reads its address that way).
 
     `drop_secrets` starts the child without the launcher's own `*_API_KEY`-style variables (it gets
     only what `extra_env` hands it); `kill_tree` makes `stop()` end its child processes too."""
@@ -80,7 +87,7 @@ def spawn(
         env=env,
         cwd=cwd,
     )
-    pump = threading.Thread(target=_pump, args=(name, proc), daemon=True)
+    pump = threading.Thread(target=_pump, args=(name, proc, on_line), daemon=True)
     pump.start()
     proc.pump = pump  # type: ignore[attr-defined]  # joined in stop() so no tail output is lost
     proc.kill_tree = kill_tree  # type: ignore[attr-defined]
@@ -132,9 +139,24 @@ def next_command(kind: str, port: int) -> list[str]:
     return [node, str(NEXT_BIN), verb, "-H", "127.0.0.1", "-p", str(port)]
 
 
-def next_env(settings) -> dict[str, str]:
-    """All the Next.js server gets: the backend, the user's key (it adds the key to every backend call
-    and never sends it to the browser), and the limits it enforces before a call reaches the backend.
+def login_enabled(settings) -> bool:
+    """The Next.js frontend asks for a sign-in exactly when the web users file exists."""
+    return settings.web_users_file.exists()
+
+
+def next_env(
+    settings, public_hosts: tuple[str, ...] = (), session_secret: str | None = None
+) -> dict[str, str]:
+    """All the Next.js server gets: the backend and the limits it enforces before a call reaches the
+    backend, plus one of two ways to know whose key to add to a backend call (it never sends a key to
+    the browser):
+
+    - the web users file exists: login mode. The server gets the file's path and a fresh random secret
+      that signs the session cookie (new every start, so a restart signs everyone out), and the
+      public host names a tunnel serves it under. It gets no single-user key;
+    - otherwise: the one user's `USER_API_KEY` from `.env`, and no public host (the frontend refuses
+      to start with a public host and no login).
+
     No user id: the backend knows the user from the key."""
     env = {
         "BACKEND_URL": settings.backend_url,
@@ -142,11 +164,21 @@ def next_env(settings) -> dict[str, str]:
         "MAX_UPLOAD_BYTES": str(settings.limits.max_upload_bytes),
         "NEXT_TELEMETRY_DISABLED": "1",
     }
+    if public_hosts:
+        env["PUBLIC_HOSTS"] = ",".join(public_hosts)
+    if login_enabled(settings):
+        return {
+            **env,
+            "WEB_USERS_FILE": str(settings.web_users_file),
+            "SESSION_SECRET": session_secret or secrets.token_urlsafe(32),
+        }
     key = frontend_env().get("USER_API_KEY")  # prints a warning when there is none
     return {**env, "USER_API_KEY": key} if key else env
 
 
-def start_frontend(kind: str, settings) -> tuple[subprocess.Popen, str]:
+def start_frontend(
+    kind: str, settings, public_hosts: tuple[str, ...] = ()
+) -> tuple[subprocess.Popen, str]:
     """Start the chosen frontend. Returns the process and the URL to print."""
     port = frontend_port(kind, settings)
     if kind == "streamlit":
@@ -171,7 +203,7 @@ def start_frontend(kind: str, settings) -> tuple[subprocess.Popen, str]:
         proc = spawn(
             "frontend",
             next_command(kind, port),
-            extra_env=next_env(settings),
+            extra_env=next_env(settings, public_hosts),
             cwd=WEB_DIR,
             drop_secrets=True,
             kill_tree=True,
@@ -201,9 +233,10 @@ def stop(procs: list[subprocess.Popen]) -> None:
             pump.join(timeout=5)
 
 
-def preflight_before_start(frontend: str | None = None) -> bool:
+def preflight_before_start(frontend: str | None = None, tunnel: bool = False) -> bool:
     """The checks that need nothing running. False (after printing why) when a required one fails.
-    `frontend` is the one this run will start (default: the setting)."""
+    `frontend` is the one this run will start (default: the setting); `tunnel` adds the checks for
+    public addresses."""
     from src.deployment import checks, preflight
 
     settings, problem = preflight.load_settings()
@@ -211,9 +244,8 @@ def preflight_before_start(frontend: str | None = None) -> bool:
         return preflight.report("Preflight", [problem])
     kind = frontend or settings.frontend
     ports = (BACKEND_PORT, frontend_port(kind, settings))
-    return preflight.report(
-        "Preflight (before start)", checks.static_checks(settings, ports, frontend=kind)
-    )
+    results = checks.static_checks(settings, ports, frontend=kind, tunnel=tunnel)
+    return preflight.report("Preflight (before start)", results)
 
 
 def preflight_ready(backend: subprocess.Popen, smoke: bool) -> bool:
@@ -238,12 +270,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--smoke", action="store_true", help="after start-up, run the smoke test")
     parser.add_argument("--no-preflight", action="store_true", help="skip every readiness check")
     parser.add_argument(
+        "--tunnel",
+        action="store_true",
+        help="also open public cloudflared addresses for the app, Grafana, Mailpit and Qdrant",
+    )
+    parser.add_argument(
         "--frontend",
         choices=FRONTENDS,
         help="which frontend to start (default: `frontend` in settings.json)",
     )
     args = parser.parse_args(argv)
-    if not args.no_preflight and not preflight_before_start(args.frontend):
+    if args.tunnel and args.frontend == "streamlit":
+        print("--tunnel serves the Next.js frontend (it has the sign-in).", file=sys.stderr)
+        return 1
+    if not args.no_preflight and not preflight_before_start(args.frontend, args.tunnel):
         print("Not starting: fix the FAIL lines above (or use --no-preflight).", file=sys.stderr)
         return 1
     procs: list[subprocess.Popen] = []
@@ -260,7 +300,20 @@ def main(argv: list[str] | None = None) -> int:
         from src.config import settings
 
         kind = args.frontend or settings.frontend
-        frontend, frontend_url = start_frontend(kind, settings)
+        tunnels: list[Tunnel] = []
+        if args.tunnel:
+            if kind == "streamlit" or not login_enabled(settings):
+                print(
+                    "Not opening tunnels: they need the Next.js frontend with a sign-in "
+                    "(create users with scripts/add_user.py --web-login).",
+                    file=sys.stderr,
+                )
+                return 1
+            # The app's address first: the frontend must know its public host name when it starts.
+            ui = start_tunnel("App", frontend_port(kind, settings), spawn)
+            tunnels.append(ui)
+            procs.append(ui.process)
+        frontend, frontend_url = start_frontend(kind, settings, tuple(t.host for t in tunnels))
         procs.append(frontend)
         if kind != "streamlit":
             # The Next.js server's own /api/health asks the backend, so a 200 proves the whole chain:
@@ -274,7 +327,15 @@ def main(argv: list[str] | None = None) -> int:
                     file=sys.stderr,
                 )
                 return 1
-        print(f"\nBackend:  {BACKEND_URL}/docs\nFrontend: {frontend_url}\n")
+        for label, port in MONITOR_SERVICES if args.tunnel else ():
+            tunnels.append(start_tunnel(label, port, spawn))
+            procs.append(tunnels[-1].process)
+        print(f"\nBackend:  {BACKEND_URL}/docs\nFrontend: {frontend_url}")
+        if tunnels:
+            print("Public (new every run; sign in with a user from the web users file):")
+            for t in tunnels:
+                print(f"  {t.label + ':':9} {t.url}")
+        print()
 
         while all(p.poll() is None for p in procs):
             time.sleep(1)

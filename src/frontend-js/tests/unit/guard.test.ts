@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkStateChanging,
+  isAllowedHost,
   isLoopbackHost,
   isNoteId,
   isReportId,
@@ -102,5 +103,26 @@ describe("userMessage", () => {
   it("never passes a backend failure through", () => {
     expect(userMessage(500)).toBe("The backend failed this request. Please try again.");
     expect(userMessage(502)).toBe(userMessage(500));
+  });
+});
+
+describe("isAllowedHost (a tunnel's public name)", () => {
+  const hosts = ["app.trycloudflare.com"];
+
+  it("accepts this machine and the configured public host (any case, any port)", () => {
+    expect(isAllowedHost("127.0.0.1:8502", hosts)).toBe(true);
+    expect(isAllowedHost("app.trycloudflare.com", hosts)).toBe(true);
+    expect(isAllowedHost("APP.trycloudflare.com:443", hosts)).toBe(true);
+  });
+
+  it.each([null, "", "evil.example", "app.trycloudflare.com.evil.example", "xapp.trycloudflare.com", "other.trycloudflare.com"])(
+    "refuses %s",
+    (host) => {
+      expect(isAllowedHost(host, hosts)).toBe(false);
+    },
+  );
+
+  it("refuses every public name when none is configured", () => {
+    expect(isAllowedHost("app.trycloudflare.com", [])).toBe(false);
   });
 });

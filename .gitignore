@@ -30,6 +30,7 @@ htmlcov/
 
 # Local data
 data/users.json
+data/web_users.json
 *.db
 *.db-wal
 *.db-shm

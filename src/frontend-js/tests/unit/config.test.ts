@@ -14,6 +14,7 @@ describe("parseConfig", () => {
     expect(parseConfig(good)).toEqual({
       backendUrl: "http://127.0.0.1:8000",
       apiKey: "k-secret",
+      publicHosts: [],
       requestTimeoutMs: 300_000,
       maxUploadBytes: 5_242_880,
     });
@@ -44,4 +45,37 @@ describe("parseConfig", () => {
     expect(() => parseConfig({ ...good, REQUEST_TIMEOUT_S: value })).toThrow(ConfigError);
     expect(() => parseConfig({ ...good, MAX_UPLOAD_BYTES: value })).toThrow(ConfigError);
   });
+});
+
+describe("login mode", () => {
+  const login = {
+    BACKEND_URL: good.BACKEND_URL,
+    REQUEST_TIMEOUT_S: good.REQUEST_TIMEOUT_S,
+    MAX_UPLOAD_BYTES: good.MAX_UPLOAD_BYTES,
+    WEB_USERS_FILE: "/data/web_users.json",
+    SESSION_SECRET: "s".repeat(32),
+  };
+
+  it("needs no single-user key and reads the public hosts", () => {
+    const cfg = parseConfig({ ...login, PUBLIC_HOSTS: "App.trycloudflare.com, b.trycloudflare.com" });
+    expect(cfg.apiKey).toBeUndefined();
+    expect(cfg.login).toEqual({ usersFile: "/data/web_users.json", sessionSecret: "s".repeat(32) });
+    expect(cfg.publicHosts).toEqual(["app.trycloudflare.com", "b.trycloudflare.com"]);
+  });
+
+  it("stops without a long enough session secret", () => {
+    expect(() => parseConfig({ ...login, SESSION_SECRET: undefined })).toThrow(/SESSION_SECRET/);
+    expect(() => parseConfig({ ...login, SESSION_SECRET: "short" })).toThrow(/SESSION_SECRET/);
+  });
+
+  it("refuses a public host in single-user mode (a public address must not open an app without a login)", () => {
+    expect(() => parseConfig({ ...good, PUBLIC_HOSTS: "app.trycloudflare.com" })).toThrow(/needs a login/);
+  });
+
+  it.each(["https://app.example.com", "app.example.com:8502", "localhost", "evil/x.com", "a b.com"])(
+    "refuses a public host that is not a plain host name: %s",
+    (host) => {
+      expect(() => parseConfig({ ...login, PUBLIC_HOSTS: host })).toThrow(ConfigError);
+    },
+  );
 });

@@ -1,12 +1,13 @@
 "use client";
 
-import { Briefcase, Laptop, Moon, PanelLeft, ScrollText, Brain, Sun } from "lucide-react";
+import { Briefcase, Laptop, LogOut, Moon, PanelLeft, ScrollText, Brain, Sun, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { NewChatLink, RecentChats } from "@/components/chat/chat-sidebar";
+import { REQUESTED_WITH } from "@/lib/browser";
 import { cn } from "@/lib/utils";
 
 const PAGES = [
@@ -51,10 +52,41 @@ function ThemeSwitch() {
  * the other pages, then the list of recent chats filling the middle, then the theme at the bottom. On a wide
  * screen it folds to nothing (a button brings it back); on a narrow one it is a bar that opens downwards.
  */
-export function Shell({ children }: { children: ReactNode }) {
+function UserBox({ user }: { user: string }) {
+  async function signOut() {
+    await fetch("/api/logout", { method: "POST", headers: REQUESTED_WITH }).catch(() => undefined);
+    // a full load on purpose: nothing of this user stays in the page's memory
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  }
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+      <span className="flex min-w-0 items-center gap-2">
+        <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="truncate" title={user}>
+          {user}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={signOut}
+        aria-label="Sign out"
+        title="Sign out"
+        className="rounded-md p-1 text-muted-foreground hover:text-foreground"
+      >
+        <LogOut className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+export function Shell({ children, user }: { children: ReactNode; user: string | null }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false); // wide screens
   const [open, setOpen] = useState(false); // narrow screens
+
+  // The sign-in page has no sidebar: nothing in it may ask the backend before anyone is signed in.
+  if (pathname === "/login") return <main className="min-w-0 p-5 md:p-10">{children}</main>;
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
@@ -110,6 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
           <RecentChats />
           <div className="mt-auto pt-2">
+            {user && <UserBox user={user} />}
             <ThemeSwitch />
           </div>
         </div>

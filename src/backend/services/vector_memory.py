@@ -278,7 +278,13 @@ class _Lazy:
             from qdrant_client import QdrantClient
 
             self.store = QdrantNotes(
-                QdrantClient(url=settings.qdrant_url, timeout=settings.limits.qdrant_timeout_s),
+                QdrantClient(
+                    url=settings.qdrant_url,
+                    api_key=settings.qdrant_api_key.get_secret_value()
+                    if settings.qdrant_api_key
+                    else None,
+                    timeout=settings.limits.qdrant_timeout_s,
+                ),
                 FastEmbedder(settings.embed_model),
             )
             log.info("long-term memory ready (%s, %s)", settings.qdrant_url, settings.embed_model)

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
+import { currentUser } from "@/lib/server/backend";
 import { Shell } from "@/components/shell";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -17,11 +18,13 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The nonce src/proxy.ts put in the Content-Security-Policy; the theme script needs it to run.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Who is signed in (null when there is no login, or nobody yet): shown in the sidebar.
+  const user = await currentUser().catch(() => null);
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem nonce={nonce}>
-          <Shell>{children}</Shell>
+          <Shell user={user}>{children}</Shell>
         </ThemeProvider>
       </body>
     </html>
