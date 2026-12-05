@@ -1,8 +1,10 @@
+import { ScrollText } from "lucide-react";
 import type { Metadata } from "next";
 
 import { TimelineRow } from "@/components/logs/items";
 import { LogFilters } from "@/components/logs/log-filters";
 import { Notice } from "@/components/ui/notice";
+import { PageHeader } from "@/components/ui/page-header";
 import { ALL, parseLogParams } from "@/lib/logs";
 import { RECENT_CALLS, type LogsView, loadLogsView } from "@/lib/server/logs-view";
 import { explainFailure } from "@/lib/server/respond";
@@ -24,13 +26,10 @@ export default async function LogsPage({ searchParams }: Props) {
 
   return (
     <section className="mx-auto max-w-4xl space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold">Logs</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          What you and the agents said, what the tool harness decided on every tool call, and the approvals you were
-          asked for, each in the chat it belongs to.
-        </p>
-      </header>
+      <PageHeader icon={ScrollText} title="Logs">
+        What you and the agents said, what the tool harness decided on every tool call, and the approvals you were
+        asked for, each in the chat it belongs to.
+      </PageHeader>
 
       {!view ? (
         <Notice tone="error" title="The logs could not be loaded">

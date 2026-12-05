@@ -29,7 +29,8 @@ describe("NoteList", () => {
   it("shows each note as plain text with its kind", () => {
     render(<NoteList notes={notes} />);
     expect(screen.getByText("Prefers remote roles in Europe.")).toBeInTheDocument();
-    expect(screen.getByText(/preference · saved/)).toBeInTheDocument();
+    expect(screen.getByText("preference")).toBeInTheDocument();
+    expect(screen.getAllByText(/^saved/).length).toBeGreaterThan(0);
   });
 
   it("shows a note's markup as text: no image, no link, no script", () => {
