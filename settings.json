@@ -7,7 +7,7 @@
 
   "users_file": "data/users.json",
   "backend_url": "http://127.0.0.1:8000",
-  "frontend": "streamlit",
+  "frontend": "next",
   "streamlit_port": 8501,
   "next_port": 8502,
   "app_db": "app.db",

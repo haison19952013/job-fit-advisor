@@ -529,3 +529,8 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Docs updated:** `CLAUDE.md` (Next.js frontend rules, layout), `src/SPEC.md` (components table, trust boundary 1, section 8, evidence, findings), `docs/plan.md` "Changes since" item 22, `docs/adk_notes.md` ("Reuse before building" row for the front end), and the architecture-runtime and sequence-apply-approval diagrams, now one version per web UI (`-streamlit`, the earlier files, and `-nextjs`, regenerated 2026-12-05; only one frontend is presented, see `docs/diagrams/README.md`).
 - **Cut:** Playwright end-to-end tests and axe (stage 7). Remaining checks are vitest (413 tests), component tests and the owner's browser run.
 - **Not verified:** the Reject path and the approval countdown against the live backend; SSE unbuffered end to end; keyboard order; dark theme and narrow window for Logs and Memory.
+
+## Next.js frontend, stage 9: the default (2026-12-05, branch `sprint-8/frontend-default-next`)
+- `settings.json` `frontend` is now `"next"`: `uv run python scripts/deploy.py` starts the Next.js app (port 8502; needs `npm ci && npm run build` once in `src/frontend-js/`, and preflight stops with a hint if it is not built). Streamlit is one flag away (`--frontend streamlit`, port 8501) and is deleted only after demo day. Docs updated to say so.
+- Checks: `uv run pytest` 570 passed, ruff clean, preflight reports Node 24.13, packages installed and the build present.
+- **Not verified:** the Reject path and the approval countdown against the live backend; the full click-through after this switch (owner); dark theme and narrow window of all pages.
