@@ -192,6 +192,8 @@ def start_frontend(
                 str(ROOT / "src" / "frontend" / "Chat.py"),
                 "--server.port",
                 str(port),
+                "--server.address",
+                "127.0.0.1",
                 "--server.headless",
                 "true",
             ],

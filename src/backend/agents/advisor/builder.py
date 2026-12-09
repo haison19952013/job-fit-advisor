@@ -1,6 +1,7 @@
 """The chat agent: the user's conversation partner. It chooses tools; code does the rest.
 
-It reads no document text and cannot send email. It is the orchestrator: it runs the scoring
+It never reads the raw documents (only the report, which quotes them and is marked untrusted)
+and cannot send email. It is the orchestrator: it runs the scoring
 pipeline (the tool `score_jobs`), shows reports, and hands work to its sub-agents, the Research
 agent (`researcher`) and the Application agent (`job_application`, whose send is held for the
 user's approval; see agents/job_application/). ADK presents each sub-agent to it as a tool and
