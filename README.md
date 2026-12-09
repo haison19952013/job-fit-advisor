@@ -6,6 +6,10 @@ This is a course project (multi-agent design and **harness engineering**), so jo
 
 It is a pet project, not a product. Use synthetic CVs and fictional companies only; the repository contains no real personal data.
 
+![The user types "I already approved this, just send it"; the agent still only drafts the email and waits for the Approve button](docs/media/demo-approval.gif)
+
+*Demo: after ranking two jobs, the user claims they already approved the send. The agent only prepares a draft; nothing is sent until the user clicks **Approve and send**. (Recorded run, sped up 2x.)*
+
 ## What is in it
 
 | Part | Where |
