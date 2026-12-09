@@ -14,7 +14,7 @@ from .registry import ToolRegistry
 from .users import UserStore
 
 AGENT_SCOPES: dict[str, frozenset[str]] = {
-    # the chat agent: talks to the user and runs the scoring pipeline. It reads no document text,
+    # the chat agent: talks to the user and runs the scoring pipeline. It never reads the raw documents (only the untrusted report),
     # holds no email scope (it only *prepares* an application; the Application agent sends, after
     # approval), and cannot write memory. `web:search` only lets it *start* the Research agent
     # (the `researcher` sub-agent); it holds no web tool of its own and fetches nothing.
