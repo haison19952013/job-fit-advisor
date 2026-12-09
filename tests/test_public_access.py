@@ -315,10 +315,12 @@ def test_the_public_compose_file_closes_what_the_local_one_leaves_open():
     for var in ("GRAFANA_ADMIN_PASSWORD", "MAILPIT_UI_AUTH", "QDRANT_API_KEY"):
         assert f"${{{var}:?" in text  # no default: it refuses to start without one
     assert "QDRANT__SERVICE__API_KEY" in text and "MP_UI_AUTH" in text
-    # every published port is loopback only
-    ports = [line for line in text.splitlines() if "ports:" in line and "!override" in line]
+    # every published port is loopback only: the base file sets it, the override adds no ports
+    assert "ports:" not in text and '"0.0.0.0' not in text
+    base = (ROOT / "src" / "deployment" / "compose.yaml").read_text("utf-8")
+    ports = [line for line in base.splitlines() if line.strip().startswith("ports:")]
     assert len(ports) == 5 and all('"127.0.0.1:' in line for line in ports)
-    assert '"0.0.0.0' not in text
+    assert '"0.0.0.0' not in base
 
 
 def test_a_grafana_that_kept_its_first_password_stops_the_launch(monkeypatch):
