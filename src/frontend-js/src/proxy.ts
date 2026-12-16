@@ -12,8 +12,9 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
  *  - sets a Content-Security-Policy with a fresh nonce for the page's own scripts.
  */
 
-// Reachable without signing in: the form, the sign-in call, and the launcher's health probe.
-const OPEN_PATHS = new Set(["/login", "/api/login", "/api/health"]);
+// Reachable without signing in: the form, the sign-in call, the launcher's health probe, and the tab icon
+// (a static picture; the browser asks for it on the sign-in page too).
+const OPEN_PATHS = new Set(["/login", "/api/login", "/api/health", "/icon.svg"]);
 
 let cached: FrontendConfig | undefined;
 function loadConfig(): FrontendConfig | undefined {

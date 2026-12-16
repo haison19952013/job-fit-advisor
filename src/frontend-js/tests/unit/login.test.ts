@@ -119,8 +119,8 @@ describe("the proxy in login mode", () => {
     expect((await run(`https://${PUBLIC}/api/memory`, { host: PUBLIC })).status).toBe(401);
   });
 
-  it("lets the sign-in page, the sign-in call and the health probe through", async () => {
-    for (const path of ["/login", "/api/login", "/api/health"]) {
+  it("lets the sign-in page, the sign-in call, the health probe and the tab icon through", async () => {
+    for (const path of ["/login", "/api/login", "/api/health", "/icon.svg"]) {
       expect((await run(`https://${PUBLIC}${path}`, { host: PUBLIC })).status).toBe(200);
     }
   });
