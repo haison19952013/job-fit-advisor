@@ -50,7 +50,7 @@ const type = (text: string) =>
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/chat");
-  publish({ busy: false, activeId: null });
+  publish({ activeId: null });
 });
 
 describe("Markdown", () => {
@@ -327,12 +327,13 @@ describe("the sidebar", () => {
     expect(screen.getByRole("link", { name: /New chat/ })).toHaveAttribute("href", "/chat");
   });
 
-  it("is locked while a turn runs", async () => {
+  it("stays usable while a turn runs: the turn goes on in the backend and is picked up again", async () => {
     render(<ChatSidebar />);
     await screen.findByTitle("older");
-    act(() => publish({ busy: true }));
-    expect(screen.queryByRole("link", { name: /New chat/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: /\d/ })).toBeNull();
+    // the page of a running chat only says which chat is open; nothing in the sidebar is switched off
+    act(() => publish({ activeId: ID }));
+    expect(screen.getByRole("link", { name: /New chat/ })).toHaveAttribute("href", "/chat");
+    expect(screen.getByTitle("older").tagName).toBe("A");
   });
 
   it("marks the open chat and does not link to it", async () => {

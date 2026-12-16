@@ -27,12 +27,12 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
   const content = useRef<HTMLDivElement>(null);
   const wasPending = useRef(pending);
 
-  // tell the sidebar: locked while a turn runs, and the list of chats is read again when one ends
+  // tell the sidebar which chat is open, and that the list of chats is read again when a turn ends
   useEffect(() => {
-    publish({ busy: pending, activeId: state.sessionId, listChanged: wasPending.current && !pending });
+    publish({ activeId: state.sessionId, listChanged: wasPending.current && !pending });
     wasPending.current = pending;
   }, [pending, state.sessionId]);
-  useEffect(() => () => publish({ busy: false, activeId: null }), []);
+  useEffect(() => () => publish({ activeId: null }), []);
 
   // a turn from before the page was left: look every few seconds until it has finished
   const waitingFor = state.phase === "waiting" ? state.sessionId : null;

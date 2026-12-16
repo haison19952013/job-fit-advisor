@@ -21,7 +21,7 @@ const chats = [{ id: ID, created: "2026-12-01T10:00:00+00:00", title: "score the
 
 beforeEach(() => {
   pathname = "/logs";
-  publish({ busy: false, activeId: null });
+  publish({ activeId: null });
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(chats), { status: 200 })));
 });
 
@@ -68,12 +68,11 @@ describe("the sidebar", () => {
     expect(screen.getByRole("button", { name: "Close the menu" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("locks New chat and the chat list while a turn runs", async () => {
+  it("keeps New chat and the chat list usable while a turn runs", async () => {
     render(<Shell user={null}>x</Shell>);
     await screen.findByTitle("score these jobs");
-    publish({ busy: true });
-    await waitFor(() => expect(screen.queryByRole("link", { name: /New chat/ })).toBeNull());
-    expect(screen.queryByTitle("score these jobs")?.tagName).toBe("SPAN");
+    expect(screen.getByRole("link", { name: /New chat/ })).toBeInTheDocument();
+    expect(screen.getByTitle("score these jobs").tagName).toBe("A");
   });
 });
 
