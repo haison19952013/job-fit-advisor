@@ -554,3 +554,10 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Checks:** `uv run pytest` 602 passed, ruff clean.
 - **Not verified:** the merged compose files on a real Docker (`docker compose config` was not run here: the command was refused; run it once with the three secrets set), and that the tunnel still reaches Grafana, Mailpit and Qdrant with the base file's loopback ports (it did before with the same binding).
 - **Left open (owner):** about 56 old result files in `data/eval_runs/`; the archify diagrams in `docs/diagrams/` embed the tool author's feedback email; wording in the deck notes and cheat sheet may still use the old "reads no document text" phrasing; the owner-side demo checklist (strong passwords for alice/bob, `QDRANT_API_KEY`, real-model alice-vs-bob run, hidden_unicode flag check, Docker/OTLP for demo 3, phone rehearsal through the tunnel).
+
+## Reopened chats show their report again (2026-12-16, branch `sprint-9/reopen-report`)
+- **Problem (owner):** open another chat and come back, and the "Full report" card and the ranking bars of a scoring answer were gone; only the words were shown.
+- **Cause:** a reopened chat was rebuilt from the chat log (words only) and the last turn's events; the report id lived only in the live turn's `score_jobs` result.
+- **Fix:** `GET /logs/chats/{id}` now puts the `report_id` and the ranking rows of a `score_jobs` call on the assistant answer that ends that turn (`_messages` in `api/logs.py`; the id must be 32 hex characters; no other tool output is added). `lib/server/open-chat.ts` turns them into `reportId` and `ranking`, so the page draws the card and the bars again and fetches the report from the database.
+- **Checks:** `uv run pytest` passes (2 new tests in `tests/test_logs.py`: the report belongs to the scoring turn only, a malformed id is dropped), ruff clean; frontend 483 tests, lint and typecheck pass.
+- **Not verified:** in a browser. Rebuild the web app (`cd src/frontend-js && npm run build`) and restart the backend; chats scored before the fix get their card too, because the ids are read from the stored chat events.

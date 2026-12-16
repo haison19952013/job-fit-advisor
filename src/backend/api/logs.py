@@ -4,6 +4,8 @@ Two sources, nothing new is stored for this:
   - the chat itself, from the session store (`data/sessions.db`): what the user wrote and what the
     agent answered. Only the text is shown. Tool results are left out on purpose: they can hold
     whole documents or reports, and the Logs page is for what happened, not for re-reading them.
+    One exception: the answer after a `score_jobs` turn carries that call's `report_id` and ranking
+    rows (job names, scores, bucket), so a chat opened again can fetch and draw its report.
   - the audit log (`app.db`): every tool call with the harness's decision, shown as the six steps
     (harness/trace.py). Audit rows carry the chat's session id as `trace_id`, so one chat is one
     timeline, including the calls of the scoring pipeline and the Research agent it started.
@@ -39,13 +41,45 @@ def _text_of(event) -> str:
     return " ".join(p.text for p in parts if p.text and not p.thought).strip()
 
 
+def _scored(event) -> dict | None:
+    """What `score_jobs` returned in this event: the report id and the ranking rows (job names, numbers,
+    bucket), the only tool output kept here, so a reopened chat can show the report again."""
+    parts = event.content.parts if event.content and event.content.parts else []
+    for part in parts:
+        call = part.function_response
+        if call is not None and call.name == "score_jobs" and isinstance(call.response, dict):
+            report_id = call.response.get("report_id")
+            if isinstance(report_id, str) and re.fullmatch(r"[0-9a-f]{32}", report_id):
+                ranking = call.response.get("ranking")
+                return {
+                    "report_id": report_id,
+                    "ranking": ranking if isinstance(ranking, list) else [],
+                }
+    return None
+
+
 def _messages(session) -> list[dict]:
     out = []
+    scored: dict | None = None  # the report of the turn in progress
+    last: dict | None = None  # the turn's last assistant message: the one the report belongs to
+
+    def close_turn() -> None:
+        if scored and last is not None:
+            last.update(scored)
+
     for event in session.events:
+        if event.author == "user":
+            close_turn()
+            scored, last = None, None
+        scored = _scored(event) or scored
         text = _text_of(event)
         if text:
             role = "user" if event.author == "user" else "assistant"
-            out.append({"kind": "message", "ts": _iso(event.timestamp), "role": role, "text": text})
+            message = {"kind": "message", "ts": _iso(event.timestamp), "role": role, "text": text}
+            out.append(message)
+            if role == "assistant":
+                last = message
+    close_turn()
     return out
 
 

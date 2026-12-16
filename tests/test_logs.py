@@ -109,6 +109,57 @@ def test_the_log_shows_no_tool_output(client):
     assert "functionResponse" not in text and "echoed" not in text  # the echo tool's own result
 
 
+def _event(author, text=None, response=None, name="score_jobs", at=1.0):
+    from types import SimpleNamespace
+
+    from google.genai import types
+
+    parts = []
+    if text:
+        parts.append(types.Part(text=text))
+    if response is not None:
+        parts.append(
+            types.Part(function_response=types.FunctionResponse(name=name, response=response))
+        )
+    return SimpleNamespace(author=author, timestamp=at, content=types.Content(parts=parts))
+
+
+def test_the_answer_after_a_scoring_turn_carries_its_report_id_and_ranking():
+    from types import SimpleNamespace
+
+    from src.backend.api.logs import _messages
+
+    rid = "a" * 32
+    ranking = [{"job": "x.txt", "overall": 83, "bucket": "strong"}]
+    session = SimpleNamespace(
+        events=[
+            _event("user", "rank these"),
+            _event("advisor", response={"report_id": rid, "ranking": ranking}, at=2),
+            _event("advisor", "Top match is x.", at=3),
+            _event("user", "why is it lower?", at=4),
+            _event("advisor", "Because of experience.", at=5),
+        ]
+    )
+    scoring_answer, later_answer = [m for m in _messages(session) if m["role"] == "assistant"]
+    assert scoring_answer["report_id"] == rid and scoring_answer["ranking"] == ranking
+    assert "report_id" not in later_answer  # only the turn that scored, not the questions after it
+
+
+def test_a_report_id_that_is_not_an_id_is_not_passed_on():
+    from types import SimpleNamespace
+
+    from src.backend.api.logs import _messages
+
+    session = SimpleNamespace(
+        events=[
+            _event("user", "rank"),
+            _event("advisor", response={"report_id": "../../etc", "ranking": []}),
+            _event("advisor", "Done."),
+        ]
+    )
+    assert all("report_id" not in m for m in _messages(session))
+
+
 def test_another_users_chat_is_not_found_and_not_listed(client):
     sid = new_session(client, "alice-key")
     run_turn(client, session_id=sid)
