@@ -29,6 +29,9 @@ export const MessageItem = z.object({
   ts: isoTime,
   role: z.enum(["user", "assistant"]),
   text: z.string(),
+  // on the answer after a scoring turn: the report to fetch and the ranking rows to draw again
+  report_id: z.string().nullish(),
+  ranking: z.array(z.unknown()).nullish(),
 });
 export type MessageItem = z.infer<typeof MessageItem>;
 
