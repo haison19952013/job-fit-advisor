@@ -101,7 +101,11 @@ const SEND_FAILURES: Record<string, string> = {
 /** The send's result in a turn's events, or null when the turn did not try to send. Fixed sentences only. */
 export function sendOutcome(events: AdkEvent[]): SendOutcome | null {
   const result = toolResults(events).send_application_email;
-  if (!result) return null;
+  return result ? sendOutcomeOf(result) : null;
+}
+
+/** One `send_application_email` result (or the `send` the chat log keeps of it) as what the page shows. */
+export function sendOutcomeOf(result: JsonObject): SendOutcome {
   if (result.sent === true) return { status: "sent", to: typeof result.to === "string" ? result.to : null };
   const code = typeof result.error === "string" ? result.error : "";
   return { status: "failed", why: SEND_FAILURES[code] ?? "The send did not go through." };
