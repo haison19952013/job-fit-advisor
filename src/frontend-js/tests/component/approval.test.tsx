@@ -50,7 +50,7 @@ const asked = {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(NOW);
-  publish({ busy: false, activeId: null });
+  publish({ activeId: null });
 });
 afterEach(() => vi.useRealTimers());
 

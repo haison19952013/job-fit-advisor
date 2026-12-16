@@ -580,3 +580,9 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Change:** the chat log's assistant messages carry `author`; `lib/chat/history.ts` (`chatMessagesOf`) leaves out a helper agent's words and moves its report card or send banner to the advisor's next answer (kept as it was if the advisor never answered after it; a log without `author` counts as the advisor). The Logs page still shows everyone.
 - **Checks:** `uv run pytest` 606 passed, frontend 492 tests, lint, typecheck, build pass (5 new tests in `tests/unit/history.test.ts`). The captured logs fixture gained the `author` field.
 - **Not verified:** in a browser.
+
+## The sidebar is not locked while a turn runs (2026-12-16, branch `sprint-9/free-sidebar`)
+- **Why:** "New chat" and the recent chats were switched off while the advisor worked (copied from the Streamlit page, where leaving a chat threw its running view away). Here the turn runs in a backend background task and a chat opened again shows "Still working on your last message..." and picks the answer up, so the lock only got in the way.
+- **Change:** `chat-sidebar.tsx` no longer reads `busy`; the shared store (`lib/chat/session-store.ts`) lost the `busy` field. The message box of the running chat stays disabled (one turn per chat, the backend answers a second one with 409).
+- **Checks:** frontend 492 tests (the two "locked" tests now say it stays usable), lint, typecheck, build pass.
+- **Not verified:** in a browser: start a long turn (scoring), open another chat and come back; the answer should appear after "Still working...". The live step list ("Working...") is not kept across the switch.
