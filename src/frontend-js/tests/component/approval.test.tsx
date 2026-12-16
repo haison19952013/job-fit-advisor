@@ -30,7 +30,7 @@ function api(over: Partial<ChatApi> = {}): ChatApi {
     lastTurn: vi.fn(async () => ({ running: false, events: [] })),
     report: vi.fn(async () => ""),
     approval: vi.fn(async () => ({ status: "pending" as const, expires_at: inSeconds(900), draft })),
-    confirm: vi.fn(async () => "Your application was sent. Good luck!"),
+    confirm: vi.fn(async () => ({ text: "Your application was sent. Good luck!", send: null })),
     ...over,
   };
 }
@@ -133,13 +133,45 @@ describe("the approval card", () => {
 
   it("locks the message box and the sidebar while the answer is being sent", async () => {
     let finish: (text: string) => void = () => {};
-    const fake = api({ confirm: vi.fn(() => new Promise<string>((resolve) => (finish = resolve))) });
+    const fake = api({ confirm: vi.fn(() => new Promise<{ text: string; send: null }>((resolve) => (finish = (text: string) => resolve({ text, send: null })))) });
     render(<ChatView init={asked} api={fake} />);
     await ready();
     fireEvent.click(reject());
     await waitFor(() => expect(screen.getByLabelText("Message the advisor")).toBeDisabled());
     await act(async () => finish("Rejected. Nothing was sent."));
-    expect(await screen.findByText("Rejected. Nothing was sent.")).toBeInTheDocument();
+    // the page says so from the answer itself, in its own words, not only with the advisor's text
+    expect(await screen.findByText("Draft rejected")).toBeInTheDocument();
+    expect(screen.getByText("Nothing was sent.")).toBeInTheDocument();
+  });
+
+  it("says the email was sent, to whom, from the send's own result", async () => {
+    const fake = api({
+      confirm: vi.fn(async () => ({
+        text: "I have prepared your draft, approve it below.",
+        send: { status: "sent" as const, to: "jobs@acme.test" },
+      })),
+    });
+    render(<ChatView init={asked} api={fake} />);
+    await ready();
+    fireEvent.click(approve());
+    expect(await screen.findByText("Email sent to jobs@acme.test")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View in Logs" })).toBeInTheDocument();
+    // the advisor's words can be stale; the banner replaces them
+    expect(screen.queryByText(/approve it below/)).toBeNull();
+  });
+
+  it("says why the email was not sent", async () => {
+    const fake = api({
+      confirm: vi.fn(async () => ({
+        text: "",
+        send: { status: "failed" as const, why: "The mail server did not accept the message." },
+      })),
+    });
+    render(<ChatView init={asked} api={fake} />);
+    await ready();
+    fireEvent.click(approve());
+    expect(await screen.findByText("Email not sent")).toBeInTheDocument();
+    expect(screen.getByText(/The mail server did not accept/)).toBeInTheDocument();
   });
 
   it("a 409 keeps the card locked, says so in our words, and never asks again", async () => {

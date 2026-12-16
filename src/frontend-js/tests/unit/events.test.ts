@@ -7,6 +7,7 @@ import {
   findConfirmation,
   lastText,
   modelError,
+  sendOutcome,
   stepsOf,
   toolResults,
 } from "@/lib/events";
@@ -71,6 +72,27 @@ describe("what the page relies on (also true of the Python original)", () => {
     expect(lastText(pause!.events)).toBe("");
     expect(findConfirmation(answered!.events)).toBeNull();
     expect(lastText(answered!.events)).not.toBe("");
+  });
+
+  it("a real approved send is read as sent, to the address on the draft", () => {
+    const answered = fixtures.find((f) => f.name === "captured_approval_answered");
+    expect(sendOutcome(answered!.events)).toMatchObject({ status: "sent" });
+  });
+
+  it("a send that failed or was refused is read as not sent, in our own sentences", () => {
+    const result = (response: Record<string, string>): AdkEvent => ({
+      content: { parts: [{ functionResponse: { name: "send_application_email", response } }] },
+    });
+    expect(sendOutcome([result({ error: "send_failed", why: "text from the tool" })])).toEqual({
+      status: "failed",
+      why: "The mail server did not accept the message.",
+    });
+    expect(sendOutcome([result({ error: "denied_by_harness" })])).toMatchObject({ status: "failed" });
+    expect(sendOutcome([result({ error: "something_new" })])).toEqual({
+      status: "failed",
+      why: "The send did not go through.",
+    });
+    expect(sendOutcome([said("hello")])).toBeNull(); // the turn never tried to send
   });
 
   it("a real denial is visible in the tool results as the harness wrote it", () => {

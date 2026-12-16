@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { type AdkEvent, lastText } from "@/lib/events";
+import { type AdkEvent, lastText, sendOutcome } from "@/lib/events";
 import { BackendError, CHAT_AGENT } from "@/lib/server/api";
 import { backendFetch } from "@/lib/server/backend";
 import { checkStateChanging, isCallId, isSessionId, userMessage } from "@/lib/server/guard";
@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 /**
  * The user's yes or no to the approval request their chat is paused on. The body is `{ call_id, confirmed }`
  * and nothing else; the agent is set here. Whether a send really happens is still decided by the backend (an
- * approval row bound to the exact content), not by this answer. Only the advisor's last words come back.
+ * approval row bound to the exact content), not by this answer. Only the advisor's last words and what the
+ * send itself returned (sent, or why not) come back.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const refusal = checkStateChanging(request.headers);
@@ -42,7 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!response.ok) throw new BackendError(response.status);
     const events: unknown = await response.json();
     if (!Array.isArray(events)) throw new BackendError(502);
-    return NextResponse.json({ text: lastText(events as AdkEvent[]) });
+    return NextResponse.json({ text: lastText(events as AdkEvent[]), send: sendOutcome(events as AdkEvent[]) });
   } catch (error) {
     return failure(error);
   }

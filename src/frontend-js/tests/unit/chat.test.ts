@@ -170,7 +170,7 @@ function fakeApi(over: Partial<ChatApi> = {}): ChatApi & { log: string[] } {
     lastTurn: vi.fn(async () => ({ running: false, events: [said("Hi again")] })),
     report: vi.fn(async () => "# report"),
     approval: vi.fn(async () => ({ status: "pending" as const, expires_at: "2030-01-01T00:00:00+00:00", draft: null })),
-    confirm: vi.fn(async () => "done"),
+    confirm: vi.fn(async () => ({ text: "done", send: null })),
     ...over,
   };
 }
@@ -309,7 +309,7 @@ describe("answering an approval", () => {
 
   it("sends one answer and reports the result", async () => {
     const actions: ChatAction[] = [];
-    const api = fakeApi({ confirm: vi.fn(async () => "Sent.") });
+    const api = fakeApi({ confirm: vi.fn(async () => ({ text: "Sent.", send: null })) });
     await answerApproval(api, "a".repeat(32), 0, "c1", true, (a) => actions.push(a));
     expect(api.confirm).toHaveBeenCalledWith("a".repeat(32), "c1", true);
     expect(actions).toEqual([{ type: "answering" }, { type: "answered", index: 0, text: "Sent." }]);
@@ -317,9 +317,9 @@ describe("answering an approval", () => {
 
   it("an empty answer is shown as no answer", async () => {
     const actions: ChatAction[] = [];
-    const api = fakeApi({ confirm: vi.fn(async () => "") });
+    const api = fakeApi({ confirm: vi.fn(async () => ({ text: "", send: null })) });
     await answerApproval(api, "a".repeat(32), 0, "c1", false, (a) => actions.push(a));
-    expect(actions.at(-1)).toEqual({ type: "answered", index: 0, text: "(no answer)" });
+    expect(actions.at(-1)).toEqual({ type: "answered", index: 0, text: "(no answer)", outcome: { status: "rejected" } }); // a "no" with no send is a rejection
   });
 
   it("a failure says what to do and is not retried", async () => {

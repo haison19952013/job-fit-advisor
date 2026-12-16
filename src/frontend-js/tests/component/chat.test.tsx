@@ -39,7 +39,7 @@ function api(over: Partial<ChatApi> = {}): ChatApi {
       expires_at: new Date(Date.now() + 600_000).toISOString(),
       draft: { to: "jobs@acme.test", subject: "Application: Backend", body: "Dear team,\nI am keen." },
     })),
-    confirm: vi.fn(async () => "Sent. Good luck!"),
+    confirm: vi.fn(async () => ({ text: "Sent. Good luck!", send: null })),
     ...over,
   };
 }

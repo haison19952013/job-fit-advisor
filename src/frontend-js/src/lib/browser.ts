@@ -4,13 +4,16 @@
  * a page on another site cannot send it without a cross-site preflight that this app never answers.
  */
 
-import type { AdkEvent } from "./events";
+import type { AdkEvent, SendOutcome } from "./events";
 import { ApprovalView } from "./schemas";
 import { readTurn } from "./sse";
 
 export const REQUESTED_WITH = { "X-Requested-With": "job-fit-web" } as const;
 
 export type Outcome = { ok: true } | { ok: false; message: string };
+
+/** The answer to an approval request: the advisor's last words, and what the send itself returned (null: it did not try). */
+export type ConfirmAnswer = { text: string; send: SendOutcome | null };
 
 const FALLBACK = "Something went wrong. Please try again.";
 
@@ -75,7 +78,7 @@ export type ChatApi = {
   /** What the approval request would send, and whether it is still pending. */
   approval(approvalId: string): Promise<ApprovalView>;
   /** The user's yes or no to the request the chat is paused on; returns the advisor's last words. */
-  confirm(sessionId: string, callId: string, confirmed: boolean): Promise<string>;
+  confirm(sessionId: string, callId: string, confirmed: boolean): Promise<ConfirmAnswer>;
   report(reportId: string): Promise<string>;
 };
 
@@ -117,8 +120,12 @@ export const chatApi: ChatApi = {
       headers: JSON_HEADERS,
       body: JSON.stringify({ call_id: callId, confirmed }),
     });
-    const body: unknown = await response.json();
-    return typeof body === "object" && body !== null && "text" in body && typeof body.text === "string" ? body.text : "";
+    const body = (await response.json()) as { text?: unknown; send?: unknown } | null;
+    const send = body?.send as SendOutcome | null | undefined;
+    return {
+      text: typeof body?.text === "string" ? body.text : "",
+      send: send && (send.status === "sent" || send.status === "failed") ? send : null,
+    };
   },
   async report(reportId) {
     return (await call(`/api/reports/${reportId}`)).text();

@@ -80,8 +80,10 @@ export async function answerApproval(
 ): Promise<void> {
   dispatch({ type: "answering" });
   try {
-    const text = await api.confirm(sessionId, callId, confirmed);
-    dispatch({ type: "answered", index, text: text || "(no answer)" });
+    const { text, send } = await api.confirm(sessionId, callId, confirmed);
+    // what happened comes from the send's own result; a "no" with no send is a rejection
+    const outcome = send ?? (confirmed ? null : ({ status: "rejected" } as const));
+    dispatch({ type: "answered", index, text: text || "(no answer)", ...(outcome ? { outcome } : {}) });
   } catch (error) {
     const why = error instanceof ApiProblem ? error.message : "The server could not be reached.";
     dispatch({
