@@ -574,3 +574,9 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Fix:** only a typed message starts a turn in `api/logs.py`; the answer after a `send_application_email` call now carries `send` (`{sent, to}` or `{error}` only), and `open-chat.ts` turns it into the same banner as the live page (`sendOutcomeOf`). The advisor's instruction says its final message after the user's answer is only about the send result. The captured logs fixture was rewritten (one chat now shows `send: denied_by_harness`).
 - **Checks:** `uv run pytest` and the 487 frontend tests, lint, typecheck, build pass (new tests: report survives an approval answer, send on the answer that follows it, only the error code is kept).
 - **Not verified:** in a browser; whether the new instruction makes the model stop repeating the ranking (a live model run is needed). The order of messages in a reopened chat is still the order of the stored events.
+
+## The reopened chat shows only the advisor's voice (2026-12-16, branch `sprint-9/advisor-only`)
+- **Why:** a chat opened again showed the Application agent's "has been sent" line, the send banner and the advisor's line: the same fact three times. The user sees one agent, the advisor.
+- **Change:** the chat log's assistant messages carry `author`; `lib/chat/history.ts` (`chatMessagesOf`) leaves out a helper agent's words and moves its report card or send banner to the advisor's next answer (kept as it was if the advisor never answered after it; a log without `author` counts as the advisor). The Logs page still shows everyone.
+- **Checks:** `uv run pytest` 606 passed, frontend 492 tests, lint, typecheck, build pass (5 new tests in `tests/unit/history.test.ts`). The captured logs fixture gained the `author` field.
+- **Not verified:** in a browser.
