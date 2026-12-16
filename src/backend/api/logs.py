@@ -5,7 +5,9 @@ Two sources, nothing new is stored for this:
     agent answered. Only the text is shown. Tool results are left out on purpose: they can hold
     whole documents or reports, and the Logs page is for what happened, not for re-reading them.
     One exception: the answer after a `score_jobs` turn carries that call's `report_id` and ranking
-    rows (job names, scores, bucket), so a chat opened again can fetch and draw its report.
+    rows (job names, scores, bucket), so a chat opened again can fetch and draw its report; the
+    answer after a `send_application_email` call carries `send` (sent and to whom, or its error
+    code), so the chat can say again whether the email went out.
   - the audit log (`app.db`): every tool call with the harness's decision, shown as the six steps
     (harness/trace.py). Audit rows carry the chat's session id as `trace_id`, so one chat is one
     timeline, including the calls of the scoring pipeline and the Research agent it started.
@@ -58,27 +60,54 @@ def _scored(event) -> dict | None:
     return None
 
 
+def _sent(event) -> dict | None:
+    """What `send_application_email` returned in this event, cut to what the page shows: whether it was
+    sent and to whom, or the error code (the page turns it into its own sentence)."""
+    parts = event.content.parts if event.content and event.content.parts else []
+    for part in parts:
+        call = part.function_response
+        if (
+            call is not None
+            and call.name == "send_application_email"
+            and isinstance(call.response, dict)
+        ):
+            response = call.response
+            if response.get("sent") is True:
+                to = response.get("to")
+                return {"sent": True, "to": to if isinstance(to, str) else None}
+            error = response.get("error")
+            return {"error": error if isinstance(error, str) else "unknown"}
+    return None
+
+
 def _messages(session) -> list[dict]:
     out = []
     scored: dict | None = None  # the report of the turn in progress
     last: dict | None = None  # the turn's last assistant message: the one the report belongs to
+    sent: dict | None = None  # a send result waiting for the answer that follows it
 
     def close_turn() -> None:
         if scored and last is not None:
             last.update(scored)
 
     for event in session.events:
-        if event.author == "user":
-            close_turn()
-            scored, last = None, None
-        scored = _scored(event) or scored
         text = _text_of(event)
+        # a typed message starts a turn; the user's yes or no to an approval carries no words, so the
+        # turn (and its report) goes on across it
+        if event.author == "user" and text:
+            close_turn()
+            scored, last, sent = None, None, None
+        scored = _scored(event) or scored
+        sent = _sent(event) or sent
         if text:
             role = "user" if event.author == "user" else "assistant"
             message = {"kind": "message", "ts": _iso(event.timestamp), "role": role, "text": text}
             out.append(message)
             if role == "assistant":
                 last = message
+                if sent:
+                    message["send"] = sent
+                    sent = None
     close_turn()
     return out
 

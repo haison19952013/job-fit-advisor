@@ -145,6 +145,57 @@ def test_the_answer_after_a_scoring_turn_carries_its_report_id_and_ranking():
     assert "report_id" not in later_answer  # only the turn that scored, not the questions after it
 
 
+def test_the_report_survives_the_users_answer_to_an_approval():
+    """The yes or no to an approval is a user event without words: it must not end the turn."""
+    from types import SimpleNamespace
+
+    from src.backend.api.logs import _messages
+
+    rid = "b" * 32
+    session = SimpleNamespace(
+        events=[
+            _event("user", "rank and send to the best"),
+            _event("advisor", response={"report_id": rid, "ranking": []}, at=2),
+            _event("user", response={"confirmed": True}, name="adk_request_confirmation", at=3),
+            _event(
+                "job_application",
+                response={"sent": True, "to": "jobs@acme.test"},
+                name="send_application_email",
+                at=4,
+            ),
+            _event("job_application", "The application email has been sent.", at=5),
+            _event("advisor", "Done.", at=6),
+        ]
+    )
+    sent_note, done = [m for m in _messages(session) if m["role"] == "assistant"]
+    assert sent_note["send"] == {
+        "sent": True,
+        "to": "jobs@acme.test",
+    }  # on the answer that follows the send
+    assert "send" not in done
+    assert done["report_id"] == rid  # on the turn's last answer
+
+
+def test_a_failed_send_keeps_only_its_error_code():
+    from types import SimpleNamespace
+
+    from src.backend.api.logs import _messages
+
+    session = SimpleNamespace(
+        events=[
+            _event("user", "send it"),
+            _event(
+                "job_application",
+                response={"error": "send_failed", "why": "text from the tool"},
+                name="send_application_email",
+            ),
+            _event("job_application", "It could not be sent."),
+        ]
+    )
+    (note,) = [m for m in _messages(session) if m["role"] == "assistant"]
+    assert note["send"] == {"error": "send_failed"}
+
+
 def test_a_report_id_that_is_not_an_id_is_not_passed_on():
     from types import SimpleNamespace
 

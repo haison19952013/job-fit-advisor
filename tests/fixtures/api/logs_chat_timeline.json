@@ -174,7 +174,10 @@
         "kind": "message",
         "ts": "2026-01-01T00:00:04+00:00",
         "role": "assistant",
-        "text": "done"
+        "text": "done",
+        "send": {
+          "error": "denied_by_harness"
+        }
       },
       {
         "id": "call-00000000000000000000000000000001",

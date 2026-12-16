@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ChatInit } from "@/components/chat/chat-view";
 import { buildReply } from "@/lib/chat/reply";
-import { type AdkEvent, advisorReply } from "@/lib/events";
+import { type AdkEvent, advisorReply, type JsonObject, sendOutcomeOf } from "@/lib/events";
 import { Ranking } from "@/lib/schemas";
 
 import { chatLog, lastTurn } from "./api";
@@ -22,6 +22,7 @@ export async function openChat(sessionId: string): Promise<ChatInit> {
       const ranking = Ranking.safeParse(item.ranking);
       if (ranking.success && ranking.data.length > 0) message.ranking = ranking.data;
     }
+    if (item.role === "assistant" && item.send) message.outcome = sendOutcomeOf(item.send as JsonObject); // the banner again
     return [message];
   });
   const events = last.events as AdkEvent[];

@@ -32,6 +32,8 @@ export const MessageItem = z.object({
   // on the answer after a scoring turn: the report to fetch and the ranking rows to draw again
   report_id: z.string().nullish(),
   ranking: z.array(z.unknown()).nullish(),
+  // on the answer after an approved send: what the send returned ({ sent, to } or { error })
+  send: z.record(z.string(), z.unknown()).nullish(),
 });
 export type MessageItem = z.infer<typeof MessageItem>;
 
