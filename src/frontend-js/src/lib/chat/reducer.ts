@@ -1,4 +1,4 @@
-import { type AdkEvent, stepsOf, toolResults } from "../events";
+import { type AdkEvent, type SendOutcome, stepsOf, toolResults } from "../events";
 import { stepLabel } from "./labels";
 import type { ReplyBody } from "./reply";
 
@@ -12,6 +12,8 @@ export type ChatMessage = ReplyBody & {
   seconds?: number;
   /** The advisor's words after the user answered the approval request; the card is gone. */
   answer?: string;
+  /** What became of the email after the user answered: sent, not sent and why, or rejected. */
+  outcome?: SendOutcome;
   /** Why the answer to the approval request could not be sent; the card stays locked. */
   approvalError?: string;
 };
@@ -45,7 +47,7 @@ export type ChatAction =
   | { type: "fail"; text: string }
   | { type: "waiting" }
   | { type: "answering" }
-  | { type: "answered"; index: number; text: string }
+  | { type: "answered"; index: number; text: string; outcome?: SendOutcome }
   | { type: "answer_failed"; index: number; text: string };
 
 export const initialState = (init: Partial<ChatState> = {}): ChatState => ({
@@ -92,7 +94,7 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         phase: "idle",
-        messages: state.messages.map((m, i) => (i === action.index ? { ...m, approval: undefined, answer: action.text } : m)),
+        messages: state.messages.map((m, i) => (i === action.index ? { ...m, approval: undefined, answer: action.text, outcome: action.outcome } : m)),
       };
     case "answer_failed":
       return {

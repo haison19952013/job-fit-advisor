@@ -176,7 +176,7 @@ describe("POST /api/chat/[id]/confirm", () => {
   it("passes the yes or no to the advisor's chat and returns only the last words", async () => {
     fetchMock.mockResolvedValueOnce(json(events));
     const response = await send({ call_id: "adk-1", confirmed: true, agent: "analyst", session_id: "x" });
-    expect(await response.json()).toEqual({ text: "Sent. Good luck!" });
+    expect(await response.json()).toEqual({ text: "Sent. Good luck!", send: null }); // no send in these events
     const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(path).toBe("/ai/confirm");
     expect(JSON.parse(init.body as string)).toEqual({ agent: "advisor", session_id: ID, call_id: "adk-1", confirmed: true });
@@ -219,7 +219,7 @@ describe("POST /api/chat/[id]/confirm", () => {
     const real = JSON.parse(readFileSync(path, "utf-8")) as { events: unknown[]; expected: { last_text: string } };
     fetchMock.mockResolvedValueOnce(json(real.events));
     const response = await send({ call_id: "adk-1", confirmed: true });
-    expect(await response.json()).toEqual({ text: real.expected.last_text });
+    expect(await response.json()).toEqual({ text: real.expected.last_text, send: { status: "sent", to: "jobs@acme.test" } });
   });
 });
 

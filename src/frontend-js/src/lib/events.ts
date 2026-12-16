@@ -85,6 +85,28 @@ export function toolResults(events: AdkEvent[]): Record<string, JsonObject> {
   return out;
 }
 
+/** What became of the email after the user's answer, from the `send_application_email` result (not from the model's words). */
+export type SendOutcome =
+  | { status: "sent"; to: string | null }
+  | { status: "failed"; why: string }
+  | { status: "rejected" };
+
+const SEND_FAILURES: Record<string, string> = {
+  already_sent: "An application for this job was already sent.",
+  send_failed: "The mail server did not accept the message.",
+  unknown_draft: "The draft could not be found.",
+  denied_by_harness: "The harness refused the send.",
+};
+
+/** The send's result in a turn's events, or null when the turn did not try to send. Fixed sentences only. */
+export function sendOutcome(events: AdkEvent[]): SendOutcome | null {
+  const result = toolResults(events).send_application_email;
+  if (!result) return null;
+  if (result.sent === true) return { status: "sent", to: typeof result.to === "string" ? result.to : null };
+  const code = typeof result.error === "string" ? result.error : "";
+  return { status: "failed", why: SEND_FAILURES[code] ?? "The send did not go through." };
+}
+
 /**
  * What one streamed event says about progress: ["call", tool] when the agent starts a tool,
  * ["result", tool] when it finishes. Lets the page show which tool is running.

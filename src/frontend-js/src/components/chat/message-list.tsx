@@ -1,4 +1,4 @@
-import { ArrowRight, Brain, Check, Loader2, Mail, Search, Sparkles, Target } from "lucide-react";
+import { ArrowRight, Ban, Brain, Check, CircleAlert, CircleCheck, Loader2, Mail, Search, Sparkles, Target } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -10,12 +10,59 @@ import { Message, MessageAvatar, MessageContent } from "@/components/ui/message"
 import { Pill } from "@/components/ui/pill";
 import type { ChatApi } from "@/lib/browser";
 import { GREETING } from "@/lib/chat/labels";
+import type { SendOutcome } from "@/lib/events";
 import type { ChatMessage, LiveStep, StepNote } from "@/lib/chat/reducer";
 import type { Suggestion } from "@/lib/schemas";
 
 /** A call the harness refused, in words: the step is one of the six known names (or "the harness"). */
 function Refused({ step }: { step: string }) {
   return <Pill tone="danger">{step === "the harness" ? "Refused by the harness" : `Refused at ${step.replaceAll("_", " ")}`}</Pill>;
+}
+
+/**
+ * What became of the email after the user's answer, from the send's own result (code), not from the
+ * advisor's words: sent, not sent and why, or rejected. It stays in the chat as the visible record.
+ */
+function SendResult({ outcome, sessionId }: { outcome: SendOutcome; sessionId: string | null }) {
+  const sent = outcome.status === "sent";
+  const failed = outcome.status === "failed";
+  const Icon = sent ? CircleCheck : failed ? CircleAlert : Ban;
+  const title = sent
+    ? outcome.to
+      ? `Email sent to ${outcome.to}`
+      : "Email sent"
+    : failed
+      ? "Email not sent"
+      : "Draft rejected";
+  const detail = sent
+    ? "Your approval was used once. This send is recorded in the Logs."
+    : failed
+      ? outcome.why
+      : "Nothing was sent.";
+  return (
+    <div
+      role="status"
+      className={`flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-sm ${
+        sent ? "border-ok/30 bg-ok/10" : failed ? "border-danger/30 bg-danger/10" : "border-border bg-card"
+      }`}
+    >
+      <Icon className={`mt-0.5 size-5 shrink-0 ${sent ? "text-ok" : failed ? "text-danger" : "text-muted-foreground"}`} aria-hidden="true" />
+      <div className="text-sm">
+        <p className="font-medium">{title}</p>
+        <p className="text-muted-foreground">
+          {detail}
+          {sessionId && outcome.status !== "rejected" && (
+            <>
+              {" "}
+              <Link href={`/logs?session=${sessionId}`} className="underline underline-offset-2 hover:text-foreground">
+                View in Logs
+              </Link>
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function Steps({ steps, seconds, sessionId }: { steps: StepNote[]; seconds: number; sessionId: string | null }) {
@@ -181,10 +228,14 @@ export function MessageList({ messages, live, waiting, pending, onPick, onAnswer
                 api={api}
               />
             )}
-            {message.answer && (
-              <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
-                <Markdown>{message.answer}</Markdown>
-              </div>
+            {message.outcome ? (
+              <SendResult outcome={message.outcome} sessionId={sessionId} />
+            ) : (
+              message.answer && (
+                <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+                  <Markdown>{message.answer}</Markdown>
+                </div>
+              )
             )}
             {message.suggestions && index === last && !pending && (
               <SuggestionButtons suggestions={message.suggestions} onPick={onPick} />
