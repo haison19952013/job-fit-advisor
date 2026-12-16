@@ -29,6 +29,8 @@ export const MessageItem = z.object({
   ts: isoTime,
   role: z.enum(["user", "assistant"]),
   text: z.string(),
+  // who said it, for an assistant message: the advisor or a sub-agent it called (absent in older answers)
+  author: z.string().nullish(),
   // on the answer after a scoring turn: the report to fetch and the ranking rows to draw again
   report_id: z.string().nullish(),
   ranking: z.array(z.unknown()).nullish(),

@@ -102,6 +102,8 @@ def _messages(session) -> list[dict]:
         if text:
             role = "user" if event.author == "user" else "assistant"
             message = {"kind": "message", "ts": _iso(event.timestamp), "role": role, "text": text}
+            if role == "assistant":
+                message["author"] = event.author  # the agent that said it (a sub-agent's words too)
             out.append(message)
             if role == "assistant":
                 last = message
