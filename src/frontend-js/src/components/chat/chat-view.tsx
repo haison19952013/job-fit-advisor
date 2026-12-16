@@ -24,6 +24,7 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
   const [draft, setDraft] = useState("");
   const pending = isPending(state);
   const bottom = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const wasPending = useRef(pending);
 
   // tell the sidebar: locked while a turn runs, and the list of chats is read again when one ends
@@ -50,9 +51,35 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
     };
   }, [api, waitingFor]);
 
+  // Follow the end of the chat, but only while the reader is at the end: scrolling up to read stops it, and
+  // sending a message starts it again. The page also grows after the last message (the report card loads,
+  // the "working" steps fold into the answer), so the end is kept in view by watching the content's size
+  // too, with an instant jump: a smooth scroll that the layout changes under is what threw the page up.
+  const stick = useRef(true);
+  const toEnd = useCallback((behavior: ScrollBehavior) => {
+    bottom.current?.scrollIntoView?.({ block: "end", behavior });
+  }, []);
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
-  }, [state.messages.length, state.live.length]);
+    const onScroll = () => {
+      const gap = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      stick.current = gap < 200;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    const box = content.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(() => {
+      if (stick.current) toEnd("auto");
+    });
+    watcher.observe(box);
+    return () => watcher.disconnect();
+  }, [toEnd]);
+  useEffect(() => {
+    if (state.messages.at(-1)?.role === "user") stick.current = true; // the reader just sent something
+    if (stick.current) toEnd("auto");
+  }, [state.messages, state.live.length, toEnd]);
 
   const send = useCallback(
     (outgoing: Outgoing) => {
@@ -85,7 +112,7 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-3xl flex-col gap-4">
       <h1 className="sr-only">Chat</h1>
-      <div className="flex-1">
+      <div className="flex-1" ref={content}>
         <MessageList
           messages={state.messages}
           live={state.phase === "sending" ? state.live : null}
@@ -97,7 +124,8 @@ export function ChatView({ init, api = chatApi }: { init: ChatInit; api?: ChatAp
           sessionId={state.sessionId}
           api={api}
         />
-        <div ref={bottom} />
+        {/* the margin keeps the last line clear of the composer that sticks over the bottom of the page */}
+        <div ref={bottom} className="scroll-mb-40" />
       </div>
       <div className="sticky bottom-0 -mx-2 bg-gradient-to-t from-background via-background/95 to-transparent px-2 pt-4 pb-4">
         <Composer disabled={pending} onSend={send} value={draft} onValueChange={setDraft} />
