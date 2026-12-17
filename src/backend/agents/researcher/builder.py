@@ -54,18 +54,38 @@ Rules:
 """
 
 
-def build_researcher(model, search_model, name: str = "researcher") -> LlmAgent:
+def instruction(google: bool = True) -> str:
+    """With Google search off, the agent is told to use `web_search` only."""
+    if google:
+        return INSTRUCTION
+    return (
+        INSTRUCTION.replace(
+            "Search with BOTH search tools, google_search_agent and web_search. They are independent\n"
+            "   searches; run each for the topics below (two or three short, concrete questions each). A reply\n"
+            "   that used only one of them is refused. Skip",
+            "Search with web_search; run it for the topics below (two or three short, concrete\n"
+            "   questions each). Skip",
+        )
+        .replace(
+            "   A fact that both searches found on their own is more reliable than one found by a single search.\n",
+            "",
+        )
+        .replace("google_search_agent, web_search and fetch_url", "web_search and fetch_url")
+    )
+
+
+def build_researcher(
+    model, search_model, name: str = "researcher", google: bool = True
+) -> LlmAgent:
+    search_tools = (
+        [GoogleSearchAgentTool(create_google_search_agent(search_model))] if google else []
+    )
     return LlmAgent(
         name=name,
         model=model,
         description="Researches one company: sourced facts and unknowns.",
-        instruction=INSTRUCTION,
-        tools=[
-            get_company_profile,
-            GoogleSearchAgentTool(create_google_search_agent(search_model)),
-            web_search,
-            fetch_url,
-        ],
+        instruction=instruction(google),
+        tools=[get_company_profile, *search_tools, web_search, fetch_url],
         output_schema=CompanySnapshot,
         # A sub-agent of the Advisor: ADK shows it to the Advisor as one tool called `researcher`
         # (argument `request`), runs it inside the same chat, and hands its answer back; the

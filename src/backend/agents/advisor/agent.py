@@ -42,7 +42,11 @@ root_agent = build_chat_agent(
     settings.build_llm(),
     make_score_jobs(harness),
     sub_agents=[
-        build_researcher(settings.build_llm(), search_model()),
+        build_researcher(
+            settings.build_llm(),
+            search_model() if settings.google_search_enabled else None,
+            google=settings.google_search_enabled,
+        ),
         build_job_application(settings.build_llm()),
     ],
     memory=notes.enabled,

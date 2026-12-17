@@ -586,3 +586,10 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Change:** `chat-sidebar.tsx` no longer reads `busy`; the shared store (`lib/chat/session-store.ts`) lost the `busy` field. The message box of the running chat stays disabled (one turn per chat, the backend answers a second one with 409).
 - **Checks:** frontend 492 tests (the two "locked" tests now say it stays usable), lint, typecheck, build pass.
 - **Not verified:** in a browser: start a long turn (scoring), open another chat and come back; the answer should appear after "Still working...". The live step list ("Working...") is not kept across the switch.
+
+## Google search is optional; instructor feedback in the plan (2026-12-17, branch `sprint-10/optional-google-search`)
+- **Why:** the Google search runs as a Gemini sub-agent (`GoogleSearchAgentTool`), one model run per call, and used many tokens.
+- **Change:** `google_search_enabled` in `settings.json` (now `false`). Off: the researcher gets Tavily only, its prompt drops Google, and the guard requires only `web_search`. On: as before (both required). Code: `researcher/builder.py` (`instruction`, `google=`), `researcher/guard.py` (`required_searches`), `advisor/builder.py`, `advisor/agent.py`.
+- **Not done:** ADK's built-in `google_search` (Gemini only, cannot sit next to function tools or `output_schema`) and Google Programmable Search (plain REST, needs a key and cx) were discussed, not built.
+- **Plan:** `docs/plan.md` gained item 24 and "Next phase: instructor feedback" (score 7/10; stored CV profile, more active memory, agent-centred tracing, culture fit, combined scorers, company-domain-first research, job search on platforms, real deployment). None of it is built.
+- **Checks:** `uv run pytest` 608 passed, ruff clean. Not verified with a live model run.
