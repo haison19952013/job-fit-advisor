@@ -179,6 +179,10 @@ class Settings(BaseSettings):
         description="Ask OpenRouter to leave the reasoning text out of the reply (the model still "
         "reasons and the tokens are still billed). Ignored when the effort is off."
     )
+    google_search_enabled: bool = Field(
+        description="Run Google search (a Gemini sub-agent, token-heavy) next to Tavily in company "
+        "research. False: research uses Tavily only and the researcher is not required to call Google."
+    )
 
     # ---- Secrets: .env or the environment only (never settings.json); None = not set ------------
     # GEMINI_API_KEY is the name to use; GOOGLE_API_KEY is accepted too (the SDK's own name)

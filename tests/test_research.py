@@ -249,6 +249,9 @@ def test_researcher_sub_agent_runs_under_its_own_identity(harness, monkeypatch):
 
 @pytest.mark.parametrize("skipped", ["google_search_agent", "web_search"])
 def test_a_snapshot_from_one_search_only_is_refused(harness, monkeypatch, skipped):
+    from src.backend.agents.advisor import builder as advisor_builder
+
+    monkeypatch.setattr(advisor_builder.settings, "google_search_enabled", True)
     tools = tuple(t for t in FakeResearcher().tools if t != skipped)
     result = run_researcher(harness, monkeypatch, FakeResearcher(tools=tools))
     assert result == {"error": "research_incomplete", "missing_searches": [skipped]}
@@ -289,6 +292,29 @@ def test_search_report_counts_a_denied_call_as_failed():
     ]
     assert search_report(events, "i") == ([], ["web_search"])
     assert search_report(events, "other") == (["google_search_agent", "web_search"], [])
+
+
+def test_with_google_search_off_only_tavily_is_required(harness, monkeypatch):
+    from src.backend.agents.advisor import builder as advisor_builder
+
+    monkeypatch.setattr(advisor_builder.settings, "google_search_enabled", False)
+    tools = ("get_company_profile", "web_search")
+    result = run_researcher(harness, monkeypatch, FakeResearcher(tools=tools))
+    assert result["snapshot"].startswith("<<<UNTRUSTED_WEB_START")
+    # Tavily is still required
+    tools = ("get_company_profile",)
+    result = run_researcher(harness, monkeypatch, FakeResearcher(tools=tools))
+    assert result == {"error": "research_incomplete", "missing_searches": ["web_search"]}
+
+
+def test_with_google_search_off_the_researcher_has_no_google_tool():
+    from src.backend.agents.researcher.builder import build_researcher, instruction
+
+    agent = build_researcher("gemini-3.5-flash", None, google=False)
+    names = [getattr(t, "name", getattr(t, "__name__", "")) for t in agent.tools]
+    assert "google_search_agent" not in names and "web_search" in names
+    assert "google_search_agent" not in instruction(False)
+    assert "BOTH" in instruction(True)
 
 
 # ---- the Tavily search tool --------------------------------------------------------------------

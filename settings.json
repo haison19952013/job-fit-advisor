@@ -4,6 +4,7 @@
   "openrouter_model": "openrouter/openai/gpt-6-luna",
   "openrouter_reasoning_effort": "default",
   "openrouter_reasoning_hide": false,
+  "google_search_enabled": false,
 
   "users_file": "data/users.json",
   "web_users_file": "data/web_users.json",

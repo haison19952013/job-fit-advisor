@@ -22,6 +22,7 @@ from src.backend.tools.chat_tools import (
     suggest_next_steps,
 )
 from src.backend.tools.memory_tools import recall, remember
+from src.config import settings
 
 INSTRUCTION = """\
 You are a friendly job-fit advisor chatting with a candidate. You help them see how their CV fits
@@ -97,7 +98,11 @@ def wrap_research(tool, args, tool_context, tool_response):
     if tool.name != "researcher":
         return None
     if isinstance(tool_response, dict) and "company" in tool_response:
-        missing, failed = search_report(tool_context.session.events, tool_context.invocation_id)
+        missing, failed = search_report(
+            tool_context.session.events,
+            tool_context.invocation_id,
+            google=settings.google_search_enabled,
+        )
         if missing:  # a snapshot from one search only is not what the Research agent promises
             return {"error": "research_incomplete", "missing_searches": missing}
         out = {"snapshot": wrap_untrusted(json.dumps(tool_response), "web")}

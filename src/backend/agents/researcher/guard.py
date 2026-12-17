@@ -12,9 +12,15 @@ It reads the chat's events, so it relies on what the harness saw, not on what th
 REQUIRED_SEARCHES = ("google_search_agent", "web_search")
 
 
-def search_report(events, invocation_id: str) -> tuple[list[str], list[str]]:
+def required_searches(google: bool) -> tuple[str, ...]:
+    """Google search is optional (`google_search_enabled`); Tavily is always required."""
+    return REQUIRED_SEARCHES if google else ("web_search",)
+
+
+def search_report(events, invocation_id: str, google: bool = True) -> tuple[list[str], list[str]]:
     """`(missing, failed)` among the required searches, from this turn's events: `missing` were
     never called by the researcher, `failed` were called but every answer was an error."""
+    required = required_searches(google)
     called: set[str] = set()
     worked: set[str] = set()
     for ev in events:
@@ -25,6 +31,6 @@ def search_report(events, invocation_id: str) -> tuple[list[str], list[str]]:
             answer = reply.response
             if not (isinstance(answer, dict) and "error" in answer):
                 worked.add(reply.name)
-    missing = [name for name in REQUIRED_SEARCHES if name not in called]
-    failed = [name for name in REQUIRED_SEARCHES if name in called and name not in worked]
+    missing = [name for name in required if name not in called]
+    failed = [name for name in required if name in called and name not in worked]
     return missing, failed
