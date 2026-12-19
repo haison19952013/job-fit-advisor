@@ -7,7 +7,7 @@ turn pauses for approval, and the script answers it (yes, or no with --reject) t
 does, in the same chat.
 
 Uses the backend app in-process (no server needed), your user_id (settings.json) and USER_API_KEY (.env), the model
-from LLM_PROVIDER, and the real database (APP_DB), so the report is stored and every tool call is
+from the `models` setting (override: MODELS__SCORING=...), and the real database (APP_DB), so the report is stored and every tool call is
 in the real audit log. The report is also saved to data/eval_runs/ for the record.
 """
 
@@ -120,7 +120,7 @@ def main() -> int:
     if user is None:
         print("USER_ID is not set in .env (see sample.env and scripts/add_user.py)")
         return 1
-    print(f"Model: {settings.active_model} (provider {settings.llm_provider}); user {user}")
+    print(f"Model: {settings.active_model} (provider {settings.provider_of()}); user {user}")
 
     if args.chat:
         return chat_flow(args, headers)

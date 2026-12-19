@@ -28,10 +28,12 @@ def fake_settings(tmp_path: Path, **over) -> SimpleNamespace:
         "user_api_key": SecretStr(key),
         "users_file": tmp_path / "users.json",
         "web_users_file": tmp_path / "web_users.json",
-        "llm_provider": "openrouter",
-        "active_model": "openrouter/x",
-        "provider_key": lambda: SecretStr("k"),
-        "key_env_name": lambda: "OPENROUTER_API_KEY",
+        "roles_by_provider": lambda: {"openrouter": ["advisor", "scoring"]},
+        "models_in_use": lambda: ["advisor", "scoring"],
+        "model_name": lambda role: "openrouter/x",
+        "provider_key": lambda provider: SecretStr("k"),
+        "key_env_name": lambda provider: "OPENROUTER_API_KEY",
+        "ollama_base_url": "http://localhost:11434/",
         "qdrant_url": "http://localhost:6333",
         "otlp_endpoint": "http://localhost:4318",
         "smtp_host": "localhost",
@@ -76,7 +78,7 @@ def test_a_user_without_the_memory_scope_fails_and_says_which(tmp_path):
 
 
 def test_model_key_check_names_the_variable(tmp_path):
-    bad = checks.provider_key(fake_settings(tmp_path, provider_key=lambda: None))
+    bad = checks.provider_key(fake_settings(tmp_path, provider_key=lambda provider: None))
     assert not bad.ok and "OPENROUTER_API_KEY" in bad.detail
     assert checks.provider_key(fake_settings(tmp_path)).ok
 
@@ -395,3 +397,18 @@ def test_preflight_main_fails_with_exit_code_1(monkeypatch, capsys):
     )
     assert preflight.main([]) == 1
     assert "NOT READY" in capsys.readouterr().out
+
+
+def test_ollama_preflight_checks_the_server_not_a_key(tmp_path, monkeypatch):
+    s = fake_settings(
+        tmp_path,
+        roles_by_provider=lambda: {"ollama": ["advisor"]},
+        models_in_use=lambda: ["advisor"],
+        model_name=lambda role: "gemma4:12b",
+    )
+    monkeypatch.setattr(checks, "http_ok", lambda url: url == "http://localhost:11434/api/tags")
+    ok = checks.provider_key(s)
+    assert ok.ok and "advisor: gemma4:12b" in ok.detail
+    monkeypatch.setattr(checks, "http_ok", lambda url: False)
+    bad = checks.provider_key(s)
+    assert not bad.ok and "ollama serve" in bad.hint

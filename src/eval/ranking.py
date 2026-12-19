@@ -163,7 +163,7 @@ def main() -> int:
     pairs = json.loads(pairs_file.read_text(encoding="utf-8"))
     pairs = [p for p in pairs if not args.cv or args.cv in p["cv"]]
     print(
-        f"Model: {settings.active_model} (provider {settings.llm_provider}); {len(pairs)} pairs"
+        f"Model: {settings.active_model} (provider {settings.provider_of()}); {len(pairs)} pairs"
         f" x {args.repeat}"
     )
     started = time.perf_counter()
@@ -199,7 +199,7 @@ def main() -> int:
     report["jd_specs"] = read_specs
     report |= {
         "model": settings.active_model,
-        "provider": settings.llm_provider,
+        "provider": settings.provider_of(),
         "pairs": len(pairs),
         "seconds": round(time.perf_counter() - started),
         "audited_calls": len(rows),

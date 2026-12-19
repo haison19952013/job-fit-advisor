@@ -43,7 +43,7 @@ def _settings(tmp_path, env_text: str = "", file_json: dict | None = None) -> Se
 
 def test_values_come_from_settings_json_when_nothing_overrides(tmp_path):
     s = _settings(
-        tmp_path, file_json={**COMMITTED, "gemini_model": "from-json", "turn_timeout_s": 9}
+        tmp_path, file_json={**COMMITTED, "openrouter_model": "from-json", "turn_timeout_s": 9}
     )
     assert s.active_model == "from-json" and s.turn_timeout_s == 9
     assert s.max_cost_per_request_usd is None  # null in the file: no cap
@@ -59,21 +59,23 @@ def test_relative_paths_are_resolved_against_the_repo_root(tmp_path):
 
 
 def test_env_file_overrides_settings_json(tmp_path):
-    s = _settings(tmp_path, "GEMINI_MODEL=my-model\nMAX_COST_PER_REQUEST_USD=0.05\n")
+    s = _settings(tmp_path, "OPENROUTER_MODEL=my-model\nMAX_COST_PER_REQUEST_USD=0.05\n")
     assert s.active_model == "my-model"
     assert s.max_cost_per_request_usd == 0.05
 
 
 def test_real_env_beats_env_file_and_settings_json(tmp_path, monkeypatch):
-    monkeypatch.setenv("GEMINI_MODEL", "from-os-env")
-    s = _settings(tmp_path, "GEMINI_MODEL=from-file\n", {**COMMITTED, "gemini_model": "from-json"})
+    monkeypatch.setenv("OPENROUTER_MODEL", "from-os-env")
+    s = _settings(
+        tmp_path, "OPENROUTER_MODEL=from-file\n", {**COMMITTED, "openrouter_model": "from-json"}
+    )
     assert s.active_model == "from-os-env"
 
 
 def test_there_is_no_default_in_code_a_missing_setting_fails_and_is_named(tmp_path, monkeypatch):
-    partial = {k: v for k, v in COMMITTED.items() if k not in ("gemini_model", "turn_timeout_s")}
+    partial = {k: v for k, v in COMMITTED.items() if k not in ("local_model", "turn_timeout_s")}
     monkeypatch.setattr(config, "Settings", _class(tmp_path, file_json=partial))
-    with pytest.raises(RuntimeError, match=r"Missing settings: gemini_model, turn_timeout_s"):
+    with pytest.raises(RuntimeError, match=r"Missing settings: local_model, turn_timeout_s"):
         config.load_settings()
 
 
@@ -98,28 +100,45 @@ def test_secrets_come_from_env_and_are_never_printed(tmp_path):
     assert s.user_api_key.get_secret_value() == "k-456"
 
 
-def test_provider_switch_selects_model_and_key(tmp_path):
-    s = _settings(tmp_path, "LLM_PROVIDER=openrouter\nOPENROUTER_API_KEY=or-key\n")
-    assert s.llm_provider == "openrouter"
-    assert s.active_model.startswith("openrouter/")
-    assert s.key_env_name() == "OPENROUTER_API_KEY"
-    assert s.provider_key().get_secret_value() == "or-key"
-    # the other provider stays reachable explicitly (used by the two-model comparison)
-    assert s.model_name("gemini") == s.gemini_model
+def test_each_role_picks_one_of_the_three_models_and_its_key(tmp_path):
+    s = _settings(
+        tmp_path,
+        "OPENROUTER_API_KEY=or-key\nMODELS__ADVISOR=local_model\nMODELS__SCORING=gemini_model\n",
+    )
+    assert s.provider_of("advisor") == "ollama" and s.model_name("advisor") == s.local_model
+    assert s.provider_of("scoring") == "gemini" and s.active_model == s.gemini_model
+    assert s.provider_of("research") == "openrouter"  # the committed default
+    assert s.key_env_name("openrouter") == "OPENROUTER_API_KEY"
+    assert s.provider_key("openrouter").get_secret_value() == "or-key"
     assert s.provider_key("gemini") is None
+    assert s.model_for_agent("advisor") == s.local_model
+    assert s.model_for_agent("analyst_scoring") == s.gemini_model  # the scoring workflow
+    assert s.model_for_agent("researcher") == s.openrouter_model
 
 
-def test_invalid_provider_rejected(tmp_path):
+def test_a_role_must_name_one_of_the_three_models(tmp_path):
     with pytest.raises(ValueError):
-        _settings(tmp_path, "LLM_PROVIDER=openai\n")
+        _settings(tmp_path, "MODELS__ADVISOR=gpt-9\n")
+
+
+def test_only_roles_that_run_count_for_the_providers_in_use(tmp_path):
+    off = _settings(tmp_path, "GOOGLE_SEARCH_ENABLED=false\n")
+    assert "gemini" not in off.roles_by_provider()  # Google search is idle
+    on = _settings(tmp_path, "GOOGLE_SEARCH_ENABLED=true\n")
+    assert on.roles_by_provider()["gemini"] == ["google_search"]  # always gemini_model
+    assert on.model_name("google_search") == on.gemini_model
 
 
 def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
     from google.adk.models.lite_llm import LiteLlm
 
-    s = _settings(tmp_path, file_json={**COMMITTED, "openrouter_reasoning_effort": "off"})
-    assert s.build_llm("gemini") == s.gemini_model
-    llm = s.build_llm("openrouter")
+    s = _settings(
+        tmp_path,
+        "MODELS__RESEARCH=gemini_model\n",
+        {**COMMITTED, "openrouter_reasoning_effort": "off"},
+    )
+    assert s.build_llm("research") == s.gemini_model  # a plain name for native Gemini
+    llm = s.build_llm("advisor")
     assert isinstance(llm, LiteLlm) and llm.model == s.openrouter_model
     # with reasoning off, the request says so, so replies stay clean JSON
     assert llm._additional_args["extra_body"] == {"reasoning": {"enabled": False}}
@@ -128,9 +147,7 @@ def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
         "OPENROUTER_REASONING_EFFORT=default\n",
         {**COMMITTED, "openrouter_reasoning_effort": "off", "openrouter_reasoning_hide": False},
     )
-    assert (
-        "extra_body" not in on.build_llm("openrouter")._additional_args
-    )  # the model's own default
+    assert "extra_body" not in on.build_llm("advisor")._additional_args  # the model's own default
 
 
 @pytest.mark.parametrize(
@@ -196,7 +213,7 @@ def test_the_committed_settings_json_validates_on_its_own(tmp_path, monkeypatch)
     for name in secret_fields():
         monkeypatch.delenv(name.upper(), raising=False)
     s = _settings(tmp_path)
-    assert s.llm_provider == COMMITTED["llm_provider"]
+    assert s.models.model_dump() == COMMITTED["models"]
 
 
 # ---- where does each value come from? ----------------------------------------------------------
@@ -208,7 +225,7 @@ def test_sources_say_where_each_setting_comes_from(tmp_path, monkeypatch):
     where = sources_of(cls)
     assert where["turn_timeout_s"] == "environment"
     assert where["gemini_model"] == ".env" and where["openrouter_api_key"] == ".env"
-    assert where["llm_provider"] == "settings.json"
+    assert where["models"] == "settings.json"
     assert where["search_api_key"] == "not set"
 
 
@@ -217,7 +234,7 @@ def test_the_listing_shows_secrets_only_as_set_or_not_set(tmp_path, monkeypatch)
     text = describe(config.Settings())
     assert "sekret123" not in text
     assert "gemini_api_key" in text and "'set'" in text
-    assert "Model provider" in text  # the description of each setting is listed too
+    assert "Which of gemini_model" in text  # the description of each setting is listed too
     assert isinstance(config.Settings().gemini_api_key, SecretStr)
 
 
@@ -296,3 +313,20 @@ def test_user_id_comes_from_env_and_is_refused_in_settings_json(tmp_path):
     assert _settings(tmp_path).user_id is None
     with pytest.raises(ValueError, match="user_id belongs in .env"):
         _settings(tmp_path, file_json={**COMMITTED, "user_id": "demo-user"})
+
+
+def test_ollama_provider_needs_no_key_and_builds_a_local_model(tmp_path):
+    s = _settings(tmp_path, "MODELS__SCORING=local_model\n")
+    assert s.active_model == s.local_model
+    assert s.provider_key("ollama") is None and not s.needs_key("ollama")
+    assert s.key_env_name("ollama") == ""
+    assert s.needs_key("gemini") and s.needs_key("openrouter")
+    llm = s.build_llm("scoring")
+    assert llm.model == f"ollama_chat/{s.local_model}"
+    assert llm._additional_args["api_base"] == s.ollama_base_url
+
+
+def test_local_model_runs_without_thinking_and_others_get_no_think_option(tmp_path):
+    s = _settings(tmp_path, "MODELS__ADVISOR=local_model\n")
+    assert s.build_llm("advisor")._additional_args["think"] is False
+    assert "think" not in s.build_llm("scoring")._additional_args  # OpenRouter is unchanged

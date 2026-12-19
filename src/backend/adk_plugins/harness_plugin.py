@@ -136,7 +136,7 @@ class HarnessPlugin(BasePlugin):
         if usage is not None:  # streaming chunks and some errors carry none
             metrics.record_llm_call(
                 callback_context.agent_name,
-                settings.active_model,
+                settings.model_for_agent(callback_context.agent_name),
                 usage.prompt_token_count or 0,
                 usage.candidates_token_count or 0,
             )

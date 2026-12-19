@@ -1,7 +1,14 @@
 {
-  "llm_provider": "gemini",
   "gemini_model": "gemini-3.5-flash",
   "openrouter_model": "openrouter/openai/gpt-6-luna",
+  "local_model": "gemma4:12b",
+  "models": {
+    "advisor": "openrouter_model",
+    "research": "openrouter_model",
+    "apply": "openrouter_model",
+    "scoring": "openrouter_model"
+  },
+  "ollama_base_url": "http://localhost:11434",
   "openrouter_reasoning_effort": "default",
   "openrouter_reasoning_hide": false,
   "google_search_enabled": false,
