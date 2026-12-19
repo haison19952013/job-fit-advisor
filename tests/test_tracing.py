@@ -164,6 +164,12 @@ def test_the_chats_dashboard_is_valid_and_reads_the_fields_the_backend_sets():
     )
     joined = " ".join(queries)
     # attribute names the dashboard asks for are the ones the code writes
-    for name in ("chat turn", "chat.turn.outcome", "chat.turn.kind", "chat.turn.events"):
+    for name in (
+        "chat turn",
+        "chat.session_id",
+        "chat.turn.outcome",
+        "chat.turn.kind",
+        "chat.turn.events",
+    ):
         assert name in joined
     assert "harness.decision" in joined and "harness.step" in joined and "harness.code" in joined

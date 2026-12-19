@@ -1,73 +1,167 @@
 {
   "uid": "chats",
   "title": "Chats (traces)",
-  "tags": ["traces"],
+  "tags": [
+    "traces"
+  ],
   "schemaVersion": 39,
   "version": 1,
   "refresh": "10s",
-  "time": { "from": "now-6h", "to": "now" },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "panels": [
     {
-      "id": 1, "type": "text", "title": "How to read this",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 3 },
+      "id": 1,
+      "type": "text",
+      "title": "How to read this",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
       "options": {
         "mode": "markdown",
-        "content": "One row = one chat turn (one message you sent, or one approval answer). **Trace ID = the chat's session id**: click it to open the whole chat as a tree (turns, agents, model calls, tool calls with the harness decision). A turn that did not end well is red in the trace and appears in the second table."
+        "content": "One row = one chat turn (one message you sent, or one approval answer). **Chat (session id)** is also the trace id: click **Open** to see the whole turn as a tree (agents, model calls, tool calls with the harness decision). To open the whole chat, paste the session id in Explore > Tempo > TraceID. A turn that did not end well is red in the trace and appears in the second table."
       }
     },
     {
-      "id": 2, "type": "table", "title": "Chat turns",
-      "gridPos": { "x": 0, "y": 3, "w": 24, "h": 10 },
-      "datasource": { "type": "tempo", "uid": "tempo" },
-      "targets": [{
-        "refId": "A", "queryType": "traceql", "tableType": "spans", "limit": 50,
-        "query": "{ name = \"chat turn\" } | select(span.chat.turn.kind, span.chat.turn.outcome, span.chat.turn.events)"
-      }],
-      "transformations": [{
-        "id": "organize",
-        "options": {
-          "excludeByName": { "Span ID": true, "Service": true, "Name": true },
-          "renameByName": {
-            "Trace ID": "Chat (session id)", "Start time": "Started", "Duration": "Turn took",
-            "chat.turn.kind": "Kind", "chat.turn.outcome": "Outcome", "chat.turn.events": "Events"
+      "id": 2,
+      "type": "table",
+      "title": "Chat turns",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "tableType": "spans",
+          "limit": 50,
+          "query": "{ name = \"chat turn\" } | select(span.chat.session_id, span.chat.turn.kind, span.chat.turn.outcome, span.chat.turn.events)"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Service": true,
+              "Name": true
+            },
+            "renameByName": {
+              "Span ID": "Open",
+              "chat.session_id": "Chat (session id)",
+              "Start time": "Started",
+              "Duration": "Turn took",
+              "chat.turn.kind": "Kind",
+              "chat.turn.outcome": "Outcome",
+              "chat.turn.events": "Events"
+            }
           }
         }
-      }]
+      ]
     },
     {
-      "id": 3, "type": "table", "title": "Turns that did not end ok (error, timeout, model error)",
-      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
-      "datasource": { "type": "tempo", "uid": "tempo" },
-      "targets": [{
-        "refId": "A", "queryType": "traceql", "tableType": "spans", "limit": 50,
-        "query": "{ name = \"chat turn\" && span.chat.turn.outcome != \"ok\" } | select(span.chat.turn.outcome)"
-      }],
-      "transformations": [{
-        "id": "organize",
-        "options": {
-          "excludeByName": { "Span ID": true, "Service": true, "Name": true },
-          "renameByName": { "Trace ID": "Chat (session id)", "chat.turn.outcome": "Outcome" }
+      "id": 3,
+      "type": "table",
+      "title": "Turns that did not end ok (error, timeout, model error)",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "tableType": "spans",
+          "limit": 50,
+          "query": "{ name = \"chat turn\" && span.chat.turn.outcome != \"ok\" } | select(span.chat.session_id, span.chat.turn.outcome)"
         }
-      }]
-    },
-    {
-      "id": 4, "type": "table", "title": "Tool calls the harness refused",
-      "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
-      "datasource": { "type": "tempo", "uid": "tempo" },
-      "targets": [{
-        "refId": "A", "queryType": "traceql", "tableType": "spans", "limit": 50,
-        "query": "{ span.harness.decision = \"deny\" } | select(span.gen_ai.tool.name, span.gen_ai.agent.name, span.harness.step, span.harness.code)"
-      }],
-      "transformations": [{
-        "id": "organize",
-        "options": {
-          "excludeByName": { "Span ID": true, "Service": true, "Name": true },
-          "renameByName": {
-            "Trace ID": "Chat (session id)", "gen_ai.tool.name": "Tool", "gen_ai.agent.name": "Agent",
-            "harness.step": "Step", "harness.code": "Reason"
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Service": true,
+              "Name": true
+            },
+            "renameByName": {
+              "Span ID": "Open",
+              "chat.session_id": "Chat (session id)",
+              "Start time": "Started",
+              "Duration": "Turn took",
+              "chat.turn.outcome": "Outcome"
+            }
           }
         }
-      }]
+      ]
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Tool calls the harness refused",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "tableType": "spans",
+          "limit": 50,
+          "query": "{ span.harness.decision = \"deny\" } | select(span.chat.session_id, span.gen_ai.tool.name, span.gen_ai.agent.name, span.harness.step, span.harness.code)"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Service": true,
+              "Name": true
+            },
+            "renameByName": {
+              "Span ID": "Open",
+              "chat.session_id": "Chat (session id)",
+              "Start time": "When",
+              "gen_ai.tool.name": "Tool",
+              "gen_ai.agent.name": "Agent",
+              "harness.step": "Step",
+              "harness.code": "Reason"
+            }
+          }
+        }
+      ]
     }
   ]
 }
