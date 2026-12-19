@@ -24,6 +24,7 @@ def spans():
     if not isinstance(provider, TracerProvider):
         provider = TracerProvider()
         trace.set_tracer_provider(provider)
+    provider.id_generator = tracing.SessionTraceIds()  # as make_provider sets it
     provider.add_span_processor(tracing.ChatSessionProcessor())
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     return exporter
@@ -75,3 +76,100 @@ def test_the_spans_of_a_chat_carry_its_session_id_and_the_harness_decision(clien
     }
     assert ("echo", "allow") in decisions and ("send_application_email", "deny") in decisions
     assert all(s.end_time >= s.start_time for s in mine)  # every span has a start and an end
+
+
+def test_every_turn_of_a_chat_is_one_trace_whose_id_is_the_session_id(client, spans):
+    sid = new_session(client)
+    assert run_turn(client, session_id=sid).status_code == 200
+    assert run_turn(client, session_id=sid).status_code == 200
+    same_chat = [
+        s
+        for s in spans.get_finished_spans()
+        if s.attributes.get(tracing.SESSION_ATTRIBUTE) == sid
+        and not tracing.is_api_span(s)  # dropped by the exporter in production
+    ]
+    assert {s.context.trace_id for s in same_chat} == {int(sid, 16)}  # both turns, all spans
+    roots = [s for s in same_chat if s.name == "chat turn"]
+    assert len(roots) == 2
+    assert {r.attributes["chat.turn.kind"] for r in roots} == {"message"}
+    assert {r.attributes["chat.turn.outcome"] for r in roots} == {"ok"}
+    assert all(r.attributes["chat.turn.events"] > 0 for r in roots)
+    assert all(r.parent is None for r in roots)  # real roots: Tempo can name the trace
+    tool_spans = [s for s in same_chat if s.name.startswith("execute_tool")]
+    assert tool_spans  # the agent's work hangs under the turn, not beside it
+    assert all(s.parent is not None for s in tool_spans)
+
+
+def test_a_session_id_that_is_not_hex_gets_a_trace_of_its_own():
+    assert tracing.session_trace_id("not-a-session") is None
+    assert tracing.session_trace_id("0" * 32) is None
+    assert tracing.session_trace_id(None) is None
+    assert tracing.session_trace_id("a" * 32) == int("a" * 32, 16)
+
+
+def test_a_failed_turn_is_marked_in_red_with_its_outcome():
+    from opentelemetry.trace import StatusCode
+
+    exporter = InMemorySpanExporter()
+    provider = tracing.make_provider(exporter)
+    tracer = provider.get_tracer("t")
+    with tracer.start_as_current_span("chat turn") as span:
+        tracing.end_turn(span, "timeout", TimeoutError("slow"), events=3)
+    (done,) = (
+        exporter.get_finished_spans() or provider.force_flush() and exporter.get_finished_spans()
+    )
+    assert (
+        done.attributes["chat.turn.outcome"] == "timeout"
+        and done.attributes["chat.turn.events"] == 3
+    )
+    assert done.status.status_code == StatusCode.ERROR
+    assert any(e.name == "exception" for e in done.events)
+
+
+def test_web_request_spans_are_not_exported():
+    from opentelemetry.trace import SpanKind
+
+    exporter = InMemorySpanExporter()
+    provider = tracing.make_provider(exporter)
+    tracer = provider.get_tracer("t")
+    with tracer.start_as_current_span("GET /logs/chats", kind=SpanKind.SERVER):
+        pass
+    with (
+        tracer.start_as_current_span("chat turn"),
+        tracer.start_as_current_span("execute_tool echo"),
+    ):
+        pass
+    with tracer.start_as_current_span("fastapi.serialization"):
+        pass
+    provider.force_flush()
+    assert sorted(s.name for s in exporter.get_finished_spans()) == [
+        "chat turn",
+        "execute_tool echo",
+    ]
+
+
+def test_the_chats_dashboard_is_valid_and_reads_the_fields_the_backend_sets():
+    import json
+
+    from src.paths import ROOT
+
+    path = ROOT / "src" / "deployment" / "grafana" / "dashboards" / "chats.json"
+    board = json.loads(path.read_text(encoding="utf-8"))
+    assert board["uid"] == "chats"
+    queries = [
+        t["query"] for p in board["panels"] for t in p.get("targets", []) if t.get("queryType")
+    ]
+    assert queries and all(
+        p["datasource"]["uid"] == "tempo" for p in board["panels"] if p.get("targets")
+    )
+    joined = " ".join(queries)
+    # attribute names the dashboard asks for are the ones the code writes
+    for name in (
+        "chat turn",
+        "chat.session_id",
+        "chat.turn.outcome",
+        "chat.turn.kind",
+        "chat.turn.events",
+    ):
+        assert name in joined
+    assert "harness.decision" in joined and "harness.step" in joined and "harness.code" in joined

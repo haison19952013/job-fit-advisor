@@ -26,6 +26,7 @@ services:
     ports: ["127.0.0.1:4318:4318"]
     volumes:
       - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/var/tempo
 
   grafana:
     image: grafana/grafana:12.1.0
@@ -50,3 +51,4 @@ services:
 
 volumes:
   qdrant_data:
+  tempo_data:
