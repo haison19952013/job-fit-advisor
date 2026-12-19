@@ -1,0 +1,775 @@
+{
+  "per_cv": {
+    "cv_a_overlap": {
+      "ndcg": 1.0,
+      "ndcg_initial": 1.0,
+      "revisions": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 1,
+          "finalized": true,
+          "initial": 70,
+          "final": 70,
+          "skills": [
+            60,
+            60
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 85,
+          "education_check": null
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 1,
+          "finalized": true,
+          "initial": 38,
+          "final": 38,
+          "skills": [
+            60,
+            60
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 90,
+          "education_check": null
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "finalized": true,
+          "initial": 67,
+          "final": 77,
+          "skills": [
+            55,
+            70
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 74,
+          "education_check": null
+        },
+        {
+          "jd": "jd_w_msc_research",
+          "band": 2,
+          "finalized": true,
+          "initial": 100,
+          "final": 100,
+          "skills": [
+            100,
+            100
+          ],
+          "education": [
+            100,
+            100
+          ],
+          "skills_check": 100,
+          "education_check": 56
+        }
+      ],
+      "bucket_agreement": "2/4",
+      "predicted_order": [
+        {
+          "jd": "jd_w_msc_research",
+          "band": 2,
+          "overall": 100
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "overall": 77
+        },
+        {
+          "jd": "jd_x_two_levels",
+          "band": 1,
+          "overall": 70
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 1,
+          "overall": 38
+        }
+      ]
+    },
+    "cv_b_cert": {
+      "ndcg": 0.6309,
+      "ndcg_initial": 0.6309,
+      "revisions": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 0,
+          "finalized": true,
+          "initial": 31,
+          "final": 31,
+          "skills": [
+            50,
+            50
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 99,
+          "education_check": null
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 0,
+          "finalized": true,
+          "initial": 34,
+          "final": 34,
+          "skills": [
+            55,
+            55
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 99,
+          "education_check": null
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "finalized": true,
+          "initial": 34,
+          "final": 34,
+          "skills": [
+            55,
+            55
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 70,
+          "education_check": null
+        },
+        {
+          "jd": "jd_w_msc_research",
+          "band": 0,
+          "finalized": true,
+          "initial": 36,
+          "final": 36,
+          "skills": [
+            50,
+            50
+          ],
+          "education": [
+            55,
+            55
+          ],
+          "skills_check": 99,
+          "education_check": 22
+        }
+      ],
+      "bucket_agreement": "3/4",
+      "predicted_order": [
+        {
+          "jd": "jd_w_msc_research",
+          "band": 0,
+          "overall": 36
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 1,
+          "overall": 34
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 0,
+          "overall": 34
+        },
+        {
+          "jd": "jd_x_two_levels",
+          "band": 0,
+          "overall": 31
+        }
+      ]
+    },
+    "cv_c_senior": {
+      "ndcg": 1.0,
+      "ndcg_initial": 1.0,
+      "revisions": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 3,
+          "finalized": true,
+          "initial": 86,
+          "final": 86,
+          "skills": [
+            78,
+            78
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 3,
+          "finalized": true,
+          "initial": 90,
+          "final": 97,
+          "skills": [
+            84,
+            95
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "finalized": true,
+          "initial": 16,
+          "final": 16,
+          "skills": [
+            25,
+            25
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 49,
+          "education_check": null
+        },
+        {
+          "jd": "jd_w_msc_research",
+          "band": 3,
+          "finalized": true,
+          "initial": 56,
+          "final": 58,
+          "skills": [
+            75,
+            85
+          ],
+          "education": [
+            95,
+            80
+          ],
+          "skills_check": 100,
+          "education_check": 35
+        }
+      ],
+      "bucket_agreement": "3/4",
+      "predicted_order": [
+        {
+          "jd": "jd_y_core_cv",
+          "band": 3,
+          "overall": 97
+        },
+        {
+          "jd": "jd_x_two_levels",
+          "band": 3,
+          "overall": 86
+        },
+        {
+          "jd": "jd_w_msc_research",
+          "band": 3,
+          "overall": 58
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "overall": 16
+        }
+      ]
+    },
+    "cv_d_mid": {
+      "ndcg": 1.0,
+      "ndcg_initial": 1.0,
+      "revisions": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 2,
+          "finalized": true,
+          "initial": 86,
+          "final": 86,
+          "skills": [
+            82,
+            82
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 2,
+          "finalized": true,
+          "initial": 84,
+          "final": 84,
+          "skills": [
+            85,
+            85
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "finalized": true,
+          "initial": 16,
+          "final": 16,
+          "skills": [
+            25,
+            25
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 49,
+          "education_check": null
+        },
+        {
+          "jd": "jd_w_msc_research",
+          "band": 1,
+          "finalized": true,
+          "initial": 67,
+          "final": 72,
+          "skills": [
+            70,
+            85
+          ],
+          "education": [
+            55,
+            45
+          ],
+          "skills_check": 100,
+          "education_check": 18
+        }
+      ],
+      "bucket_agreement": "3/4",
+      "predicted_order": [
+        {
+          "jd": "jd_x_two_levels",
+          "band": 2,
+          "overall": 86
+        },
+        {
+          "jd": "jd_y_core_cv",
+          "band": 2,
+          "overall": 84
+        },
+        {
+          "jd": "jd_w_msc_research",
+          "band": 1,
+          "overall": 72
+        },
+        {
+          "jd": "jd_z_data_analyst",
+          "band": 0,
+          "overall": 16
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "mean_ndcg": 0.9077,
+  "mean_ndcg_initial": 0.9077,
+  "repeats": 1,
+  "ndcg_by_run": [
+    0.9077
+  ],
+  "spread": {
+    "cv_a_overlap | jd_x_two_levels": {
+      "band": 1,
+      "overall": [
+        70
+      ],
+      "range": 0,
+      "buckets": [
+        "stretch"
+      ],
+      "years": [
+        2.8
+      ],
+      "periods": [
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ]
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_a_overlap | jd_y_core_cv": {
+      "band": 1,
+      "overall": [
+        38
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "0/1"
+    },
+    "cv_a_overlap | jd_z_data_analyst": {
+      "band": 1,
+      "overall": [
+        77
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        2.8
+      ],
+      "periods": [
+        [
+          "2025-03..present adjacent: ML Engineer, Brightfield Systems (2025-03 - presen",
+          "2020-09..2024-06 adjacent: Graduate Research Assistant, Aldermoor University ",
+          "2022-01..2022-08 adjacent: Research Intern, Kestrel Labs (2022-01 - 2022-08)"
+        ]
+      ],
+      "bucket_agreement": "0/1"
+    },
+    "cv_b_cert | jd_x_two_levels": {
+      "band": 0,
+      "overall": [
+        31
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_b_cert | jd_y_core_cv": {
+      "band": 0,
+      "overall": [
+        34
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_b_cert | jd_z_data_analyst": {
+      "band": 1,
+      "overall": [
+        34
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "0/1"
+    },
+    "cv_c_senior | jd_x_two_levels": {
+      "band": 3,
+      "overall": [
+        86
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        7.2
+      ],
+      "periods": [
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 adjacent: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ]
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_c_senior | jd_y_core_cv": {
+      "band": 3,
+      "overall": [
+        97
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        8.6
+      ],
+      "periods": [
+        [
+          "2021-02..present direct: Senior Computer Vision Engineer, Optiwave Health (",
+          "2018-06..2021-01 direct: Computer Vision Engineer, Pixelmoor Robotics (2018"
+        ]
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_c_senior | jd_z_data_analyst": {
+      "band": 0,
+      "overall": [
+        16
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_d_mid | jd_x_two_levels": {
+      "band": 2,
+      "overall": [
+        86
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        3.3
+      ],
+      "periods": [
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ]
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_d_mid | jd_y_core_cv": {
+      "band": 2,
+      "overall": [
+        84
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        3.3
+      ],
+      "periods": [
+        [
+          "2023-09..present direct: Computer Vision Engineer, Northpine Robotics (2023"
+        ]
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_d_mid | jd_z_data_analyst": {
+      "band": 0,
+      "overall": [
+        16
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_c_senior | jd_w_msc_research": {
+      "band": 3,
+      "overall": [
+        58
+      ],
+      "range": 0,
+      "buckets": [
+        "stretch"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "0/1"
+    },
+    "cv_a_overlap | jd_w_msc_research": {
+      "band": 2,
+      "overall": [
+        100
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        5.7
+      ],
+      "periods": [
+        [
+          "2020-09..2024-06 direct: Graduate Research Assistant, Aldermoor University ",
+          "2025-03..present direct: ML Engineer, Brightfield Systems (2025-03 - presen"
+        ]
+      ],
+      "bucket_agreement": "1/1"
+    },
+    "cv_d_mid | jd_w_msc_research": {
+      "band": 1,
+      "overall": [
+        72
+      ],
+      "range": 0,
+      "buckets": [
+        "strong_fit"
+      ],
+      "years": [
+        1.7
+      ],
+      "periods": [
+        [
+          "2023-09..present adjacent: Computer Vision Engineer, Northpine Robotics (2023"
+        ]
+      ],
+      "bucket_agreement": "0/1"
+    },
+    "cv_b_cert | jd_w_msc_research": {
+      "band": 0,
+      "overall": [
+        36
+      ],
+      "range": 0,
+      "buckets": [
+        "poor_fit"
+      ],
+      "years": [
+        0.0
+      ],
+      "periods": [
+        []
+      ],
+      "bucket_agreement": "1/1"
+    }
+  },
+  "jd_specs": {
+    "jd_x_two_levels.txt": [
+      {
+        "min_years": 2.0,
+        "levels": [
+          {
+            "name": "Middle",
+            "min_years": 2.0
+          },
+          {
+            "name": "Senior",
+            "min_years": 4.0
+          }
+        ],
+        "core": [
+          "Computer vision"
+        ],
+        "must_have": [
+          "Python",
+          "PyTorch",
+          "Computer vision",
+          "Docker"
+        ],
+        "education_required": []
+      }
+    ],
+    "jd_y_core_cv.txt": [
+      {
+        "min_years": 3.0,
+        "levels": [],
+        "core": [
+          "Computer vision"
+        ],
+        "must_have": [
+          "Computer vision",
+          "Python",
+          "PyTorch",
+          "Docker",
+          "Git",
+          "Linux"
+        ],
+        "education_required": []
+      }
+    ],
+    "jd_z_data_analyst.txt": [
+      {
+        "min_years": 2.0,
+        "levels": [],
+        "core": [],
+        "must_have": [
+          "SQL",
+          "Python",
+          "Pandas"
+        ],
+        "education_required": []
+      }
+    ],
+    "jd_w_msc_research.txt": [
+      {
+        "min_years": 2.0,
+        "levels": [],
+        "core": [],
+        "must_have": [
+          "Python",
+          "PyTorch"
+        ],
+        "education_required": [
+          "MSc or PhD in Computer Science, Statistics or a related field"
+        ]
+      }
+    ]
+  },
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "pairs": 16,
+  "seconds": 91,
+  "audited_calls": 100,
+  "denied_calls": 1,
+  "errored_calls": 15
+}

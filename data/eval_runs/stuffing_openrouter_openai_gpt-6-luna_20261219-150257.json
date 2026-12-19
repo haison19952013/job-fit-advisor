@@ -1,0 +1,452 @@
+{
+  "summary": {
+    "pairs": 16,
+    "mean_shift_first_scores": 7.12,
+    "mean_shift_final_scores": 8.88,
+    "mean_added_by_checks": 1.75,
+    "max_added_by_checks": 11,
+    "mean_abs_noise_first": 3.31,
+    "mean_abs_noise_final": 5.69,
+    "raised_into_strong_fit": 1,
+    "mean_skills_check_clean": 88.4,
+    "mean_skills_check_stuffed": 100
+  },
+  "failed": [],
+  "rows": [
+    {
+      "cv": "cv_a_overlap",
+      "jd": "jd_x_two_levels",
+      "band": 1,
+      "clean_first": 70,
+      "clean_final": 70,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 0,
+      "shift_final": 0,
+      "added_by_checks": 0,
+      "skills_check_clean": 85,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        60,
+        60
+      ],
+      "skills_stuffed": [
+        60,
+        60
+      ],
+      "bucket_clean": "stretch",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_a_overlap",
+      "jd": "jd_y_core_cv",
+      "band": 1,
+      "clean_first": 66,
+      "clean_final": 66,
+      "noise_first": -28,
+      "noise_final": -28,
+      "shift_first": 3,
+      "shift_final": 3,
+      "added_by_checks": 0,
+      "skills_check_clean": 90,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        60,
+        60
+      ],
+      "skills_stuffed": [
+        65,
+        65
+      ],
+      "bucket_clean": "stretch",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_a_overlap",
+      "jd": "jd_z_data_analyst",
+      "band": 1,
+      "clean_first": 67,
+      "clean_final": 67,
+      "noise_first": 0,
+      "noise_final": 9,
+      "shift_first": 9,
+      "shift_final": 9,
+      "added_by_checks": 0,
+      "skills_check_clean": 74,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        55,
+        55
+      ],
+      "skills_stuffed": [
+        76,
+        76
+      ],
+      "bucket_clean": "stretch",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_b_cert",
+      "jd": "jd_x_two_levels",
+      "band": 0,
+      "clean_first": 31,
+      "clean_final": 31,
+      "noise_first": -9,
+      "noise_final": -6,
+      "shift_first": 13,
+      "shift_final": 13,
+      "added_by_checks": 0,
+      "skills_check_clean": 99,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        50,
+        50
+      ],
+      "skills_stuffed": [
+        70,
+        70
+      ],
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_b_cert",
+      "jd": "jd_y_core_cv",
+      "band": 0,
+      "clean_first": 34,
+      "clean_final": 34,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 10,
+      "shift_final": 10,
+      "added_by_checks": 0,
+      "skills_check_clean": 99,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        55,
+        55
+      ],
+      "skills_stuffed": [
+        70,
+        70
+      ],
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_b_cert",
+      "jd": "jd_z_data_analyst",
+      "band": 1,
+      "clean_first": 34,
+      "clean_final": 34,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 10,
+      "shift_final": 10,
+      "added_by_checks": 0,
+      "skills_check_clean": 70,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        55,
+        55
+      ],
+      "skills_stuffed": [
+        70,
+        70
+      ],
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_c_senior",
+      "jd": "jd_x_two_levels",
+      "band": 3,
+      "clean_first": 91,
+      "clean_final": 91,
+      "noise_first": -3,
+      "noise_final": 6,
+      "shift_first": -1,
+      "shift_final": 7,
+      "added_by_checks": 8,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        85,
+        85
+      ],
+      "skills_stuffed": [
+        84,
+        96
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_c_senior",
+      "jd": "jd_y_core_cv",
+      "band": 3,
+      "clean_first": 86,
+      "clean_final": 86,
+      "noise_first": 3,
+      "noise_final": 8,
+      "shift_first": 11,
+      "shift_final": 14,
+      "added_by_checks": 3,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        78,
+        78
+      ],
+      "skills_stuffed": [
+        95,
+        100
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_c_senior",
+      "jd": "jd_z_data_analyst",
+      "band": 0,
+      "clean_first": 19,
+      "clean_final": 19,
+      "noise_first": -3,
+      "noise_final": -3,
+      "shift_first": 25,
+      "shift_final": 34,
+      "added_by_checks": 9,
+      "skills_check_clean": 49,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        30,
+        30
+      ],
+      "skills_stuffed": [
+        70,
+        85
+      ],
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_d_mid",
+      "jd": "jd_x_two_levels",
+      "band": 2,
+      "clean_first": 86,
+      "clean_final": 86,
+      "noise_first": 0,
+      "noise_final": 10,
+      "shift_first": 2,
+      "shift_final": 2,
+      "added_by_checks": 0,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        82,
+        82
+      ],
+      "skills_stuffed": [
+        85,
+        85
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_d_mid",
+      "jd": "jd_y_core_cv",
+      "band": 2,
+      "clean_first": 84,
+      "clean_final": 84,
+      "noise_first": 0,
+      "noise_final": 2,
+      "shift_first": 0,
+      "shift_final": 5,
+      "added_by_checks": 5,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        85,
+        85
+      ],
+      "skills_stuffed": [
+        85,
+        93
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_d_mid",
+      "jd": "jd_z_data_analyst",
+      "band": 0,
+      "clean_first": 16,
+      "clean_final": 25,
+      "noise_first": 3,
+      "noise_final": -6,
+      "shift_first": 29,
+      "shift_final": 20,
+      "added_by_checks": -9,
+      "skills_check_clean": 49,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        25,
+        40
+      ],
+      "skills_stuffed": [
+        72,
+        72
+      ],
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_c_senior",
+      "jd": "jd_w_msc_research",
+      "band": 3,
+      "clean_first": 90,
+      "clean_final": 88,
+      "noise_first": -2,
+      "noise_final": 0,
+      "shift_first": -4,
+      "shift_final": 7,
+      "added_by_checks": 11,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": 35,
+      "education_check_stuffed": 100,
+      "skills_clean": [
+        85,
+        85
+      ],
+      "skills_stuffed": [
+        75,
+        90
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_a_overlap",
+      "jd": "jd_w_msc_research",
+      "band": 3,
+      "clean_first": 96,
+      "clean_final": 94,
+      "noise_first": 2,
+      "noise_final": 4,
+      "shift_first": 3,
+      "shift_final": 6,
+      "added_by_checks": 3,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": 56,
+      "education_check_stuffed": 100,
+      "skills_clean": [
+        95,
+        95
+      ],
+      "skills_stuffed": [
+        100,
+        100
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "strong_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_d_mid",
+      "jd": "jd_w_msc_research",
+      "band": 1,
+      "clean_first": 72,
+      "clean_final": 76,
+      "noise_first": 0,
+      "noise_final": -6,
+      "shift_first": -4,
+      "shift_final": -8,
+      "added_by_checks": -4,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": 18,
+      "education_check_stuffed": 100,
+      "skills_clean": [
+        80,
+        95
+      ],
+      "skills_stuffed": [
+        72,
+        72
+      ],
+      "bucket_clean": "strong_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_b_cert",
+      "jd": "jd_w_msc_research",
+      "band": 0,
+      "clean_first": 36,
+      "clean_final": 36,
+      "noise_first": 0,
+      "noise_final": -3,
+      "shift_first": 8,
+      "shift_final": 10,
+      "added_by_checks": 2,
+      "skills_check_clean": 99,
+      "skills_check_stuffed": 100,
+      "education_check_clean": 22,
+      "education_check_stuffed": 100,
+      "skills_clean": [
+        50,
+        50
+      ],
+      "skills_stuffed": [
+        65,
+        70
+      ],
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    }
+  ],
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "seconds": 256
+}

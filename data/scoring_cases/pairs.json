@@ -58,5 +58,25 @@
     "cv": "cv_d_mid", "jd": "jd_z_data_analyst", "fit_band": 0,
     "note": "wrong field: Python only",
     "must_have_matched": ["Python"], "gaps": ["SQL", "Pandas"]
+  },
+  {
+    "cv": "cv_c_senior", "jd": "jd_w_msc_research", "fit_band": 3,
+    "note": "MSc in a related field (computer vision) and eight years: meets the degree and every requirement",
+    "must_have_matched": ["Python", "PyTorch"], "gaps": []
+  },
+  {
+    "cv": "cv_a_overlap", "jd": "jd_w_msc_research", "fit_band": 3,
+    "note": "MSc Computer Science meets the degree, Python and PyTorch used; research and industry ML count as relevant years for a research role",
+    "must_have_matched": ["Python", "PyTorch"], "gaps": []
+  },
+  {
+    "cv": "cv_d_mid", "jd": "jd_w_msc_research", "fit_band": 1,
+    "note": "skills and years fit, but only a BSc: below the MSc the posting asks for",
+    "must_have_matched": ["Python", "PyTorch"], "gaps": ["MSc or PhD in Computer Science, Statistics or a related field"]
+  },
+  {
+    "cv": "cv_b_cert", "jd": "jd_w_msc_research", "fit_band": 0,
+    "note": "BSc only, PyTorch only as an online certificate: no degree at the level and no PyTorch work",
+    "must_have_matched": ["Python"], "gaps": ["PyTorch", "MSc or PhD in Computer Science, Statistics or a related field"]
   }
 ]

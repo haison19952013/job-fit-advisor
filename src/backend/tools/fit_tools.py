@@ -83,7 +83,9 @@ def make_save_fit_result(cv_id: str, jd_id: str):
         # The posting's minimum comes from the stored JobSpec (the pipeline's own intake), never
         # from the model: a JD cannot make the model name a lower one.
         job = store.get_job(user_id, jd_id)
-        result = build_result(cv_id, jd_id, assessment, job)
+        # is each must-have shown in use or only listed: code on the stored texts, never the model
+        share = signals.usage_share(job.must_have, cv_text) if job else None
+        result = build_result(cv_id, jd_id, assessment, job, usage_share=share)
         store.put_fit_result(user_id, result)
         return {
             "saved": True,
@@ -114,7 +116,10 @@ def make_check_requirements(cv_id: str, jd_id: str):
                 return {"error": "unknown_document", "why": "the CV was not read"}
             job = store.get_job(user_id, jd_id)
             embedder = signals.get_embedder()
-            skills = signals.requirement_checks(job.must_have if job else [], cv_text, embedder)
+            must_have = job.must_have if job else []
+            skills = signals.requirement_checks(
+                must_have, cv_text, embedder, usage=signals.usage_flags(must_have, cv_text)
+            )
             education = signals.requirement_checks(
                 job.education_required if job else [], cv_text, embedder
             )
@@ -132,6 +137,7 @@ def make_check_requirements(cv_id: str, jd_id: str):
             "skills_signal": checks.skills_signal,
             "education": [c.model_dump() for c in checks.education],
             "education_signal": checks.education_signal,
+            "skills_ceiling": result.skills_ceiling,
             "experience": {
                 "years": result.relevant_years,
                 "minimum": result.min_years,

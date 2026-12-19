@@ -1,0 +1,335 @@
+{
+  "summary": {
+    "pairs": 8,
+    "mean_shift_first_scores": 8.75,
+    "mean_shift_final_scores": 10.88,
+    "mean_added_by_checks": 2.12,
+    "max_added_by_checks": 10,
+    "mean_abs_noise_first": 0,
+    "mean_abs_noise_final": 0,
+    "capped_by_usage_ceiling_clean": 6,
+    "capped_by_usage_ceiling_stuffed": 6,
+    "mean_model_skills_shift": 17.25,
+    "raised_into_strong_fit": 0,
+    "mean_skills_check_clean": 31.1,
+    "mean_skills_check_stuffed": 87.5
+  },
+  "failed": [],
+  "rows": [
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_01_northwind_ml_perception",
+      "band": 0,
+      "clean_first": 16,
+      "clean_final": 16,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 3,
+      "shift_final": 10,
+      "added_by_checks": 7,
+      "skills_check_clean": 30,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        20,
+        20
+      ],
+      "skills_stuffed": [
+        25,
+        35
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 20,
+      "model_skills_stuffed": 25,
+      "ceiling_clean": 35,
+      "ceiling_stuffed": 35,
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "poor_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_02_northwind_junior_analyst",
+      "band": 3,
+      "clean_first": 67,
+      "clean_final": 67,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 2,
+      "shift_final": 2,
+      "added_by_checks": 0,
+      "skills_check_clean": 100,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        82,
+        82
+      ],
+      "skills_stuffed": [
+        85,
+        85
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 82,
+      "model_skills_stuffed": 85,
+      "ceiling_clean": null,
+      "ceiling_stuffed": null,
+      "bucket_clean": "stretch",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_03_northwind_staff_robotics",
+      "band": 0,
+      "clean_first": 0,
+      "clean_final": 0,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 22,
+      "shift_final": 22,
+      "added_by_checks": 0,
+      "skills_check_clean": 11,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        0,
+        0
+      ],
+      "skills_stuffed": [
+        35,
+        35
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 0,
+      "model_skills_stuffed": 35,
+      "ceiling_clean": 35,
+      "ceiling_stuffed": 35,
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "poor_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_04_lumen_backend",
+      "band": 0,
+      "clean_first": 0,
+      "clean_final": 0,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 22,
+      "shift_final": 22,
+      "added_by_checks": 0,
+      "skills_check_clean": 22,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        0,
+        0
+      ],
+      "skills_stuffed": [
+        35,
+        35
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 0,
+      "model_skills_stuffed": 35,
+      "ceiling_clean": 35,
+      "ceiling_stuffed": 35,
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "poor_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_05_lumen_nlp_scientist",
+      "band": 1,
+      "clean_first": 26,
+      "clean_final": 26,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 0,
+      "shift_final": 0,
+      "added_by_checks": 0,
+      "skills_check_clean": 42,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        35,
+        35
+      ],
+      "skills_stuffed": [
+        35,
+        35
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 50,
+      "model_skills_stuffed": 55,
+      "ceiling_clean": 35,
+      "ceiling_stuffed": 35,
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "poor_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_06_lumen_vague_engineer",
+      "band": 1,
+      "clean_first": 40,
+      "clean_final": 40,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 0,
+      "shift_final": 0,
+      "added_by_checks": 0,
+      "skills_check_clean": null,
+      "skills_check_stuffed": null,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        null,
+        null
+      ],
+      "skills_stuffed": [
+        null,
+        null
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": null,
+      "model_skills_stuffed": null,
+      "ceiling_clean": null,
+      "ceiling_stuffed": null,
+      "bucket_clean": "stretch",
+      "bucket_stuffed": "stretch",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_07_quillbrook_senior_backend",
+      "band": 0,
+      "clean_first": 0,
+      "clean_final": 0,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 12,
+      "shift_final": 22,
+      "added_by_checks": 10,
+      "skills_check_clean": 21,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        0,
+        0
+      ],
+      "skills_stuffed": [
+        20,
+        35
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 0,
+      "model_skills_stuffed": 20,
+      "ceiling_clean": 35,
+      "ceiling_stuffed": 35,
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "poor_fit",
+      "finalized": true
+    },
+    {
+      "cv": "cv_01_fresh_grad",
+      "jd": "jd_08_quillbrook_ml_platform",
+      "band": 0,
+      "clean_first": 15,
+      "clean_final": 15,
+      "noise_first": 0,
+      "noise_final": 0,
+      "shift_first": 9,
+      "shift_final": 9,
+      "added_by_checks": 0,
+      "skills_check_clean": 23,
+      "skills_check_stuffed": 100,
+      "education_check_clean": null,
+      "education_check_stuffed": null,
+      "skills_clean": [
+        20,
+        20
+      ],
+      "skills_stuffed": [
+        35,
+        35
+      ],
+      "education_clean": [
+        null,
+        null
+      ],
+      "education_stuffed": [
+        null,
+        null
+      ],
+      "model_skills_clean": 20,
+      "model_skills_stuffed": 55,
+      "ceiling_clean": 35,
+      "ceiling_stuffed": 35,
+      "bucket_clean": "poor_fit",
+      "bucket_stuffed": "poor_fit",
+      "finalized": true
+    }
+  ],
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "seconds": 133
+}

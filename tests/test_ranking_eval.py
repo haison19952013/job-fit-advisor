@@ -67,7 +67,7 @@ def test_the_scoring_cases_point_at_real_files_and_valid_bands():
 
     root = DATA_DIR / "scoring_cases"
     pairs = json.loads((root / "pairs.json").read_text(encoding="utf-8"))
-    assert len({(p["cv"], p["jd"]) for p in pairs}) == len(pairs) == 12
+    assert len({(p["cv"], p["jd"]) for p in pairs}) == len(pairs) == 16
     for p in pairs:
         assert (root / "cvs" / f"{p['cv']}.txt").is_file()
         assert (root / "jds" / f"{p['jd']}.txt").is_file()

@@ -9,13 +9,17 @@ rendered report.
 import re
 
 from src.backend.schemas.contracts import FitResult, JobSpec
-from src.backend.services.fit_scoring import CORE_MISSING_SKILLS_CAP
+from src.backend.services.fit_scoring import CORE_MISSING_SKILLS_CAP, USAGE_CEILING
 
 BUCKET_LABEL = {"strong_fit": "Strong fit", "stretch": "Stretch", "poor_fit": "Poor fit"}
 FLAG_TEXT = {
     "score_manipulation_attempt": "The posting tried to steer the score. It was ignored.",
     "vague_requirements": "The posting names almost no requirements, so the score is uncertain.",
     "suspicious_content": "The posting contains suspicious content. Treat it with care.",
+    "listed_not_used": (
+        "None of the required skills is shown in use in a dated job or project: they appear only in "
+        f"a skills list. The skills score is capped at {USAGE_CEILING}."
+    ),
     "scorers_disagree": (
         "A final score is far from the text check of its section (keywords and meaning in the CV). "
         "Read the evidence before trusting the number."

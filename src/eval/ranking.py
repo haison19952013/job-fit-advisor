@@ -206,6 +206,8 @@ def main() -> int:
                         "min_years": spec.min_years,
                         "levels": [lv.model_dump() for lv in spec.levels],
                         "core": spec.core,
+                        "must_have": spec.must_have,
+                        "education_required": spec.education_required,
                     }
                 )
             rows += harness.audit.rows()

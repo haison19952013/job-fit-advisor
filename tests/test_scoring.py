@@ -659,7 +659,7 @@ def test_the_checks_return_numbers_and_short_names_but_no_document_text():
     make_save_fit_result(CV_ID, JD_ID)(FitAssessment.model_validate(assessment()), ctx)
     out = make_check_requirements(CV_ID, JD_ID)(ctx)
     assert set(out) == {
-        "skills", "skills_signal", "education", "education_signal", "experience",
+        "skills", "skills_signal", "skills_ceiling", "education", "education_signal", "experience",
         "your_first_scores", "note",
     }  # fmt: skip
     assert [c["name"] for c in out["skills"]] == ["Java", "Spring Boot", "Cobol"]
@@ -717,3 +717,14 @@ def test_only_the_scorer_may_call_the_new_tools():
     for tool in ("check_requirements", "finalize_scores"):
         d = harness.check(ToolCall(tool, {}, "researcher", EVAL_USER, EVAL_KEY))
         assert not d.allowed and d.denial.step == "scopes"
+
+
+def test_skills_only_listed_never_shown_in_use_are_capped_whatever_the_model_gives():
+    spec = JobSpec(must_have=["C++", "ROS"])  # the CV lists neither, in a list or anywhere
+    result, _ = flow(
+        save(), ("check_requirements", {}), ("finalize_scores", {"skills": 100}), spec=spec
+    )
+    assert result.used_share == 0 and result.skills_ceiling == 35
+    assert result.initial.skills == 35 and result.initial.skills_as_given == 90
+    assert "listed_not_used" in result.flags
+    assert result.scores.skills <= 35  # a final score of 100 cannot lift it

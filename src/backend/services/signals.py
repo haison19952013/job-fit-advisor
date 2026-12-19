@@ -111,23 +111,100 @@ def _cosine(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b, strict=True)) / norm if norm else 0.0
 
 
+_ALTERNATIVES = re.compile(r"\s+or\s+|\s+/\s+|[,;]")
+
+
+def alternatives(requirement: str) -> list[str]:
+    """ "Java or Kotlin" and "MSc or PhD in Statistics, Computer Science" hold alternatives: a CV
+    needs one of them, so each is checked on its own and the best counts."""
+    parts = [p.strip() for p in _ALTERNATIVES.split(requirement) if p.strip()]
+    return parts if len(parts) > 1 else [requirement]
+
+
 def requirement_checks(
-    requirements: list[str], cv_text: str, embedder: Embedder | None
+    requirements: list[str],
+    cv_text: str,
+    embedder: Embedder | None,
+    usage: list[bool] | None = None,
 ) -> list[RequirementCheck]:
     """One check per requirement: `keyword` is the share of its words the CV uses, `semantic` the
-    best similarity to a CV line (None when there is no embedder)."""
+    best similarity to a CV line (None when there is no embedder), both for the best alternative of
+    the requirement. `usage` (see `usage_flags`) is copied onto the checks."""
     cv_tokens = tokens(cv_text)
     vectors = [(p, embedder.embed(p)) for p in cv_pieces(cv_text)] if embedder else []
     checks = []
-    for req in requirements:
-        want = tokens(req)
-        keyword = round(100 * len(want & cv_tokens) / len(want)) if want else 0
-        semantic = None
-        if embedder and vectors:
-            v = embedder.embed(req)
-            semantic = _scale(max(_cosine(v, vec) for _, vec in vectors), SEMANTIC_RANGE)
-        checks.append(RequirementCheck(name=req[:NAME_CHARS], keyword=keyword, semantic=semantic))
+    for i, req in enumerate(requirements):
+        keyword, semantic = 0, None
+        for alt in alternatives(req):
+            want = tokens(alt)
+            keyword = max(keyword, round(100 * len(want & cv_tokens) / len(want)) if want else 0)
+            if embedder and vectors:
+                v = embedder.embed(alt)
+                best = _scale(max(_cosine(v, vec) for _, vec in vectors), SEMANTIC_RANGE)
+                semantic = best if semantic is None else max(semantic, best)
+        used = usage[i] if usage is not None else None
+        checks.append(
+            RequirementCheck(name=req[:NAME_CHARS], keyword=keyword, semantic=semantic, used=used)
+        )
     return checks
+
+
+# ---- is a skill shown in use, or only listed? --------------------------------------------------
+
+_DATE_RANGE = re.compile(
+    r"(?:19|20)\d{2}(?:-\d{2})?\s*(?:-|\u2013|to)\s*(?:(?:19|20)\d{2}(?:-\d{2})?|present)",
+    re.IGNORECASE,
+)
+_LABEL = re.compile(r"^[-\u2022*\s]*(?:[A-Za-z][A-Za-z /&]{1,24}:\s*)?")
+MIN_WORDS_OF_USE = 4  # a shorter line cannot say what was done with a skill
+
+
+def is_list_row(line: str) -> bool:
+    """A row of short items ("Java, Spring Boot, Kafka", "Tools: Git | Docker"): it names skills,
+    it does not show them used."""
+    parts = [p.strip() for p in re.split(r"[,;|]", _LABEL.sub("", line, count=1)) if p.strip()]
+    words = [len(p.split()) for p in parts]
+    return len(parts) >= 2 and max(words) <= 3 and sum(words) / len(words) <= 2.5
+
+
+def usage_lines(cv_text: str) -> tuple[list[str], bool]:
+    """The lines that can show a skill in use, and whether the CV has a dated block at all. A dated
+    block runs from a line with a date range ("2022-01 - present") to the next blank line or
+    ALL-CAPS heading; inside it a line counts when it has at least MIN_WORDS_OF_USE words and is
+    not a list row. A skills line, an "additional skills" block or a one-word-per-line list never
+    counts: they sit outside a dated block or fail those two tests."""
+    used, dated, inside = [], False, False
+    for raw in cv_text.splitlines():
+        line = raw.strip()
+        if not line or (line.isupper() and len(line) <= 40):
+            inside = False
+            continue
+        if _DATE_RANGE.search(line):
+            inside = dated = True
+        if inside and len(line.split()) >= MIN_WORDS_OF_USE and not is_list_row(line):
+            used.append(line)
+    return used, dated
+
+
+def usage_flags(requirements: list[str], cv_text: str) -> list[bool] | None:
+    """For each requirement: do at least half the words of one of its alternatives appear in a line
+    that shows use? None when it cannot be told (no requirements, or no dated block in the CV: a
+    CV of undated projects is not "listed only")."""
+    if not requirements:
+        return None
+    lines, dated = usage_lines(cv_text)
+    if not dated:
+        return None
+    seen: set[str] = set().union(*(tokens(line) for line in lines)) if lines else set()
+    return [
+        any((want := tokens(alt)) and 2 * len(want & seen) >= len(want) for alt in alternatives(r))
+        for r in requirements
+    ]
+
+
+def usage_share(requirements: list[str], cv_text: str) -> float | None:
+    flags = usage_flags(requirements, cv_text)
+    return None if flags is None else sum(flags) / len(flags)
 
 
 def section_signal(checks: list[RequirementCheck]) -> int | None:
