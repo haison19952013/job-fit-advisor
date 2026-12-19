@@ -12,7 +12,7 @@ import json
 
 from google.adk.agents import LlmAgent
 
-from src.backend.agents.researcher.guard import search_report
+from src.backend.agents.researcher.guard import own_site_searched, search_report
 from src.backend.security.sanitize import wrap_untrusted
 from src.backend.tools.chat_tools import (
     get_report,
@@ -106,7 +106,11 @@ def wrap_research(tool, args, tool_context, tool_response):
         if missing:  # a snapshot from one search only is not what the Research agent promises
             return {"error": "research_incomplete", "missing_searches": missing}
         out = {"snapshot": wrap_untrusted(json.dumps(tool_response), "web")}
-        return out | {"searches_failed": failed} if failed else out
+        if failed:
+            out["searches_failed"] = failed
+        if not own_site_searched(tool_context.session.events, tool_context.invocation_id):
+            out["own_site_searched"] = False  # say so: no facts came from the company's own site
+        return out
     if isinstance(tool_response, dict) and tool_response.get("error") == "denied_by_harness":
         return None  # the harness refused the call: leave its answer as it is
     return {"error": "research_failed", "why": str(tool_response)[:150]}

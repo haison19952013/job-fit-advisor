@@ -17,6 +17,19 @@ def required_searches(google: bool) -> tuple[str, ...]:
     return REQUIRED_SEARCHES if google else ("web_search",)
 
 
+def own_site_searched(events, invocation_id: str) -> bool:
+    """True when the researcher ran `web_search` limited to one site (`site` set), i.e. it looked at
+    the company's own website first. Not required (a small company may have none); the Advisor
+    is told when it did not, so the reader knows the facts come from third parties only."""
+    for ev in events:
+        if ev.invocation_id != invocation_id or ev.author != "researcher":
+            continue
+        for call in ev.get_function_calls():
+            if call.name == "web_search" and (call.args or {}).get("site"):
+                return True
+    return False
+
+
 def search_report(events, invocation_id: str, google: bool = True) -> tuple[list[str], list[str]]:
     """`(missing, failed)` among the required searches, from this turn's events: `missing` were
     never called by the researcher, `failed` were called but every answer was an error."""
