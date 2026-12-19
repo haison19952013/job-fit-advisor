@@ -54,6 +54,8 @@ Document kind: a job description. Fill JobSpec.
 - levels: only when the posting names several seniority levels with their own minimum years (for
   example Middle 2+ and Senior 4+): one entry per level with its name and minimum years. Otherwise
   an empty list.
+- education_required: the education the posting asks for, as short names ("BSc in Computer
+  Science", "PhD in a related field"), one per requirement. Empty if it states none; never invent one.
 - core: the must-haves that the posting itself calls essential (for example "the core of this
   role", "the heart of the job", "above all"). Copy each exactly as it is written in must_have.
   Leave it empty unless the posting says so in those words; do not decide it yourself.

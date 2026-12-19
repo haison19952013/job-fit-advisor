@@ -251,6 +251,9 @@ def _check_libraries_load() -> None:
         )
 
 
+check_libraries_load = _check_libraries_load  # also used by the scoring signals (signals.py)
+
+
 class _Lazy:
     """The store the app uses: built in the background at startup (the embedding model can take
     minutes to download), `NotesUnavailable` until it is ready. Empty QDRANT_URL turns it off."""

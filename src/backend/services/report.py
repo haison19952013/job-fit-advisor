@@ -16,6 +16,10 @@ FLAG_TEXT = {
     "score_manipulation_attempt": "The posting tried to steer the score. It was ignored.",
     "vague_requirements": "The posting names almost no requirements, so the score is uncertain.",
     "suspicious_content": "The posting contains suspicious content. Treat it with care.",
+    "scorers_disagree": (
+        "A final score is far from the text check of its section (keywords and meaning in the CV). "
+        "Read the evidence before trusting the number."
+    ),
 }
 NOT_ASSESSED = (
     "Not assessed in this run: company facts and your personal preferences (location, work mode, "
@@ -51,6 +55,20 @@ def _experience_line(r: FitResult) -> str:
         f"\n  - {p.start} to {p.end}, {p.relevance}: {md_escape(p.cv_span)}" for p in r.periods
     )
     return f"**Relevant experience:** {r.relevant_years:g} years ({asked}){counted}"
+
+
+def _checks_line(r: FitResult) -> str:
+    """Per section: the model's first score, its final score, and the text check it saw."""
+    parts = []
+    for name, first, final, signal in (
+        ("skills", r.initial.skills, r.scores.skills, r.checks.skills_signal),
+        ("education", r.initial.education, r.scores.education, r.checks.education_signal),
+    ):
+        if first is None:
+            continue
+        seen = "no requirements listed" if signal is None else f"text check {signal}"
+        parts.append(f"{name} {first} to {final} ({seen})")
+    return "**Scores before and after the text checks:** " + "; ".join(parts or ["none"])
 
 
 def _label(result: FitResult, jobs: dict[str, JobSpec] | None) -> str:
@@ -107,6 +125,8 @@ def render_report(
             )
         if flags or r.core_missing:
             out.append("")
+        if r.checks is not None and r.initial is not None:
+            out += [_checks_line(r), ""]
         if r.relevant_years is not None:
             out += [_experience_line(r), ""]
         out.append("**Evidence** (quotes copied from your CV and the posting)")

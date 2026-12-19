@@ -1,9 +1,17 @@
-"""save_fit_result: the only way a fit score enters the system (plan section 4.2).
+"""The scorer's three tools, in this order: save_fit_result, check_requirements, finalize_scores.
 
 Harness step 1 has already validated the shape (scores 0-100, no extra fields). This tool adds the
 domain rule: every evidence span must occur verbatim in the stored CV and JD, which it reads from
 the store, never from the model. On a violation it returns an error the model can read and fix; it
 saves nothing. The overall score and bucket are computed here by code.
+
+The scorer commits its own scores first (`save_fit_result`), then reads plain-text checks of the CV
+against each requirement (`check_requirements`, numbers only, no arguments), then gives its final
+skills and education scores (`finalize_scores`). The order is kept in the stored result, not in the
+prompt: a save is refused once the checks were shown (so the first scores cannot be rewritten after
+seeing them), `finalize_scores` is refused before them and after the first call, and the final
+scores move only a little and only the way the checks point (`fit_scoring.revise`). A scorer that
+never finalizes leaves its first scores standing.
 
 Which CV and JD a score belongs to is NOT an argument: the pipeline builds one tool per (CV, JD)
 pair, so a scorer (or a JD that hijacks it) cannot save a score for another document.
@@ -14,15 +22,35 @@ from pydantic import BaseModel, ConfigDict
 
 from src.backend.harness.registry import ToolRegistry
 from src.backend.harness.spec import ToolSpec, rate_limit
-from src.backend.schemas.contracts import FitAssessment
+from src.backend.schemas.contracts import Checks, FitAssessment, FitResult, Score
 from src.backend.security.evidence import validate_evidence
-from src.backend.services.fit_scoring import build_result
+from src.backend.services import signals
+from src.backend.services.fit_scoring import MAX_REVISION, apply_final, build_result
 from src.backend.services.store import get_store
 
 
 class SaveFitArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     assessment: FitAssessment
+
+
+class CheckArgs(BaseModel):
+    """No arguments: the tool reads the stored CV and posting of its own pair."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class FinalizeArgs(BaseModel):
+    """The final section scores. Left out (null) = keep the first score of that section."""
+
+    model_config = ConfigDict(extra="forbid")
+    skills: Score | None = None
+    education: Score | None = None
+
+
+def _stored(user_id: str, cv_id: str, jd_id: str) -> FitResult | None:
+    found = get_store().fit_results(user_id, cv_id, jd_id)
+    return found[0] if found else None
 
 
 def make_save_fit_result(cv_id: str, jd_id: str):
@@ -36,6 +64,13 @@ def make_save_fit_result(cv_id: str, jd_id: str):
         """
         user_id = tool_context.user_id if tool_context else "local"
         store = get_store()
+        earlier = _stored(user_id, cv_id, jd_id)
+        if earlier is not None and earlier.checks is not None:
+            return {
+                "error": "already_checked",
+                "why": "the checks were already shown, so the scores cannot be rewritten; "
+                "call finalize_scores",
+            }
         cv_text, jd_text = store.get_document(user_id, cv_id), store.get_document(user_id, jd_id)
         if cv_text is None or jd_text is None:
             return {
@@ -50,9 +85,98 @@ def make_save_fit_result(cv_id: str, jd_id: str):
         job = store.get_job(user_id, jd_id)
         result = build_result(cv_id, jd_id, assessment, job)
         store.put_fit_result(user_id, result)
-        return {"saved": True, "overall": result.overall, "bucket": result.bucket}
+        return {
+            "saved": True,
+            "overall": result.overall,
+            "bucket": result.bucket,
+            "next": "call check_requirements, then finalize_scores",
+        }
 
     return save_fit_result
+
+
+def make_check_requirements(cv_id: str, jd_id: str):
+    """The `check_requirements` tool for one CV and one JD. Numbers and short requirement names
+    only: no CV or posting text comes back."""
+
+    def check_requirements(tool_context: ToolContext | None = None) -> dict:
+        """Show how the CV's text matches each requirement of the posting (keyword and meaning,
+        0-100 each), your first scores, and the experience the dated periods gave. Call it once,
+        after save_fit_result."""
+        user_id = tool_context.user_id if tool_context else "local"
+        store = get_store()
+        result = _stored(user_id, cv_id, jd_id)
+        if result is None:
+            return {"error": "no_scores", "why": "call save_fit_result first"}
+        if result.checks is None:
+            cv_text = store.get_document(user_id, cv_id)
+            if cv_text is None:
+                return {"error": "unknown_document", "why": "the CV was not read"}
+            job = store.get_job(user_id, jd_id)
+            embedder = signals.get_embedder()
+            skills = signals.requirement_checks(job.must_have if job else [], cv_text, embedder)
+            education = signals.requirement_checks(
+                job.education_required if job else [], cv_text, embedder
+            )
+            checks = Checks(
+                skills=skills,
+                education=education,
+                skills_signal=signals.section_signal(skills),
+                education_signal=signals.section_signal(education),
+            )
+            result = result.model_copy(update={"checks": checks})
+            store.put_fit_result(user_id, result)
+        checks, first = result.checks, result.initial
+        return {
+            "skills": [c.model_dump() for c in checks.skills],
+            "skills_signal": checks.skills_signal,
+            "education": [c.model_dump() for c in checks.education],
+            "education_signal": checks.education_signal,
+            "experience": {
+                "years": result.relevant_years,
+                "minimum": result.min_years,
+                "score": result.scores.experience,
+            },
+            "your_first_scores": {
+                "skills": first.skills if first else None,
+                "education": first.education if first else None,
+            },
+            "note": f"matching is by words and by similarity, not by understanding; a final score "
+            f"may differ from your first by at most {MAX_REVISION}",
+        }
+
+    return check_requirements
+
+
+def make_finalize_scores(cv_id: str, jd_id: str):
+    """The `finalize_scores` tool for one CV and one JD."""
+
+    def finalize_scores(
+        skills: int | None = None,
+        education: int | None = None,
+        tool_context: ToolContext | None = None,
+    ) -> dict:
+        """Give your final skills and education scores after reading check_requirements. Leave one
+        out to keep your first score for it. Call it once."""
+        user_id = tool_context.user_id if tool_context else "local"
+        result = _stored(user_id, cv_id, jd_id)
+        if result is None:
+            return {"error": "no_scores", "why": "call save_fit_result first"}
+        if result.checks is None:
+            return {"error": "not_checked", "why": "call check_requirements first"}
+        if result.finalized:
+            return {"error": "already_final", "why": "the final scores were given already"}
+        done = apply_final(result, result.checks, skills, education)
+        get_store().put_fit_result(user_id, done)
+        return {
+            "saved": True,
+            "skills": done.scores.skills,
+            "education": done.scores.education,
+            "overall": done.overall,
+            "bucket": done.bucket,
+        }
+
+    return finalize_scores
 
 
 def register_fit_tools(registry: ToolRegistry) -> None:
@@ -62,5 +186,21 @@ def register_fit_tools(registry: ToolRegistry) -> None:
             SaveFitArgs,
             frozenset({"fit:write"}),
             rate_limit=rate_limit("save_fit_result"),
+        )
+    )
+    registry.register(
+        ToolSpec(
+            "check_requirements",
+            CheckArgs,
+            frozenset({"fit:write"}),
+            rate_limit=rate_limit("check_requirements"),
+        )
+    )
+    registry.register(
+        ToolSpec(
+            "finalize_scores",
+            FinalizeArgs,
+            frozenset({"fit:write"}),
+            rate_limit=rate_limit("finalize_scores"),
         )
     )

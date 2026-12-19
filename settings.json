@@ -81,6 +81,8 @@
     "parse_cv": { "calls": 20, "per_seconds": 60 },
     "parse_jd": { "calls": 40, "per_seconds": 60 },
     "save_fit_result": { "calls": 60, "per_seconds": 60 },
+    "check_requirements": { "calls": 60, "per_seconds": 60 },
+    "finalize_scores": { "calls": 60, "per_seconds": 60 },
     "fetch_url": { "calls": 10, "per_seconds": 60 },
     "get_company_profile": { "calls": 30, "per_seconds": 60 },
     "google_search_agent": { "calls": 10, "per_seconds": 60 },

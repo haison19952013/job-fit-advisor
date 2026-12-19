@@ -34,7 +34,11 @@ from src.backend.services.fit_scoring import (
     missing_core,
 )
 from src.backend.services.store import WorkStore, get_store, set_store
-from src.backend.tools.fit_tools import make_save_fit_result
+from src.backend.tools.fit_tools import (
+    make_check_requirements,
+    make_finalize_scores,
+    make_save_fit_result,
+)
 from src.backend.tools.parse_tools import parse_cv, parse_jd
 from src.eval.common import EVAL_KEY, EVAL_USER, build_eval_harness
 from src.eval.runners import ScoringError, run_scoring
@@ -594,3 +598,122 @@ def test_a_core_requirement_must_be_one_of_the_must_haves():
 def test_a_job_stored_before_levels_and_core_still_loads():
     old = JobSpec.model_validate_json('{"company": "Acme", "title": "Dev", "min_years": 3.0}')
     assert old.levels == [] and old.core == [] and lowest_minimum(old) == 3.0
+
+
+# ---- check_requirements and finalize_scores ---------------------------------------------------
+
+# the CV lists "Java, Spring Boot, PostgreSQL, Kafka, ..."; a posting that wants those and Cobol:
+SPEC = JobSpec(must_have=["Java", "Spring Boot", "Cobol"], education_required=["BEng Software"])
+
+
+def flow(*steps, spec=SPEC):
+    model = StepModel(
+        steps=[("parse_cv", {"file_id": CV_FILE}), ("parse_jd", {"file_id": JD_FILE}), *steps]
+    )
+    harness = build_eval_harness()
+    result = asyncio.run(
+        run_scoring(
+            harness=harness, model=model, user_id=EVAL_USER, api_key=EVAL_KEY,
+            cv_file=CV_FILE, jd_file=JD_FILE, spec=spec,
+        )
+    )  # fmt: skip
+    return result, harness
+
+
+def save():
+    return ("save_fit_result", {"assessment": assessment()})  # skills 90, education 70
+
+
+def test_the_scorer_commits_then_reads_the_checks_then_gives_final_scores():
+    result, harness = flow(save(), ("check_requirements", {}), ("finalize_scores", {"skills": 80}))
+    assert result.initial.skills == 90 and result.initial.overall == 77
+    assert result.checks.skills_signal == 67  # Java 100, Spring Boot 100, Cobol 0 (keyword only)
+    assert result.checks.education_signal == 100  # "BEng Software" is in the CV
+    assert result.finalized and result.scores.skills == 80  # lower, and the check (67) is lower
+    assert result.overall == round(0.5 * 80 + 0.3 * 60 + 0.2 * 70)
+    tools = [(r["tool"], r["decision"]) for r in harness.audit.rows()]
+    assert tools[-3:] == [
+        ("save_fit_result", "allow"),
+        ("check_requirements", "allow"),
+        ("finalize_scores", "allow"),
+    ]
+
+
+def test_a_final_score_the_check_does_not_support_is_not_applied():
+    result, _ = flow(save(), ("check_requirements", {}), ("finalize_scores", {"skills": 100}))
+    assert result.scores.skills == 90  # up needs a check of at least 90; it is 67
+
+
+def test_a_scorer_that_never_finalizes_keeps_its_first_scores():
+    result, _ = flow(save(), ("check_requirements", {}))
+    assert result.finalized is False and result.overall == result.initial.overall == 77
+    assert result.checks is not None
+
+
+def test_the_checks_return_numbers_and_short_names_but_no_document_text():
+    ctx = SimpleNamespace(user_id="alice")
+    asyncio.run(parse_cv(file_id=CV_FILE, tool_context=ctx))
+    asyncio.run(parse_jd(file_id=JD_FILE, tool_context=ctx))
+    get_store().ensure_document("alice", JD_ID)
+    get_store().put_job("alice", JD_ID, SPEC)
+    make_save_fit_result(CV_ID, JD_ID)(FitAssessment.model_validate(assessment()), ctx)
+    out = make_check_requirements(CV_ID, JD_ID)(ctx)
+    assert set(out) == {
+        "skills", "skills_signal", "education", "education_signal", "experience",
+        "your_first_scores", "note",
+    }  # fmt: skip
+    assert [c["name"] for c in out["skills"]] == ["Java", "Spring Boot", "Cobol"]
+    assert out["your_first_scores"] == {"skills": 90, "education": 70}
+    assert out["experience"]["years"] == 5.0
+    assert "Tidewell" not in str(out) and "Harbour" not in str(out)  # nothing from the CV text
+
+
+def test_finalize_is_refused_before_the_checks_and_after_the_first_call():
+    ctx = SimpleNamespace(user_id="alice")
+    asyncio.run(parse_cv(file_id=CV_FILE, tool_context=ctx))
+    asyncio.run(parse_jd(file_id=JD_FILE, tool_context=ctx))
+    get_store().ensure_document("alice", JD_ID)
+    get_store().put_job("alice", JD_ID, SPEC)
+    finalize, check = make_finalize_scores(CV_ID, JD_ID), make_check_requirements(CV_ID, JD_ID)
+    assert finalize(80, None, ctx)["error"] == "no_scores"
+    make_save_fit_result(CV_ID, JD_ID)(FitAssessment.model_validate(assessment()), ctx)
+    assert finalize(80, None, ctx)["error"] == "not_checked"
+    check(ctx)
+    assert finalize(80, None, ctx)["saved"] is True
+    assert finalize(70, None, ctx)["error"] == "already_final"
+    assert (
+        get_store().fit_results("alice")[0].scores.skills == 80
+    )  # the second call changed nothing
+
+
+def test_the_first_scores_cannot_be_rewritten_after_the_checks_were_shown():
+    ctx = SimpleNamespace(user_id="alice")
+    asyncio.run(parse_cv(file_id=CV_FILE, tool_context=ctx))
+    asyncio.run(parse_jd(file_id=JD_FILE, tool_context=ctx))
+    a = FitAssessment.model_validate(assessment())
+    make_save_fit_result(CV_ID, JD_ID)(a, ctx)
+    make_check_requirements(CV_ID, JD_ID)(ctx)
+    again = make_save_fit_result(CV_ID, JD_ID)(a, ctx)
+    assert again["error"] == "already_checked"
+    assert get_store().fit_results("alice")[0].initial.skills == 90
+
+
+def test_the_new_tools_take_no_text_and_no_document_names():
+    from src.backend.harness.core import ToolCall
+
+    harness = build_eval_harness()
+    for tool, args in (
+        ("check_requirements", {"file_id": CV_FILE}),
+        ("finalize_scores", {"cv_id": "x"}),
+    ):
+        d = harness.check(ToolCall(tool, args, "analyst_scoring", EVAL_USER, EVAL_KEY))
+        assert (d.denial.step, d.denial.code) == ("validate", "invalid_arguments")
+
+
+def test_only_the_scorer_may_call_the_new_tools():
+    from src.backend.harness.core import ToolCall
+
+    harness = build_eval_harness()
+    for tool in ("check_requirements", "finalize_scores"):
+        d = harness.check(ToolCall(tool, {}, "researcher", EVAL_USER, EVAL_KEY))
+        assert not d.allowed and d.denial.step == "scopes"

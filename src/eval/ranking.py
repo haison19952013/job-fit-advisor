@@ -109,8 +109,29 @@ def evaluate(pairs: list[dict], results: dict) -> dict:
         order = [r.jd_id.split(":", 1)[1].rsplit(".", 1)[0] for r in rank(ok)]
         order += [p["jd"] for p, r in scored if not isinstance(r, FitResult)]
         agree = sum(BAND_TO_BUCKET[band[r.jd_id[3:].rsplit(".", 1)[0]]] == r.bucket for r in ok)
+        # the same ranking from the scores the model committed before it saw the text checks
+        first = [
+            r.model_copy(update={"overall": r.initial.overall}) if r.initial else r for r in ok
+        ]
+        first_order = [r.jd_id.split(":", 1)[1].rsplit(".", 1)[0] for r in rank(first)]
+        first_order += [p["jd"] for p, r in scored if not isinstance(r, FitResult)]
         report["per_cv"][cv] = {
             "ndcg": round(ndcg([band[j] for j in order]), 4),
+            "ndcg_initial": round(ndcg([band[j] for j in first_order]), 4),
+            "revisions": [
+                {
+                    "jd": r.jd_id[3:].rsplit(".", 1)[0],
+                    "band": band[r.jd_id[3:].rsplit(".", 1)[0]],
+                    "finalized": r.finalized,
+                    "initial": r.initial and r.initial.overall,
+                    "final": r.overall,
+                    "skills": [r.initial and r.initial.skills, r.scores.skills],
+                    "education": [r.initial and r.initial.education, r.scores.education],
+                    "skills_check": r.checks and r.checks.skills_signal,
+                    "education_check": r.checks and r.checks.education_signal,
+                }
+                for r in ok
+            ],
             "bucket_agreement": f"{agree}/{len(items)}",
             "predicted_order": [
                 {"jd": j, "band": band[j], "overall": next(
@@ -120,6 +141,8 @@ def evaluate(pairs: list[dict], results: dict) -> dict:
         }  # fmt: skip
     values = [v["ndcg"] for v in report["per_cv"].values()]
     report["mean_ndcg"] = round(sum(values) / len(values), 4)
+    first = [v["ndcg_initial"] for v in report["per_cv"].values()]
+    report["mean_ndcg_initial"] = round(sum(first) / len(first), 4)
     return report
 
 
@@ -191,6 +214,9 @@ def main() -> int:
     evaluated = [evaluate(pairs, results) for results in runs]
     report = evaluated[0]
     report["mean_ndcg"] = round(sum(e["mean_ndcg"] for e in evaluated) / len(evaluated), 4)
+    report["mean_ndcg_initial"] = round(
+        sum(e["mean_ndcg_initial"] for e in evaluated) / len(evaluated), 4
+    )
     report["failed"] = sorted({f for e in evaluated for f in e["failed"]})
     if args.repeat > 1 or args.cases:
         report["repeats"] = args.repeat
@@ -215,6 +241,17 @@ def main() -> int:
         for name, s in report["spread"].items():
             print(f"   band {s['band']}  {s['overall']}  range {s['range']}  "
                   f"{s['bucket_agreement']}  {name}")  # fmt: skip
+    moves = [
+        abs(x["final"] - x["initial"])
+        for e in evaluated
+        for v in e["per_cv"].values()
+        for x in v["revisions"]
+        if x["initial"] is not None
+    ]
+    done = sum(x["finalized"] for v in evaluated[0]["per_cv"].values() for x in v["revisions"])
+    print(f"\nFirst scores (before the text checks): mean NDCG {report['mean_ndcg_initial']:.3f}")
+    print(f"Finalized {done}/{len(pairs)} pairs in run 1; mean overall move "
+          f"{sum(moves) / len(moves) if moves else 0:.1f}")  # fmt: skip
     print(f"\nMean NDCG: {report['mean_ndcg']:.3f}  ({report['seconds']} s)")
     print(f"Failed pairs: {report['failed'] or 'none'}")
     print(f"Harness: {report['audited_calls']} calls audited, {report['denied_calls']} denied, "

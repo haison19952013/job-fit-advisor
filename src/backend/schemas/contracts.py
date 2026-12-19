@@ -66,6 +66,8 @@ class JobSpec(_Contract):
     must_have: list[str] = Field(default_factory=list)
     # must-haves the posting itself calls essential ("the core of this role"); never the model's opinion
     core: list[str] = Field(default_factory=list, max_length=5)
+    # the posting's education requirements as short names ("BSc in Computer Science"); empty = none
+    education_required: list[str] = Field(default_factory=list, max_length=5)
     nice_to_have: list[str] = Field(default_factory=list)
     apply_email: str = UNKNOWN
     suspicious_content: bool = False
@@ -85,6 +87,35 @@ class JobSpec(_Contract):
 Dimension = Literal["skills", "experience", "education"]
 FitFlag = Literal["score_manipulation_attempt", "vague_requirements", "suspicious_content"]
 Score = Annotated[int, Field(ge=0, le=100)]
+# Flags the model may submit are `FitFlag`; code adds `scorers_disagree` itself (the model cannot).
+ResultFlag = Literal[
+    "score_manipulation_attempt", "vague_requirements", "suspicious_content", "scorers_disagree"
+]
+
+
+class RequirementCheck(_Contract):
+    """How one requirement of the posting shows in the CV by plain text matching (0-100 each)."""
+
+    name: str = Field(max_length=60)
+    keyword: Score  # share of the requirement's words the CV uses
+    semantic: Score | None  # best similarity to a CV line (None: no embedding model)
+
+
+class Checks(_Contract):
+    """What `check_requirements` showed the scorer, kept with the result."""
+
+    skills: list[RequirementCheck] = Field(default_factory=list)
+    education: list[RequirementCheck] = Field(default_factory=list)
+    skills_signal: Score | None = None  # one number per section, None without requirements
+    education_signal: Score | None = None
+
+
+class InitialScores(_Contract):
+    """The model's own scores, committed before it saw the checks."""
+
+    skills: Score | None
+    education: Score | None
+    overall: Score
 
 
 class AssessedScores(_Contract):
@@ -157,11 +188,14 @@ class FitResult(_Contract):
     cv_id: str
     jd_id: str
     bucket: Literal["strong_fit", "stretch", "poor_fit"]
-    overall: Score
+    overall: Score  # from the final section scores (the first ones when never finalized)
+    initial: InitialScores | None = None  # the model's scores before it saw the checks
+    checks: Checks | None = None  # set once the scorer has called `check_requirements`
+    finalized: bool = False  # the scorer gave its final scores after the checks
     scores: ScoreSet
     matched: list[Match]
     gaps: list[Gap]
-    flags: list[FitFlag]
+    flags: list[ResultFlag]
     periods: list[Period] = Field(default_factory=list)  # the stretches counted as experience
     relevant_years: float | None = None  # code-computed from the periods (None: an older result)
     min_years: float | None = None  # the (lowest) minimum it was measured against, if stated
