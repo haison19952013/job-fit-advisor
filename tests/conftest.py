@@ -10,6 +10,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from src.backend.harness.users import hash_key
 
 _tmp = Path(tempfile.mkdtemp(prefix="jfa-tests-"))
@@ -43,3 +45,12 @@ os.environ["ARTIFACTS_DIR"] = str(_tmp / "artifacts")
 os.environ["USERS_FILE"] = str(_tmp / "users.json")
 os.environ["QDRANT_URL"] = ""  # no vector database in tests (they pass their own store)
 os.environ["OTLP_ENDPOINT"] = ""  # settings.json sends traces to Tempo; tests must not export
+
+
+@pytest.fixture(autouse=True)
+def no_scoring_embedder(monkeypatch):
+    """Scoring never loads the real embedding model in tests: without an embedder a score rests on
+    the model alone (the old behaviour). A test of the signals passes its own embedder."""
+    from src.backend.services import signals
+
+    monkeypatch.setattr(signals, "get_embedder", lambda: None)
