@@ -378,3 +378,76 @@ def test_the_researcher_instruction_asks_for_the_candidate_topics():
 
     for word in ("tech_and_data", "company_stated", "12 months", "unknowns"):
         assert word in INSTRUCTION
+
+
+# ---- company's own site first ------------------------------------------------------------------
+
+
+def test_web_search_with_a_site_asks_for_that_domain_and_drops_other_hosts(monkeypatch):
+    seen = {}
+
+    class Site(FakeTavily):
+        def search(self, query, **kwargs):
+            seen.update(kwargs)
+            return {
+                "results": [
+                    {"title": "a", "url": "https://www.protonx.io/about", "content": "own"},
+                    {"title": "b", "url": "https://youtube.com/watch?v=1", "content": "video"},
+                    {"title": "c", "url": "https://evilprotonx.io/x", "content": "lookalike"},
+                ]
+            }
+
+    monkeypatch.setattr(research_tools, "TavilyClient", Site)
+    monkeypatch.setattr(research_tools.settings, "search_api_key", SecretStr("tvly-test"))
+    out = research_tools.web_search("ProtonX about", site="protonx.io")
+    assert seen["include_domains"] == ["protonx.io"]
+    assert [r["title"] for r in out["results"]] == ["a"]  # subdomain kept, lookalike dropped
+
+
+def test_web_search_without_a_site_searches_the_whole_web(monkeypatch):
+    seen = {}
+
+    class Open(FakeTavily):
+        def search(self, query, **kwargs):
+            seen.update(kwargs)
+            return {"results": [{"title": "t", "url": "https://youtube.com/x", "content": "c"}]}
+
+    monkeypatch.setattr(research_tools, "TavilyClient", Open)
+    monkeypatch.setattr(research_tools.settings, "search_api_key", SecretStr("tvly-test"))
+    out = research_tools.web_search("ProtonX")
+    assert "include_domains" not in seen and len(out["results"]) == 1  # nothing excluded
+
+
+@pytest.mark.parametrize("site", ["https://protonx.io", "protonx", "a b.com", "x.com/path"])
+def test_the_site_argument_must_be_a_bare_domain(site):
+    with pytest.raises(ValueError):
+        research_tools.WebSearchArgs(query="ProtonX about", site=site)
+
+
+def test_own_site_searched_reads_the_researchers_calls():
+    from types import SimpleNamespace as NS
+
+    from src.backend.agents.researcher.guard import own_site_searched
+
+    def ev(args, author="researcher", inv="i"):
+        call = NS(name="web_search", args=args)
+        return NS(invocation_id=inv, author=author, get_function_calls=lambda: [call])
+
+    assert own_site_searched([ev({"query": "x y"})], "i") is False
+    assert own_site_searched([ev({"query": "x y", "site": "protonx.io"})], "i") is True
+    assert own_site_searched([ev({"site": "a.io"}, author="advisor")], "i") is False
+    assert own_site_searched([ev({"site": "a.io"}, inv="old")], "i") is False
+
+
+def test_the_advisor_is_told_when_no_search_looked_at_the_companys_own_site(harness, monkeypatch):
+    result = run_researcher(harness, monkeypatch, FakeResearcher())
+    assert result["own_site_searched"] is False
+
+
+def test_the_instruction_starts_at_the_companys_own_site():
+    from src.backend.agents.researcher.builder import instruction
+
+    for google in (True, False):
+        text = instruction(google)
+        assert text.index("OWN website") < text.index("open web")
+        assert "`site`" in text

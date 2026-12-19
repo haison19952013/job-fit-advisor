@@ -593,3 +593,8 @@ Asked for: a chat box where the user talks to the AI, attaches a CV and JDs, and
 - **Not done:** ADK's built-in `google_search` (Gemini only, cannot sit next to function tools or `output_schema`) and Google Programmable Search (plain REST, needs a key and cx) were discussed, not built.
 - **Plan:** `docs/plan.md` gained item 24 and "Next phase: instructor feedback" (score 7/10; stored CV profile, more active memory, agent-centred tracing, culture fit, combined scorers, company-domain-first research, job search on platforms, real deployment). None of it is built.
 - **Checks:** `uv run pytest` 608 passed, ruff clean. Not verified with a live model run.
+
+## Research starts at the company's own website (2026-12-19, branch `sprint-10/research-company-domain`)
+- **Why:** instructor feedback: searching ProtonX returned only YouTube and other sites, never the company's own pages.
+- **Change:** `web_search` takes an optional `site` (a bare domain, checked by a pattern); with it Tavily gets `include_domains` and code drops any result from another host (subdomains kept, lookalike hosts dropped). The researcher prompt now: find the official domain, search it for the topics, then search the open web. Nothing is blocked (an exclude list was tried and dropped). `own_site_searched` (guard.py) reads the researcher's calls; the Advisor's research result carries `own_site_searched: false` when none was made, so the answer can say facts come from third parties only. Not a refusal: a small company may have no site.
+- **Checks:** 617 tests, ruff clean. Not verified with a live model: whether the model picks the right domain (it can pick a wrong one; the filter then returns nothing and it falls back to the open web) and the real ProtonX result.
