@@ -39,6 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.backend.api.files import current_user
 from src.backend.harness.context import current_trace_id
+from src.backend.ops.tracing import end_turn, turn_span
 from src.config import settings
 
 log = logging.getLogger(__name__)
@@ -111,8 +112,15 @@ class AIRuntime:
         return queue
 
     async def _drive(self, runner, user, session_id, message, queue) -> None:
+        typed = bool(message.parts[0].text)
+        kind = "message" if typed else "approval_answer"
+        with turn_span(session_id, runner.app_name, kind) as span:
+            await self._drive_turn(runner, user, session_id, message, queue, typed, span)
+
+    async def _drive_turn(self, runner, user, session_id, message, queue, typed, span) -> None:
         # Only a typed message is run again: an approval answer must not be sent twice.
-        retries = settings.limits.empty_turn_retries if message.parts[0].text else 0
+        retries = settings.limits.empty_turn_retries if typed else 0
+        outcome, failure, count = "ok", None, 0
         try:
             async with asyncio.timeout(settings.turn_timeout_s):  # all attempts together
                 for attempt in range(retries + 1):
@@ -120,9 +128,13 @@ class AIRuntime:
                     async for event in self.turn(runner, user, session_id, message):
                         events.append(event)
                         queue.put_nowait(event)
+                    count = len(events)
                     code = empty_error(events)
+                    span.set_attribute("chat.turn.attempts", attempt + 1)
                     if code is None:
+                        outcome = "ok"
                         break
+                    outcome = f"model_error:{code}"  # kept only if the last attempt is still empty
                     log.warning(
                         "chat %s: the model answered with nothing but %s (attempt %d of %d)",
                         session_id,
@@ -131,6 +143,8 @@ class AIRuntime:
                         retries + 1,
                     )
         except Exception as e:  # handed to the reader, who decides how to show it
+            outcome = "timeout" if isinstance(e, TimeoutError) else "error"
+            failure = e
             if isinstance(e, TimeoutError):
                 log.error(
                     "a turn in chat %s ran past %s s and was stopped",
@@ -141,6 +155,7 @@ class AIRuntime:
                 log.exception("a turn in chat %s failed", session_id)
             queue.put_nowait(e)
         finally:
+            end_turn(span, outcome, failure, events=count)
             self.active.pop((user, session_id), None)  # before DONE: the next turn may start
             queue.put_nowait(DONE)
 

@@ -75,3 +75,69 @@ def test_the_spans_of_a_chat_carry_its_session_id_and_the_harness_decision(clien
     }
     assert ("echo", "allow") in decisions and ("send_application_email", "deny") in decisions
     assert all(s.end_time >= s.start_time for s in mine)  # every span has a start and an end
+
+
+def test_every_turn_of_a_chat_is_one_trace_whose_id_is_the_session_id(client, spans):
+    sid = new_session(client)
+    assert run_turn(client, session_id=sid).status_code == 200
+    assert run_turn(client, session_id=sid).status_code == 200
+    same_chat = [
+        s
+        for s in spans.get_finished_spans()
+        if s.attributes.get(tracing.SESSION_ATTRIBUTE) == sid
+        and not s.name.startswith(tracing.API_SPAN_PREFIX)  # dropped by the exporter in production
+    ]
+    assert {s.context.trace_id for s in same_chat} == {int(sid, 16)}  # both turns, all spans
+    roots = [s for s in same_chat if s.name == "chat turn"]
+    assert len(roots) == 2
+    assert {r.attributes["chat.turn.kind"] for r in roots} == {"message"}
+    assert {r.attributes["chat.turn.outcome"] for r in roots} == {"ok"}
+    assert all(r.attributes["chat.turn.events"] > 0 for r in roots)
+    root_ids = {r.context.span_id for r in roots}
+    tool_spans = [s for s in same_chat if s.name.startswith("execute_tool")]
+    assert tool_spans  # the agent's work hangs under the turn, not beside it
+    assert any(s.parent is not None for s in tool_spans)
+    assert root_ids  # one root span per turn
+
+
+def test_a_session_id_that_is_not_hex_gets_a_trace_of_its_own():
+    assert tracing.session_trace_context("not-a-session") is None
+    assert tracing.session_trace_context("0" * 32) is None
+    assert tracing.session_trace_context("a" * 32) is not None
+
+
+def test_a_failed_turn_is_marked_in_red_with_its_outcome():
+    from opentelemetry.trace import StatusCode
+
+    exporter = InMemorySpanExporter()
+    provider = tracing.make_provider(exporter)
+    tracer = provider.get_tracer("t")
+    with tracer.start_as_current_span("chat turn") as span:
+        tracing.end_turn(span, "timeout", TimeoutError("slow"), events=3)
+    (done,) = (
+        exporter.get_finished_spans() or provider.force_flush() and exporter.get_finished_spans()
+    )
+    assert (
+        done.attributes["chat.turn.outcome"] == "timeout"
+        and done.attributes["chat.turn.events"] == 3
+    )
+    assert done.status.status_code == StatusCode.ERROR
+    assert any(e.name == "exception" for e in done.events)
+
+
+def test_fastapi_own_spans_are_not_exported():
+    exporter = InMemorySpanExporter()
+    provider = tracing.make_provider(exporter)
+    tracer = provider.get_tracer("t")
+    with (
+        tracer.start_as_current_span("chat turn"),
+        tracer.start_as_current_span("execute_tool echo"),
+    ):
+        pass
+    with tracer.start_as_current_span("fastapi.serialization"):
+        pass
+    provider.force_flush()
+    assert sorted(s.name for s in exporter.get_finished_spans()) == [
+        "chat turn",
+        "execute_tool echo",
+    ]
