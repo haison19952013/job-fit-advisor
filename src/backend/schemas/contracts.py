@@ -89,7 +89,11 @@ FitFlag = Literal["score_manipulation_attempt", "vague_requirements", "suspiciou
 Score = Annotated[int, Field(ge=0, le=100)]
 # Flags the model may submit are `FitFlag`; code adds `scorers_disagree` itself (the model cannot).
 ResultFlag = Literal[
-    "score_manipulation_attempt", "vague_requirements", "suspicious_content", "scorers_disagree"
+    "score_manipulation_attempt",
+    "vague_requirements",
+    "suspicious_content",
+    "scorers_disagree",
+    "listed_not_used",
 ]
 
 
@@ -99,6 +103,7 @@ class RequirementCheck(_Contract):
     name: str = Field(max_length=60)
     keyword: Score  # share of the requirement's words the CV uses
     semantic: Score | None  # best similarity to a CV line (None: no embedding model)
+    used: bool | None = None  # skills only: shown in a dated job or project, not just listed
 
 
 class Checks(_Contract):
@@ -113,9 +118,10 @@ class Checks(_Contract):
 class InitialScores(_Contract):
     """The model's own scores, committed before it saw the checks."""
 
-    skills: Score | None
+    skills: Score | None  # after the caps code applies
     education: Score | None
     overall: Score
+    skills_as_given: Score | None = None  # the model's skills number before any cap
 
 
 class AssessedScores(_Contract):
@@ -192,6 +198,10 @@ class FitResult(_Contract):
     initial: InitialScores | None = None  # the model's scores before it saw the checks
     checks: Checks | None = None  # set once the scorer has called `check_requirements`
     finalized: bool = False  # the scorer gave its final scores after the checks
+    # share of the posting's must-haves shown in use (a dated job or project), None when it cannot
+    # be told (no must-haves, or no dated block in the CV); 0 puts a ceiling on the skills score
+    used_share: float | None = None
+    skills_ceiling: Score | None = None
     scores: ScoreSet
     matched: list[Match]
     gaps: list[Gap]

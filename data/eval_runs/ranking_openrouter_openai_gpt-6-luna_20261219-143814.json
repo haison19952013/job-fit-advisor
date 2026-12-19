@@ -1,0 +1,627 @@
+{
+  "per_cv": {
+    "cv_01_fresh_grad": {
+      "ndcg": 1.0,
+      "ndcg_initial": 1.0,
+      "revisions": [
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "finalized": true,
+          "initial": 16,
+          "final": 16,
+          "skills": [
+            20,
+            20
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 30,
+          "education_check": null
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 3,
+          "finalized": true,
+          "initial": 71,
+          "final": 71,
+          "skills": [
+            88,
+            88
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "finalized": true,
+          "initial": 0,
+          "final": 0,
+          "skills": [
+            0,
+            0
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 11,
+          "education_check": null
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "finalized": true,
+          "initial": 0,
+          "final": 0,
+          "skills": [
+            0,
+            0
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 22,
+          "education_check": null
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "finalized": true,
+          "initial": 35,
+          "final": 35,
+          "skills": [
+            50,
+            50
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 57,
+          "education_check": null
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "finalized": true,
+          "initial": 40,
+          "final": 40,
+          "skills": [
+            null,
+            null
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": null,
+          "education_check": null
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "finalized": true,
+          "initial": 0,
+          "final": 0,
+          "skills": [
+            0,
+            0
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 21,
+          "education_check": null
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 0,
+          "finalized": true,
+          "initial": 12,
+          "final": 12,
+          "skills": [
+            20,
+            20
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 23,
+          "education_check": null
+        }
+      ],
+      "bucket_agreement": "7/8",
+      "predicted_order": [
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 3,
+          "overall": 71
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 40
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "overall": 35
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "overall": 16
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 0,
+          "overall": 12
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 0
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "overall": 0
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "overall": 0
+        }
+      ]
+    },
+    "cv_02_ml_engineer": {
+      "ndcg": 1.0,
+      "ndcg_initial": 1.0,
+      "revisions": [
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 3,
+          "finalized": true,
+          "initial": 80,
+          "final": 84,
+          "skills": [
+            82,
+            88
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "finalized": true,
+          "initial": 49,
+          "final": 50,
+          "skills": [
+            55,
+            56
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 74,
+          "education_check": null
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "finalized": true,
+          "initial": 0,
+          "final": 0,
+          "skills": [
+            0,
+            0
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 19,
+          "education_check": null
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "finalized": true,
+          "initial": 16,
+          "final": 16,
+          "skills": [
+            25,
+            25
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 40,
+          "education_check": null
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 3,
+          "finalized": true,
+          "initial": 90,
+          "final": 98,
+          "skills": [
+            85,
+            98
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "finalized": true,
+          "initial": 40,
+          "final": 40,
+          "skills": [
+            null,
+            null
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": null,
+          "education_check": null
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "finalized": true,
+          "initial": 25,
+          "final": 25,
+          "skills": [
+            40,
+            40
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 58,
+          "education_check": null
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 2,
+          "finalized": true,
+          "initial": 72,
+          "final": 80,
+          "skills": [
+            65,
+            77
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 84,
+          "education_check": null
+        }
+      ],
+      "bucket_agreement": "8/8",
+      "predicted_order": [
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 3,
+          "overall": 98
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 3,
+          "overall": 84
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 2,
+          "overall": 80
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "overall": 50
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 40
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 0,
+          "overall": 25
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 0,
+          "overall": 16
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 0
+        }
+      ]
+    },
+    "cv_03_backend_dev": {
+      "ndcg": 0.9965,
+      "ndcg_initial": 0.9965,
+      "revisions": [
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "finalized": true,
+          "initial": 28,
+          "final": 28,
+          "skills": [
+            45,
+            45
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 66,
+          "education_check": null
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "finalized": true,
+          "initial": 34,
+          "final": 34,
+          "skills": [
+            30,
+            30
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 53,
+          "education_check": null
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "finalized": true,
+          "initial": 0,
+          "final": 0,
+          "skills": [
+            0,
+            0
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 15,
+          "education_check": null
+        },
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 3,
+          "finalized": true,
+          "initial": 85,
+          "final": 90,
+          "skills": [
+            82,
+            90
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "finalized": true,
+          "initial": 16,
+          "final": 16,
+          "skills": [
+            25,
+            25
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 41,
+          "education_check": null
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "finalized": true,
+          "initial": 55,
+          "final": 55,
+          "skills": [
+            null,
+            null
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": null,
+          "education_check": null
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 3,
+          "finalized": true,
+          "initial": 86,
+          "final": 86,
+          "skills": [
+            86,
+            86
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 100,
+          "education_check": null
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 1,
+          "finalized": true,
+          "initial": 31,
+          "final": 34,
+          "skills": [
+            50,
+            54
+          ],
+          "education": [
+            null,
+            null
+          ],
+          "skills_check": 54,
+          "education_check": null
+        }
+      ],
+      "bucket_agreement": "5/8",
+      "predicted_order": [
+        {
+          "jd": "jd_04_lumen_backend",
+          "band": 3,
+          "overall": 90
+        },
+        {
+          "jd": "jd_07_quillbrook_senior_backend",
+          "band": 3,
+          "overall": 86
+        },
+        {
+          "jd": "jd_06_lumen_vague_engineer",
+          "band": 1,
+          "overall": 55
+        },
+        {
+          "jd": "jd_08_quillbrook_ml_platform",
+          "band": 1,
+          "overall": 34
+        },
+        {
+          "jd": "jd_02_northwind_junior_analyst",
+          "band": 1,
+          "overall": 34
+        },
+        {
+          "jd": "jd_01_northwind_ml_perception",
+          "band": 0,
+          "overall": 28
+        },
+        {
+          "jd": "jd_05_lumen_nlp_scientist",
+          "band": 1,
+          "overall": 16
+        },
+        {
+          "jd": "jd_03_northwind_staff_robotics",
+          "band": 0,
+          "overall": 0
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "mean_ndcg": 0.9988,
+  "mean_ndcg_initial": 0.9988,
+  "jd_specs": {
+    "jd_01_northwind_ml_perception.pdf": [
+      {
+        "min_years": 3.0,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_02_northwind_junior_analyst.txt": [
+      {
+        "min_years": null,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_03_northwind_staff_robotics.txt": [
+      {
+        "min_years": 8.0,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_04_lumen_backend.txt": [
+      {
+        "min_years": 4.0,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_05_lumen_nlp_scientist.pdf": [
+      {
+        "min_years": 3.0,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_06_lumen_vague_engineer.txt": [
+      {
+        "min_years": null,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_07_quillbrook_senior_backend.pdf": [
+      {
+        "min_years": 6.0,
+        "levels": [],
+        "core": []
+      }
+    ],
+    "jd_08_quillbrook_ml_platform.txt": [
+      {
+        "min_years": 4.0,
+        "levels": [],
+        "core": []
+      }
+    ]
+  },
+  "model": "openrouter/openai/gpt-6-luna",
+  "provider": "openrouter",
+  "pairs": 24,
+  "seconds": 125,
+  "audited_calls": 142,
+  "denied_calls": 0,
+  "errored_calls": 14
+}

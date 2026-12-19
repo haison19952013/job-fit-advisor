@@ -1,0 +1,15 @@
+Research Engineer - Tarn Analytics
+Location: Remote (EU)
+
+Tarn Analytics builds machine learning models for energy grids.
+
+What you need
+- MSc or PhD in Computer Science, Statistics or a related field
+- 2+ years of relevant experience
+- Python
+- PyTorch
+
+Nice to have
+- Docker
+
+To apply, email jobs@tarn-analytics.example
