@@ -146,3 +146,24 @@ def test_web_request_spans_are_not_exported():
         "chat turn",
         "execute_tool echo",
     ]
+
+
+def test_the_chats_dashboard_is_valid_and_reads_the_fields_the_backend_sets():
+    import json
+
+    from src.paths import ROOT
+
+    path = ROOT / "src" / "deployment" / "grafana" / "dashboards" / "chats.json"
+    board = json.loads(path.read_text(encoding="utf-8"))
+    assert board["uid"] == "chats"
+    queries = [
+        t["query"] for p in board["panels"] for t in p.get("targets", []) if t.get("queryType")
+    ]
+    assert queries and all(
+        p["datasource"]["uid"] == "tempo" for p in board["panels"] if p.get("targets")
+    )
+    joined = " ".join(queries)
+    # attribute names the dashboard asks for are the ones the code writes
+    for name in ("chat turn", "chat.turn.outcome", "chat.turn.kind", "chat.turn.events"):
+        assert name in joined
+    assert "harness.decision" in joined and "harness.step" in joined and "harness.code" in joined
