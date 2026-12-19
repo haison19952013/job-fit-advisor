@@ -395,3 +395,18 @@ def test_preflight_main_fails_with_exit_code_1(monkeypatch, capsys):
     )
     assert preflight.main([]) == 1
     assert "NOT READY" in capsys.readouterr().out
+
+
+def test_ollama_preflight_checks_the_server_not_a_key(tmp_path, monkeypatch):
+    s = fake_settings(
+        tmp_path,
+        llm_provider="ollama",
+        active_model="gemma4:12b",
+        ollama_base_url="http://localhost:11434/",
+    )
+    monkeypatch.setattr(checks, "http_ok", lambda url: url == "http://localhost:11434/api/tags")
+    ok = checks.provider_key(s)
+    assert ok.ok and ok.name == "Ollama server"
+    monkeypatch.setattr(checks, "http_ok", lambda url: False)
+    bad = checks.provider_key(s)
+    assert not bad.ok and "ollama serve" in bad.hint

@@ -296,3 +296,13 @@ def test_user_id_comes_from_env_and_is_refused_in_settings_json(tmp_path):
     assert _settings(tmp_path).user_id is None
     with pytest.raises(ValueError, match="user_id belongs in .env"):
         _settings(tmp_path, file_json={**COMMITTED, "user_id": "demo-user"})
+
+
+def test_ollama_provider_needs_no_key_and_builds_a_local_model(tmp_path):
+    s = _settings(tmp_path, "LLM_PROVIDER=ollama\n")
+    assert s.active_model == s.ollama_model
+    assert s.provider_key() is None and not s.needs_key() and s.key_env_name() == ""
+    assert s.needs_key("gemini") and s.needs_key("openrouter")
+    llm = s.build_llm()
+    assert llm.model == f"ollama_chat/{s.ollama_model}"
+    assert llm._additional_args["api_base"] == s.ollama_base_url

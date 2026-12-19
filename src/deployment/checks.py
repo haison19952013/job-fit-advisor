@@ -119,6 +119,12 @@ def user_record(s: Settings, required: bool = True) -> Check:
 
 
 def provider_key(s: Settings) -> Check:
+    if s.llm_provider == "ollama":
+        name = "Ollama server"
+        base = s.ollama_base_url.rstrip("/")
+        if http_ok(base + "/api/tags"):
+            return okay(name, True, f"{base}: {s.active_model}")
+        return fail(name, True, f"no answer from {base}", "start Ollama (`ollama serve`)")
     name = "model key"
     if s.provider_key() is None:
         return fail(

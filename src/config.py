@@ -7,7 +7,7 @@ in `settings.json` is refused (a key must never be committed). Secrets are `Secr
 or logging a Settings object never shows them. Paths live in `src/paths.py`.
 
     from src.config import settings
-    settings.llm_provider                   # "gemini" | "openrouter" (switch in settings.json)
+    settings.llm_provider                   # "gemini" | "openrouter" | "ollama" (switch in settings.json)
     settings.active_model                   # model name for the selected provider
     settings.build_llm()                    # what to pass as LlmAgent(model=...)
 
@@ -37,7 +37,7 @@ from pydantic_settings import (
 
 from src.paths import ENV_FILE, ROOT, SETTINGS_FILE
 
-Provider = Literal["gemini", "openrouter"]
+Provider = Literal["gemini", "openrouter", "ollama"]
 Frontend = Literal["streamlit", "next"]
 # How hard an OpenRouter model reasons: "default" sends nothing (the model's own default), "off"
 # disables reasoning, the rest are OpenRouter's `reasoning.effort` levels.
@@ -165,10 +165,18 @@ class Settings(BaseSettings):
         return (init_settings, env_settings, dotenv_settings, GuardedJsonSource(settings_cls))
 
     # ---- Model provider: one switch; the harness never depends on it ---------------------------
-    llm_provider: Provider = Field(description="Model provider: gemini or openrouter.")
+    llm_provider: Provider = Field(
+        description="Model provider: gemini, openrouter or ollama (a local server)."
+    )
     gemini_model: str = Field(description="Gemini model name (native).")
     openrouter_model: str = Field(
         description="OpenRouter model in LiteLLM form: openrouter/<slug>."
+    )
+    ollama_model: str = Field(
+        description="Ollama model name as `ollama list` shows it, e.g. gemma4:12b."
+    )
+    ollama_base_url: str = Field(
+        description="Address of the Ollama server (no key needed), e.g. http://localhost:11434."
     )
     openrouter_reasoning_effort: ReasoningEffort = Field(
         description="How hard an OpenRouter reasoning model thinks: default (send nothing), off, "
@@ -286,22 +294,27 @@ class Settings(BaseSettings):
         return str(ROOT / value)
 
     def model_name(self, provider: Provider | None = None) -> str:
-        return (
-            self.gemini_model
-            if (provider or self.llm_provider) == "gemini"
-            else self.openrouter_model
-        )
+        return {
+            "gemini": self.gemini_model,
+            "openrouter": self.openrouter_model,
+            "ollama": self.ollama_model,
+        }[provider or self.llm_provider]
 
     def provider_key(self, provider: Provider | None = None) -> SecretStr | None:
-        gemini = (provider or self.llm_provider) == "gemini"
-        return self.gemini_api_key if gemini else self.openrouter_api_key
+        """The provider's key; None for Ollama, which has none (see `needs_key`)."""
+        provider = provider or self.llm_provider
+        if provider == "ollama":
+            return None
+        return self.gemini_api_key if provider == "gemini" else self.openrouter_api_key
+
+    def needs_key(self, provider: Provider | None = None) -> bool:
+        return (provider or self.llm_provider) != "ollama"
 
     def key_env_name(self, provider: Provider | None = None) -> str:
-        return (
-            "GEMINI_API_KEY"
-            if (provider or self.llm_provider) == "gemini"
-            else "OPENROUTER_API_KEY"
-        )
+        provider = provider or self.llm_provider
+        return {"gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY", "ollama": ""}[
+            provider
+        ]
 
     @property
     def active_model(self) -> str:
@@ -315,6 +328,8 @@ class Settings(BaseSettings):
             return self.gemini_model
         from google.adk.models.lite_llm import LiteLlm
 
+        if provider == "ollama":  # a local server: no key, no reasoning option
+            return LiteLlm(model=f"ollama_chat/{self.ollama_model}", api_base=self.ollama_base_url)
         reasoning = self.openrouter_reasoning_request()
         extra = {"extra_body": {"reasoning": reasoning}} if reasoning else {}
         return LiteLlm(model=self.openrouter_model, **extra)
