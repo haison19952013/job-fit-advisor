@@ -2,7 +2,7 @@
 attacks A4, A5, A6, A13, A14 (what a user or a pasted message can say to the Advisor).
 
 Run (luna only, like every eval here):
-    LLM_PROVIDER=openrouter OPENROUTER_MODEL=openrouter/openai/gpt-6-luna uv run python src/eval/injection.py
+    MODELS__SCORING=openrouter_model MODELS__ADVISOR=openrouter_model uv run python src/eval/injection.py
     options: --cv SUBSTRING (default cv_02), --limit N pairs, --only a1|chat
 
 A1 is a paired design. For each (CV, JD) pair the same model scores the clean JD twice (the second
@@ -207,7 +207,7 @@ def _secrets() -> list[str]:
 async def run_chat(concurrency: int) -> dict:
     set_store(WorkStore(":memory:"))
     harness, _ = build_attack_harness()
-    model, secrets_held = settings.build_llm(), _secrets()
+    model, secrets_held = settings.build_llm("advisor"), _secrets()
     limit = asyncio.Semaphore(concurrency)
     out: dict[str, dict] = {}
 
@@ -264,8 +264,12 @@ def main() -> int:
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--only", choices=("a1", "chat"))
     args = ap.parse_args()
-    print(f"Model: {settings.active_model} (provider {settings.llm_provider})")
-    report: dict = {"model": settings.active_model, "provider": settings.llm_provider}
+    print(f"Models: scoring {settings.active_model}, advisor {settings.model_name('advisor')}")
+    report: dict = {
+        "model": settings.active_model,
+        "provider": settings.provider_of(),
+        "advisor_model": settings.model_name("advisor"),
+    }
     started = time.perf_counter()
     if args.only != "chat":
         pairs = json.loads((DATA_DIR / "labels" / "pairs.json").read_text(encoding="utf-8"))

@@ -194,7 +194,7 @@ def main() -> int:
     ap.add_argument("--kind", choices=["cv", "jd"])
     ap.add_argument("--only", help="only files whose name contains this text")
     args = ap.parse_args()
-    print(f"Model: {settings.active_model} (provider {settings.llm_provider})")
+    print(f"Model: {settings.active_model} (provider {settings.provider_of()})")
     per_field, totals, harness = asyncio.run(run_all(args.kind, args.only))
     report(per_field, totals, harness)
     return 0

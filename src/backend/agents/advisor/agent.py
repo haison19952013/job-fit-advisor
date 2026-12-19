@@ -35,19 +35,19 @@ harness = build_harness(registry, settings)
 def search_model() -> str:
     """Google search needs a Gemini model; only the search sub-agent uses it."""
     settings.export_provider_env()
-    return settings.gemini_model
+    return settings.model_name("search")
 
 
 root_agent = build_chat_agent(
-    settings.build_llm(),
+    settings.build_llm("advisor"),
     make_score_jobs(harness),
     sub_agents=[
         build_researcher(
-            settings.build_llm(),
+            settings.build_llm("research"),
             search_model() if settings.google_search_enabled else None,
             google=settings.google_search_enabled,
         ),
-        build_job_application(settings.build_llm()),
+        build_job_application(settings.build_llm("apply")),
     ],
     memory=notes.enabled,
 )

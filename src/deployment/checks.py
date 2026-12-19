@@ -119,21 +119,28 @@ def user_record(s: Settings, required: bool = True) -> Check:
 
 
 def provider_key(s: Settings) -> Check:
-    if s.llm_provider == "ollama":
-        name = "Ollama server"
-        base = s.ollama_base_url.rstrip("/")
-        if http_ok(base + "/api/tags"):
-            return okay(name, True, f"{base}: {s.active_model}")
-        return fail(name, True, f"no answer from {base}", "start Ollama (`ollama serve`)")
-    name = "model key"
-    if s.provider_key() is None:
-        return fail(
-            name,
-            True,
-            f"{s.key_env_name()} is not set (provider {s.llm_provider})",
-            f"put {s.key_env_name()} in .env",
-        )
-    return okay(name, True, f"{s.llm_provider}: {s.active_model}")
+    """Every provider a role uses must be usable: a key for Gemini and OpenRouter, a running
+    server for the local model."""
+    name = "models"
+    used = s.roles_by_provider()
+    for provider, roles in used.items():
+        if provider == "ollama":
+            base = s.ollama_base_url.rstrip("/")
+            if not http_ok(base + "/api/tags"):
+                return fail(
+                    name,
+                    True,
+                    f"no answer from Ollama at {base} (used by {', '.join(roles)})",
+                    "start Ollama (`ollama serve`) or point those roles at another model",
+                )
+        elif s.provider_key(provider) is None:
+            return fail(
+                name,
+                True,
+                f"{s.key_env_name(provider)} is not set (used by {', '.join(roles)})",
+                f"put {s.key_env_name(provider)} in .env",
+            )
+    return okay(name, True, "; ".join(f"{r}: {s.model_name(r)}" for r in s.models_in_use()))
 
 
 def qdrant(s: Settings) -> Check:

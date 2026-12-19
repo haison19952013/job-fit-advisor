@@ -7,9 +7,8 @@ in `settings.json` is refused (a key must never be committed). Secrets are `Secr
 or logging a Settings object never shows them. Paths live in `src/paths.py`.
 
     from src.config import settings
-    settings.llm_provider                   # "gemini" | "openrouter" | "ollama" (switch in settings.json)
-    settings.active_model                   # model name for the selected provider
-    settings.build_llm()                    # what to pass as LlmAgent(model=...)
+    settings.models.advisor                 # "provider:model" for one role (see `Models`)
+    settings.build_llm("advisor")           # what to pass as LlmAgent(model=...)
 
     uv run python -m src.config             # every setting, its value and where it came from
 """
@@ -17,7 +16,7 @@ or logging a Settings object never shows them. Paths live in `src/paths.py`.
 import os
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import (
     AliasChoices,
@@ -38,6 +37,8 @@ from pydantic_settings import (
 from src.paths import ENV_FILE, ROOT, SETTINGS_FILE
 
 Provider = Literal["gemini", "openrouter", "ollama"]
+Role = Literal["advisor", "research", "apply", "scoring", "search"]
+ModelKey = Literal["gemini_model", "openrouter_model", "local_model"]
 Frontend = Literal["streamlit", "next"]
 # How hard an OpenRouter model reasons: "default" sends nothing (the model's own default), "off"
 # disables reasoning, the rest are OpenRouter's `reasoning.effort` levels.
@@ -115,6 +116,40 @@ class Limits(BaseModel):
     )
 
 
+PROVIDER_OF: dict[ModelKey, Provider] = {
+    "gemini_model": "gemini",
+    "openrouter_model": "openrouter",
+    "local_model": "ollama",
+}
+
+
+class Models(BaseModel):
+    """Which of the three models each role runs: `gemini_model`, `openrouter_model` or
+    `local_model` (the names of the settings above). Written out in settings.json; no defaults.
+    One run can change a role from the environment: `MODELS__SCORING=local_model`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    advisor: ModelKey = Field(description="The chat agent that talks to the user.")
+    research: ModelKey = Field(description="The Research agent (company facts from the web).")
+    apply: ModelKey = Field(description="The Application agent (drafts the email for approval).")
+    scoring: ModelKey = Field(
+        description="The scoring workflow (reads the CV and each JD, scores the fit) and the evals."
+    )
+    search: ModelKey = Field(
+        description="Google search sub-agent; must be gemini_model; used only when "
+        "google_search_enabled is true."
+    )
+
+    @field_validator("search")
+    @classmethod
+    def _search_is_gemini(cls, value: str) -> str:
+        if value != "gemini_model":
+            raise ValueError("Google search runs on Gemini: use gemini_model")
+        return value
+
+
 class RateLimitSetting(BaseModel):
     """`calls` per `per_seconds`, per user and agent (harness step 4)."""
 
@@ -165,15 +200,15 @@ class Settings(BaseSettings):
         return (init_settings, env_settings, dotenv_settings, GuardedJsonSource(settings_cls))
 
     # ---- Model provider: one switch; the harness never depends on it ---------------------------
-    llm_provider: Provider = Field(
-        description="Model provider: gemini, openrouter or ollama (a local server)."
-    )
     gemini_model: str = Field(description="Gemini model name (native).")
     openrouter_model: str = Field(
         description="OpenRouter model in LiteLLM form: openrouter/<slug>."
     )
-    ollama_model: str = Field(
-        description="Ollama model name as `ollama list` shows it, e.g. gemma4:12b."
+    local_model: str = Field(
+        description="Local Ollama model as `ollama list` shows it, e.g. gemma4:12b."
+    )
+    models: Models = Field(
+        description="Which of gemini_model, openrouter_model or local_model each role runs."
     )
     ollama_base_url: str = Field(
         description="Address of the Ollama server (no key needed), e.g. http://localhost:11434."
@@ -293,46 +328,75 @@ class Settings(BaseSettings):
             return value
         return str(ROOT / value)
 
-    def model_name(self, provider: Provider | None = None) -> str:
-        return {
-            "gemini": self.gemini_model,
-            "openrouter": self.openrouter_model,
-            "ollama": self.ollama_model,
-        }[provider or self.llm_provider]
+    def spec(self, role: Role = "scoring") -> tuple[Provider, str]:
+        """`(provider, model name)` of a role."""
+        key: ModelKey = getattr(self.models, role)
+        return PROVIDER_OF[key], getattr(self, key)
 
-    def provider_key(self, provider: Provider | None = None) -> SecretStr | None:
+    def model_name(self, role: Role = "scoring") -> str:
+        return self.spec(role)[1]
+
+    def provider_of(self, role: Role = "scoring") -> Provider:
+        return self.spec(role)[0]
+
+    @property
+    def active_model(self) -> str:
+        """The scoring model: what the evals measure and name their result files after."""
+        return self.model_name("scoring")
+
+    def model_for_agent(self, agent_name: str) -> str:
+        """The model a harness identity runs on (metrics label)."""
+        role: Role = {
+            "advisor": "advisor",
+            "researcher": "research",
+            "job_application": "apply",
+        }.get(agent_name, "scoring")
+        return self.model_name(role)
+
+    def roles_by_provider(self) -> dict[Provider, list[Role]]:
+        """Which roles use each provider. The search role counts only when Google search is on."""
+        used: dict[Provider, list[Role]] = {}
+        for role in get_args(Role):
+            if role == "search" and not self.google_search_enabled:
+                continue
+            used.setdefault(self.provider_of(role), []).append(role)
+        return used
+
+    def models_in_use(self) -> list[Role]:
+        """The roles that run (all but `search` while Google search is off)."""
+        return [r for rs in self.roles_by_provider().values() for r in rs]
+
+    def provider_key(self, provider: Provider) -> SecretStr | None:
         """The provider's key; None for Ollama, which has none (see `needs_key`)."""
-        provider = provider or self.llm_provider
         if provider == "ollama":
             return None
         return self.gemini_api_key if provider == "gemini" else self.openrouter_api_key
 
-    def needs_key(self, provider: Provider | None = None) -> bool:
-        return (provider or self.llm_provider) != "ollama"
+    def needs_key(self, provider: Provider) -> bool:
+        return provider != "ollama"
 
-    def key_env_name(self, provider: Provider | None = None) -> str:
-        provider = provider or self.llm_provider
+    def key_env_name(self, provider: Provider) -> str:
         return {"gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY", "ollama": ""}[
             provider
         ]
 
-    @property
-    def active_model(self) -> str:
-        return self.model_name()
+    def build_llm(self, role: Role = "scoring"):
+        """Value for `LlmAgent(model=...)` for a role."""
+        provider, name = self.spec(role)
+        return self.llm_from(provider, name)
 
-    def build_llm(self, provider: Provider | None = None):
-        """Value for `LlmAgent(model=...)`: a plain name for native Gemini, LiteLlm otherwise."""
-        provider = provider or self.llm_provider
+    def llm_from(self, provider: Provider, name: str):
+        """A plain name for native Gemini, `LiteLlm` for the others."""
         self.export_provider_env()
         if provider == "gemini":
-            return self.gemini_model
+            return name
         from google.adk.models.lite_llm import LiteLlm
 
         if provider == "ollama":  # a local server: no key, no reasoning option
-            return LiteLlm(model=f"ollama_chat/{self.ollama_model}", api_base=self.ollama_base_url)
+            return LiteLlm(model=f"ollama_chat/{name}", api_base=self.ollama_base_url)
         reasoning = self.openrouter_reasoning_request()
         extra = {"extra_body": {"reasoning": reasoning}} if reasoning else {}
-        return LiteLlm(model=self.openrouter_model, **extra)
+        return LiteLlm(model=name, **extra)
 
     def openrouter_reasoning_request(self) -> dict:
         """The `reasoning` object sent with each OpenRouter request ({} sends nothing)."""

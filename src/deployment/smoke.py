@@ -5,7 +5,7 @@
 3. a tool call: the model uses `list_my_files`, and the audit log shows the harness allowed it.
 
 It never uploads a document, sends mail or touches approvals. Steps 2 and 3 spend a few model calls;
-choose the model on the command line (LLM_PROVIDER, OPENROUTER_MODEL), as for the evals.
+choose the model on the command line (MODELS__ADVISOR, MODELS__SCORING ...), as for the evals.
 """
 
 from src.config import Settings
