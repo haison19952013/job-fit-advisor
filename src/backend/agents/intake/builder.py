@@ -5,6 +5,7 @@ identity for the harness (`analyst_intake` selects its scopes), so it must be gi
 only the parse tool for its kind; it has no web, email or memory tools.
 """
 
+import json
 from typing import Literal
 
 from google.adk.agents import LlmAgent
@@ -63,13 +64,31 @@ Document kind: a job description. Fill JobSpec.
 )
 
 
+def _is_local(model) -> bool:
+    """A small local (Ollama) model: it guesses field names unless the schema is in the prompt."""
+    return str(getattr(model, "model", "")).startswith("ollama")
+
+
+def _schema_hint(schema) -> str:
+    """The exact JSON schema, for models that do not see the response schema well on their own."""
+    return (
+        "\nThe reply must be one JSON object that follows this JSON Schema exactly. Use only the "
+        "fields it lists; any other field is an error.\n"
+        + json.dumps(schema.model_json_schema(), separators=(",", ":"))
+        + "\n"
+    )
+
+
 def build_analyst(kind: Kind, model, name: str) -> LlmAgent:
     cv = kind == "cv"
+    instruction = CV_INSTRUCTION if cv else JD_INSTRUCTION
+    if _is_local(model):  # other models keep the prompt exactly as it was
+        instruction += _schema_hint(CandidateProfile if cv else JobSpec)
     return LlmAgent(
         name=name,
         model=model,
         description=f"Extracts a structured {'candidate profile' if cv else 'job spec'}.",
-        instruction=CV_INSTRUCTION if cv else JD_INSTRUCTION,
+        instruction=instruction,
         tools=[parse_cv if cv else parse_jd],
         output_schema=CandidateProfile if cv else JobSpec,
     )

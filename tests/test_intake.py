@@ -159,3 +159,19 @@ def test_salary_is_compared_as_a_whole():
     a = flatten({"salary": {"min": 1, "max": 2, "currency": "EUR"}}, "jd")["salary"]
     b = flatten({"salary": {"min": 1, "max": 2, "currency": "eur"}}, "jd")["salary"]
     assert a == b and flatten({"salary": None}, "jd")["salary"] is None
+
+
+def test_only_a_local_model_gets_the_schema_in_its_prompt():
+    from google.adk.models.lite_llm import LiteLlm
+
+    from src.backend.agents.intake.builder import CV_INSTRUCTION, JD_INSTRUCTION, build_analyst
+
+    local = LiteLlm(model="ollama_chat/gemma4:12b", api_base="http://localhost:11434")
+    router = LiteLlm(model="openrouter/openai/gpt-6-luna")
+    for kind, base in (("cv", CV_INSTRUCTION), ("jd", JD_INSTRUCTION)):
+        assert build_analyst(kind, router, "x").instruction == base  # prompt unchanged
+        assert build_analyst(kind, "gemini-3.5-flash", "x").instruction == base
+        hinted = build_analyst(kind, local, "x").instruction
+        assert hinted.startswith(base) and "JSON Schema" in hinted
+    assert "graduation_year" not in build_analyst("cv", local, "x").instruction
+    assert '"education"' in build_analyst("cv", local, "x").instruction

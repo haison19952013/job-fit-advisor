@@ -324,3 +324,9 @@ def test_ollama_provider_needs_no_key_and_builds_a_local_model(tmp_path):
     llm = s.build_llm("scoring")
     assert llm.model == f"ollama_chat/{s.local_model}"
     assert llm._additional_args["api_base"] == s.ollama_base_url
+
+
+def test_local_model_runs_without_thinking_and_others_get_no_think_option(tmp_path):
+    s = _settings(tmp_path, "MODELS__ADVISOR=local_model\n")
+    assert s.build_llm("advisor")._additional_args["think"] is False
+    assert "think" not in s.build_llm("scoring")._additional_args  # OpenRouter is unchanged

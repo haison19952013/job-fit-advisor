@@ -383,8 +383,8 @@ class Settings(BaseSettings):
             return name
         from google.adk.models.lite_llm import LiteLlm
 
-        if provider == "ollama":  # a local server: no key, no reasoning option
-            return LiteLlm(model=f"ollama_chat/{name}", api_base=self.ollama_base_url)
+        if provider == "ollama":  # a local server: no key; think=False stops the reasoning text
+            return LiteLlm(model=f"ollama_chat/{name}", api_base=self.ollama_base_url, think=False)
         reasoning = self.openrouter_reasoning_request()
         extra = {"extra_body": {"reasoning": reasoning}} if reasoning else {}
         return LiteLlm(model=name, **extra)
