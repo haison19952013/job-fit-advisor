@@ -37,7 +37,7 @@ from pydantic_settings import (
 from src.paths import ENV_FILE, ROOT, SETTINGS_FILE
 
 Provider = Literal["gemini", "openrouter", "ollama"]
-Role = Literal["advisor", "research", "apply", "scoring", "search"]
+Role = Literal["advisor", "research", "apply", "scoring"]
 ModelKey = Literal["gemini_model", "openrouter_model", "local_model"]
 Frontend = Literal["streamlit", "next"]
 # How hard an OpenRouter model reasons: "default" sends nothing (the model's own default), "off"
@@ -137,17 +137,6 @@ class Models(BaseModel):
     scoring: ModelKey = Field(
         description="The scoring workflow (reads the CV and each JD, scores the fit) and the evals."
     )
-    search: ModelKey = Field(
-        description="Google search sub-agent; must be gemini_model; used only when "
-        "google_search_enabled is true."
-    )
-
-    @field_validator("search")
-    @classmethod
-    def _search_is_gemini(cls, value: str) -> str:
-        if value != "gemini_model":
-            raise ValueError("Google search runs on Gemini: use gemini_model")
-        return value
 
 
 class RateLimitSetting(BaseModel):
@@ -223,7 +212,7 @@ class Settings(BaseSettings):
         "reasons and the tokens are still billed). Ignored when the effort is off."
     )
     google_search_enabled: bool = Field(
-        description="Run Google search (a Gemini sub-agent, token-heavy) next to Tavily in company "
+        description="Run Google search (a Gemini sub-agent on gemini_model, token-heavy) next to Tavily in company "
         "research. False: research uses Tavily only and the researcher is not required to call Google."
     )
 
@@ -333,7 +322,9 @@ class Settings(BaseSettings):
         key: ModelKey = getattr(self.models, role)
         return PROVIDER_OF[key], getattr(self, key)
 
-    def model_name(self, role: Role = "scoring") -> str:
+    def model_name(self, role: Role | Literal["google_search"] = "scoring") -> str:
+        if role == "google_search":  # the Google search sub-agent always runs on gemini_model
+            return self.gemini_model
         return self.spec(role)[1]
 
     def provider_of(self, role: Role = "scoring") -> Provider:
@@ -353,17 +344,17 @@ class Settings(BaseSettings):
         }.get(agent_name, "scoring")
         return self.model_name(role)
 
-    def roles_by_provider(self) -> dict[Provider, list[Role]]:
-        """Which roles use each provider. The search role counts only when Google search is on."""
-        used: dict[Provider, list[Role]] = {}
+    def roles_by_provider(self) -> dict[Provider, list[str]]:
+        """Which roles use each provider. Google search (always Gemini) counts only when on."""
+        used: dict[Provider, list[str]] = {}
         for role in get_args(Role):
-            if role == "search" and not self.google_search_enabled:
-                continue
             used.setdefault(self.provider_of(role), []).append(role)
+        if self.google_search_enabled:
+            used.setdefault("gemini", []).append("google_search")
         return used
 
-    def models_in_use(self) -> list[Role]:
-        """The roles that run (all but `search` while Google search is off)."""
+    def models_in_use(self) -> list[str]:
+        """The roles that run, with `google_search` only while it is on."""
         return [r for rs in self.roles_by_provider().values() for r in rs]
 
     def provider_key(self, provider: Provider) -> SecretStr | None:

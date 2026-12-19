@@ -121,23 +121,23 @@ def test_a_role_must_name_one_of_the_three_models(tmp_path):
         _settings(tmp_path, "MODELS__ADVISOR=gpt-9\n")
 
 
-def test_google_search_must_run_on_gemini(tmp_path):
-    with pytest.raises(ValueError, match="Gemini"):
-        _settings(tmp_path, "MODELS__SEARCH=local_model\n")
-
-
 def test_only_roles_that_run_count_for_the_providers_in_use(tmp_path):
     off = _settings(tmp_path, "GOOGLE_SEARCH_ENABLED=false\n")
-    assert "gemini" not in off.roles_by_provider()  # the search role is idle
+    assert "gemini" not in off.roles_by_provider()  # Google search is idle
     on = _settings(tmp_path, "GOOGLE_SEARCH_ENABLED=true\n")
-    assert on.roles_by_provider()["gemini"] == ["search"]
+    assert on.roles_by_provider()["gemini"] == ["google_search"]  # always gemini_model
+    assert on.model_name("google_search") == on.gemini_model
 
 
 def test_build_llm_gemini_is_plain_name_and_openrouter_is_litellm(tmp_path):
     from google.adk.models.lite_llm import LiteLlm
 
-    s = _settings(tmp_path, file_json={**COMMITTED, "openrouter_reasoning_effort": "off"})
-    assert s.build_llm("search") == s.gemini_model  # a plain name for native Gemini
+    s = _settings(
+        tmp_path,
+        "MODELS__RESEARCH=gemini_model\n",
+        {**COMMITTED, "openrouter_reasoning_effort": "off"},
+    )
+    assert s.build_llm("research") == s.gemini_model  # a plain name for native Gemini
     llm = s.build_llm("advisor")
     assert isinstance(llm, LiteLlm) and llm.model == s.openrouter_model
     # with reasoning off, the request says so, so replies stay clean JSON

@@ -35,7 +35,7 @@ harness = build_harness(registry, settings)
 def search_model() -> str:
     """Google search needs a Gemini model; only the search sub-agent uses it."""
     settings.export_provider_env()
-    return settings.model_name("search")
+    return settings.gemini_model
 
 
 root_agent = build_chat_agent(

@@ -6,8 +6,7 @@
     "advisor": "openrouter_model",
     "research": "openrouter_model",
     "apply": "openrouter_model",
-    "scoring": "openrouter_model",
-    "search": "gemini_model"
+    "scoring": "openrouter_model"
   },
   "ollama_base_url": "http://localhost:11434",
   "openrouter_reasoning_effort": "default",
