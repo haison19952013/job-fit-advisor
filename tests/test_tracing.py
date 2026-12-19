@@ -24,6 +24,7 @@ def spans():
     if not isinstance(provider, TracerProvider):
         provider = TracerProvider()
         trace.set_tracer_provider(provider)
+    provider.id_generator = tracing.SessionTraceIds()  # as make_provider sets it
     provider.add_span_processor(tracing.ChatSessionProcessor())
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     return exporter
@@ -85,7 +86,7 @@ def test_every_turn_of_a_chat_is_one_trace_whose_id_is_the_session_id(client, sp
         s
         for s in spans.get_finished_spans()
         if s.attributes.get(tracing.SESSION_ATTRIBUTE) == sid
-        and not s.name.startswith(tracing.API_SPAN_PREFIX)  # dropped by the exporter in production
+        and not tracing.is_api_span(s)  # dropped by the exporter in production
     ]
     assert {s.context.trace_id for s in same_chat} == {int(sid, 16)}  # both turns, all spans
     roots = [s for s in same_chat if s.name == "chat turn"]
@@ -93,17 +94,17 @@ def test_every_turn_of_a_chat_is_one_trace_whose_id_is_the_session_id(client, sp
     assert {r.attributes["chat.turn.kind"] for r in roots} == {"message"}
     assert {r.attributes["chat.turn.outcome"] for r in roots} == {"ok"}
     assert all(r.attributes["chat.turn.events"] > 0 for r in roots)
-    root_ids = {r.context.span_id for r in roots}
+    assert all(r.parent is None for r in roots)  # real roots: Tempo can name the trace
     tool_spans = [s for s in same_chat if s.name.startswith("execute_tool")]
     assert tool_spans  # the agent's work hangs under the turn, not beside it
-    assert any(s.parent is not None for s in tool_spans)
-    assert root_ids  # one root span per turn
+    assert all(s.parent is not None for s in tool_spans)
 
 
 def test_a_session_id_that_is_not_hex_gets_a_trace_of_its_own():
-    assert tracing.session_trace_context("not-a-session") is None
-    assert tracing.session_trace_context("0" * 32) is None
-    assert tracing.session_trace_context("a" * 32) is not None
+    assert tracing.session_trace_id("not-a-session") is None
+    assert tracing.session_trace_id("0" * 32) is None
+    assert tracing.session_trace_id(None) is None
+    assert tracing.session_trace_id("a" * 32) == int("a" * 32, 16)
 
 
 def test_a_failed_turn_is_marked_in_red_with_its_outcome():
@@ -125,10 +126,14 @@ def test_a_failed_turn_is_marked_in_red_with_its_outcome():
     assert any(e.name == "exception" for e in done.events)
 
 
-def test_fastapi_own_spans_are_not_exported():
+def test_web_request_spans_are_not_exported():
+    from opentelemetry.trace import SpanKind
+
     exporter = InMemorySpanExporter()
     provider = tracing.make_provider(exporter)
     tracer = provider.get_tracer("t")
+    with tracer.start_as_current_span("GET /logs/chats", kind=SpanKind.SERVER):
+        pass
     with (
         tracer.start_as_current_span("chat turn"),
         tracer.start_as_current_span("execute_tool echo"),
